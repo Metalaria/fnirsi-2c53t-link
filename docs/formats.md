@@ -179,8 +179,8 @@ from `0x200000F8`) followed by 19 `0xA1` data events.
 | 10, 11 | FFT of CH1, CH2: 1 on, 0 off | each switched on and off with both channels on, 2026-11-26 |
 | 12–15, 16–19 | while the FFT of CH1 (12–15) or CH2 (16–19) is on, the 32-bit value `0x20033940`; zero while it is off | the same readings: these four bytes and the flag are all that changed. At that address: 128 bytes and then floats, the spectrum stock draws, an index being 25 / (256 × time per division) Hz at the three time bases tried (see `stock_v120_notes.md`) |
 | 20 | channels on: bit 0 CH1, bit 1 CH2 | checked (1, 2 and 3) |
-| 21 | not established | seen `0x01` with CH1 alone, `0x12` with CH2 alone and `0x02` with both on. It is not the trigger's channel: with both on it stayed `0x02` while that was switched (2026-11-26) |
-| 22 | trigger channel: 0 CH1, 1 CH2 | switched to CH2 and back with both channels on, 2026-11-26: the only byte that changed. Earlier readings had 0 with CH1 alone and 1 with CH2 alone |
+| 21 | not established | seen `0x01` with CH1 alone, `0x12` with CH2 alone and `0x02` with both on. It is not the trigger's channel: with both on it stayed `0x02` while that was switched (2026-11-26). Switching CH1 off from its panel took it from `0x02` to `0x12`, and on again back to `0x02` (2026-11-30) |
+| 22 | trigger channel: 0 CH1, 1 CH2 | switched to CH2 and back with both channels on, 2026-11-26: the only byte that changed. Earlier readings had 0 with CH1 alone and 1 with CH2 alone. It went to 1 by itself when CH1 was switched off with the trigger on it, and stayed at 1 when CH1 came back (2026-11-30) |
 | 23 | trigger mode: 0 Normal, 1 Auto, 2 Single | each selected on the unit, 2026-11-26: the only byte that changed between Auto and Normal; in Single offset 46 was 0 as well |
 | 24 | trigger edge: 0 rising, 1 falling | checked: 0 in every reading with the rising edge, 1 in the one taken with the falling edge, the other settings unchanged (2026-11-26). It is where OpenScope's notes have it |
 | 26–27 | horizontal position, signed 16 bits, in tenths of a division | in the readings kept under `sessions/` where it is not zero (over sixty, at 10 µs to 500 µs per division) it is offsets 32–39 divided by a tenth of the time per division; it moved when the left and right keys were pressed with the arrows in their mode 1 (2026-11-26). Two readings do not fit: one stopped on 2026-11-24, at 5 µs (-25 with -500000), and one taken after AUTO had been pressed, at 200 µs (-150 with -150000, the figures of 10 µs per division, where the time base had been before). So the two can disagree, and which one stock goes by then is not known |
@@ -194,6 +194,22 @@ from `0x200000F8`) followed by 19 `0xA1` data events.
 | 47 | the step of the AUTO key's sequence, 0 when none is running | watched every 10 ms through one press of AUTO, 2026-11-26: `01`, `02`, `03`, `11`, `21`, `22`, `32`, `F3`, `FF`, then 0 after 5.8 s. See `stock_v120_notes.md` |
 | 49 | the couplings as the AUTO key found them: CH1's in the low nibble, CH2's in the high one | the same watch: `0x11` from the moment of the key, with both in DC, and the couplings (offsets 0 and 1), zero during the sequence, came back to 1. Stock's code packs it so (`0x0800CC46`, `0x0800CD8C`) and reads it at `0x08008E3E` |
 | 50 | a count of 10 ms ticks within a step of that sequence; `0xFF` when it is over | the same watch: it starts at 0 with the key, goes back to 0 at most changes of offset 47, and after the last one counts to `0xFF` and stays |
+
+### The cursors
+
+Not in the 56 bytes of a record's header: they are further on in stock's state, at
+`0x2000032A` (state `+0x232`), and only `fnlink.py keys` reads them. Seen on the unit
+with both kinds of cursor on (2026-11-30; `hardware_results_2026-11-25.md`).
+
+| State offset | Content | Evidence |
+|---|---|---|
+| `+0x232`, `+0x234` | the two time cursors, signed 16 bits, 25 counts a division from the middle of the screen | -75 and 75 with the floats at -6 and 6 ms, at 2 ms a division; left and right moved the first a count, and the second once MOVE had set bit 7 of the arrows' byte |
+| `+0x236`, `+0x238` | the two voltage cursors, the same way | 50 and -50 with the floats at 1.64 and -2.36 V, at 1 V a division with CH1's position at 9; up and down moved the first, and the second after MOVE |
+| `+0x23A` | which cursors are on | 3 with both on, 0 with none; 1 and 2 not seen |
+| `+0x23C`, `+0x240`, `+0x244` | floats: the time of each time cursor and their difference | -6, 6 and 12; they followed each move (-6.08 and 12.08; 5.92 and 11.92) |
+| `+0x248`, `+0x24C`, `+0x250` | floats: the voltage of each voltage cursor and their difference | 1.64, -2.36 and 4; they followed each move (1.68 and 4.04; -2.32 and 3.96) |
+| `+0x254` | float: one over the time difference | 83.33 at 12 ms, 82.78 at 12.08, 83.89 at 11.92 |
+| `+0x258` to `+0x25E` | not established | `02 02 02 01 01 01 00` in that log, all zero with the cursors off |
 
 ### Scales
 

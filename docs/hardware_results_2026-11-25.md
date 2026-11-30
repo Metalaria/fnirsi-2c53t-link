@@ -1110,6 +1110,83 @@ stock's reading for the 80 frames of the mA input, and 0.011 A, ten times stock'
 80 of the 10 A input: the lowest-range difference of their issue #101, which their PR #111
 changes for DC A only.
 
+## The keys inside a panel, the trigger on CH2 and the cursors, 2026-11-30
+
+Four guided logs of `fnlink.py keys`, a key every 5 s as before, in the oscilloscope with
+both channels on: `sessions/2026-11-26_keys/guided_trigger_panel.txt`,
+`guided_ch1_panel.txt`, `guided_trigger_ch2.txt` and `guided_cursors.txt`. The link is
+lost while a panel or the menu is up, so for the first two the log has what had changed
+when the link came back, and the keys pressed in between.
+
+**The trigger's panel and CH1's.** Each sequence was the panel's key, some keys, and a
+short MENU.
+
+| Keys between the panel's key and MENU | Trigger's panel | CH1's panel |
+|---|---|---|
+| right | not taken (below) | nothing |
+| blue | not taken (below) | CH1 off: channels (offset 20) 3 to 2, offset 21 `0x02` to `0x12`, the trigger's channel (22) to CH2, bit 7 of the arrows' byte set |
+| down, right | not taken (below) | nothing |
+| down, blue | the edge (24) from rising to falling | taken with CH1 off: CH1 on again (20: 2 to 3, 21: `0x12` to `0x02`); the trigger's channel and the arrows' bit stayed on CH2 |
+| down, down, right | nothing | nothing |
+| down, down, blue | the trigger's channel (22) from CH1 to CH2 | CH1's coupling (offset 0) from 1 to 0 |
+
+So in both panels the blue key changes something that depends on how many times down was
+pressed first, and the right arrow, tried after none, one and two, changes nothing. The
+link was lost 1.4 to 3.0 s after the line that asked for the panel's key and was back 2.0
+to 3.1 s after the one that asked for MENU.
+
+The first three sequences of the trigger's log went another way. After the first TRIGGER
+the link was not lost; the right arrow asked for next took the time base from index 17
+to 16, as it does with no panel up; and the short MENU after that lost the link, which
+was not what MENU had done until then because a panel had always been up. The link then
+stayed lost through TRIGGER, blue, MENU, TRIGGER, down and right, and came back at the
+second MENU with nothing changed. The cursors of the fourth log were switched on by the
+owner, who had asked how and been told: a short MENU, down to the cursor entry of the
+oscilloscope's menu, blue to open it, blue on each option, MENU to close.
+
+**The arrows with the trigger on CH2** (the logs of 2026-11-27 had it on CH1). The level
+is offsets 28-29, CH2's position was -45 and its range index 0.
+
+| Arrows' byte | Key | What changed |
+|---|---|---|
+| `0x80` (mode 0, CH2) | up, down | CH2's range 0 to 1 and back; the level 46 to 0 and then to 45 |
+| `0x00` (mode 0, CH1) | up, down | CH1's range 6 to 7 and back; the level did not move |
+| `0x81` (mode 1, CH2) | up, down | CH2's position -45 to -44 and back; the level 45 to 46 and back |
+| `0x01` (mode 1, CH1) | up, down | CH1's position 9 to 10 and back; the level did not move |
+| `0x82` and `0x02` (mode 2) | up, down | the level 45 to 46 and back, nothing else, with the bit set and with it clear |
+
+With the range doubled, the level's distance from CH2's position halved (91 counts to
+45, and back to 90: one count lost to the rounding). MOVE switched bit 7 in each of the
+three modes and SELECT kept it (`0x80`, `0x81`, `0x82`, `0x80`). So the level follows the
+range and the position of the trigger's channel, whichever it is.
+
+**The cursors.** With both kinds switched on, the block the tool reads from state
+`+0x230` began: `+0x23A` at 3; four signed 16-bit words at `+0x232` to `+0x238`, -75, 75,
+50 and -50; seven floats from `+0x23C`, -6, 6, 12, 1.64, -2.36, 4 and 83.33; then
+`02 02 02 01 01 01 00 00`. In the logs taken with the cursors off, `+0x23A` was 0, the
+four words were the same and all that follows them was zero. The time base was 2 ms per
+division, CH1 at 1 V per division with its position at 9, and the horizontal position 0;
+at 25 counts a division the first two words are -6 and 6 ms and the other two, measured
+from CH1's position, 1.64 and -2.36 V, so the floats are each time, their difference,
+each voltage, their difference, and one over the time difference (1 / 12 ms = 83.33 Hz).
+
+| Arrows' byte | Key | What changed |
+|---|---|---|
+| | SELECT, three times | the arrows' byte 0, 1, 2 and then 3; with the cursors off it went from 2 back to 0 |
+| `0x03` | left, right | `+0x232` from -75 to -76 and back; the floats at `+0x23C`, `+0x244` and `+0x254` to -6.08, 12.08 and 82.78 and back |
+| `0x03` | up, down | `+0x236` from 50 to 51 and back; the floats at `+0x248` and `+0x250` to 1.68 and 4.04 and back |
+| `0x03` | MOVE | bit 7 set: `0x83` |
+| `0x83` | left, right | `+0x234` from 75 to 74 and back; the floats at `+0x240`, `+0x244` and `+0x254` to 5.92, 11.92 and 83.89 and back |
+| `0x83` | up, down | `+0x238` from -50 to -49 and back; the floats at `+0x24C` and `+0x250` to -2.32 and 3.96 and back |
+| `0x83` | MOVE, then SELECT | `0x03`, then 0 |
+
+In all four logs the first two bytes of that block, `+0x230` and `+0x231`, change the
+whole time with no key pressed; `fnlink.py keys` reads them and leaves them out since.
+
+Not taken: the keys inside CH2's panel and the measurements' (PRM), a third row of the
+trigger's panel or a fourth of a channel's, the cursors with only one kind on, and any
+long press.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag

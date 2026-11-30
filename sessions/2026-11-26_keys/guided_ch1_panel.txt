@@ -1,0 +1,333 @@
+keys      2026-11-30T09:08:04  panel de CH1
+20000F50   10  0100000032000000321e
+20001020   56  e3060000000000000000000000010100ff0000000000000000000000000000000000c07f0000c07f0000c07f000000000000000000000000
+20001058   16  05640a0001000464020000000000002b
+2000044C    1  00
+200000F8   56  0101060009d3000000000000000000000000000003020001000000002e000000000000000000000000000000001001000011ff0000000000
+20000328   48  0605b5ff4b003200ceff0000000000000000000000000000000000000000000000000000000000000000000000000000
+            24 keys, one every 5 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     ch1
+    0.083 s  cursors   [0x230] 06>05 [0x231] 05>01
+    0.214 s  cursors   [0x231] 01>02
+    0.280 s  cursors   [0x231] 02>03
+    0.408 s  cursors   [0x231] 03>04
+    0.473 s  cursors   [0x231] 04>05
+    0.540 s  cursors   [0x230] 05>06 [0x231] 05>00
+    0.677 s  cursors   [0x231] 00>01
+    0.744 s  cursors   [0x231] 01>02
+    0.880 s  cursors   [0x231] 02>03
+    0.946 s  cursors   [0x231] 03>04
+    1.015 s  cursors   [0x231] 04>05
+    1.082 s  cursors   [0x230] 06>05 [0x231] 05>00
+    1.149 s  cursors   [0x231] 00>01
+    1.215 s  cursors   [0x231] 01>02
+    1.283 s  cursors   [0x231] 02>03
+    1.413 s  cursors   [0x231] 03>04
+    1.476 s  cursors   [0x231] 04>05
+    1.609 s  cursors   [0x231] 05>01
+    1.676 s  cursors   [0x231] 01>02
+    1.805 s  cursors   [0x231] 02>03
+    1.870 s  cursors   [0x231] 03>04
+    1.939 s  cursors   [0x231] 04>05
+    2.071 s  cursors   [0x230] 05>06 [0x231] 05>00
+    2.134 s  cursors   [0x231] 00>01
+    2.261 s  cursors   [0x231] 01>02
+    2.327 s  cursors   [0x231] 02>03
+    2.463 s  cursors   [0x231] 03>04
+    2.529 s  cursors   [0x231] 04>05
+    2.599 s  cursors   [0x230] 06>05 [0x231] 05>01
+    2.729 s  cursors   [0x231] 01>02
+    2.793 s  cursors   [0x231] 02>03
+    3.023 s  link      lost (read error)
+    5.045 s  press     derecha
+   10.087 s  press     menu corto
+   12.627 s  link      back
+   12.627 s  cursors   [0x230] 05>06 [0x231] 03>04
+   12.694 s  cursors   [0x231] 04>05
+   12.825 s  cursors   [0x231] 05>00
+   12.894 s  cursors   [0x231] 00>01
+   12.960 s  cursors   [0x231] 01>02
+   13.091 s  cursors   [0x231] 02>03
+   13.154 s  cursors   [0x231] 03>04
+   13.278 s  cursors   [0x231] 04>05
+   13.346 s  cursors   [0x230] 06>05 [0x231] 05>01
+   13.480 s  cursors   [0x231] 01>02
+   13.545 s  cursors   [0x231] 02>03
+   13.610 s  cursors   [0x231] 03>04
+   13.741 s  cursors   [0x231] 04>05
+   13.805 s  cursors   [0x230] 05>06 [0x231] 05>00
+   13.937 s  cursors   [0x231] 00>01
+   14.002 s  cursors   [0x231] 01>02
+   14.067 s  cursors   [0x231] 02>03
+   14.202 s  cursors   [0x231] 03>04
+   14.266 s  cursors   [0x231] 04>05
+   14.333 s  cursors   [0x230] 06>05 [0x231] 05>00
+   14.402 s  cursors   [0x231] 00>01
+   14.467 s  cursors   [0x231] 01>02
+   14.533 s  cursors   [0x231] 02>03
+   14.668 s  cursors   [0x231] 03>04
+   14.736 s  cursors   [0x231] 04>05
+   14.862 s  cursors   [0x230] 05>06 [0x231] 05>00
+   14.928 s  cursors   [0x231] 00>01
+   14.996 s  cursors   [0x231] 01>02
+   15.049 s  press     ch1
+   15.135 s  cursors   [0x231] 02>03
+   15.203 s  cursors   [0x231] 03>04
+   15.331 s  cursors   [0x230] 06>05 [0x231] 04>00
+   15.396 s  cursors   [0x231] 00>01
+   15.459 s  cursors   [0x231] 01>02
+   15.591 s  cursors   [0x231] 02>03
+   15.655 s  cursors   [0x231] 03>04
+   15.785 s  cursors   [0x231] 04>05
+   15.852 s  cursors   [0x230] 05>06 [0x231] 05>00
+   15.920 s  cursors   [0x231] 00>01
+   16.052 s  cursors   [0x231] 01>02
+   16.117 s  cursors   [0x231] 02>03
+   16.252 s  cursors   [0x231] 03>04
+   16.318 s  cursors   [0x231] 04>05
+   16.384 s  cursors   [0x230] 06>05 [0x231] 05>01
+   16.519 s  cursors   [0x231] 01>02
+   16.584 s  cursors   [0x231] 02>03
+   16.715 s  cursors   [0x231] 03>04
+   16.782 s  cursors   [0x231] 04>05
+   16.848 s  cursors   [0x231] 05>06
+   16.914 s  cursors   [0x230] 05>06 [0x231] 06>00
+   16.980 s  cursors   [0x231] 00>01
+   17.048 s  cursors   [0x231] 01>02
+   17.162 s  link      lost (write failed: IOHIDDeviceSetReport failed: (0xE00002EB) (iokit/common) operation aborted)
+   20.224 s  press     azul
+   25.280 s  press     menu corto
+   27.820 s  link      back
+   27.820 s  arrows    [0] 00>80   scale: left/right change the time base, up/down the volts per division, acting on CH2 (byte 0x80; SELECT changes it)
+   27.820 s  scope     [20] 03>02 [21] 02>12 [22] 00>01
+   27.820 s  cursors   [0x231] 02>03
+   27.889 s  cursors   [0x231] 03>04
+   27.953 s  cursors   [0x231] 04>05
+   28.084 s  cursors   [0x231] 05>00
+   28.148 s  cursors   [0x231] 00>01
+   28.215 s  cursors   [0x231] 01>02
+   28.282 s  cursors   [0x231] 02>03
+   28.413 s  cursors   [0x231] 03>04
+   28.479 s  cursors   [0x231] 04>05
+   28.548 s  cursors   [0x231] 05>06
+   28.616 s  cursors   [0x231] 06>00
+   28.679 s  cursors   [0x231] 00>01
+   28.742 s  cursors   [0x231] 01>02
+   28.808 s  cursors   [0x231] 02>03
+   28.939 s  cursors   [0x231] 03>04
+   29.005 s  cursors   [0x231] 04>05
+   29.071 s  cursors   [0x231] 05>06
+   29.134 s  cursors   [0x231] 06>00
+   29.198 s  cursors   [0x231] 00>01
+   29.262 s  cursors   [0x231] 01>02
+   29.391 s  cursors   [0x231] 02>03
+   29.457 s  cursors   [0x231] 03>04
+   29.523 s  cursors   [0x231] 04>05
+   29.651 s  cursors   [0x231] 05>00
+   29.717 s  cursors   [0x231] 00>01
+   29.786 s  cursors   [0x231] 01>02
+   29.917 s  cursors   [0x231] 02>03
+   29.980 s  cursors   [0x231] 03>04
+   30.030 s  press     ch1
+   30.049 s  cursors   [0x231] 04>05
+   30.183 s  cursors   [0x230] 06>05 [0x231] 05>01
+   30.247 s  cursors   [0x231] 01>02
+   30.313 s  cursors   [0x231] 02>03
+   30.382 s  cursors   [0x231] 03>04
+   30.515 s  cursors   [0x231] 04>05
+   30.582 s  cursors   [0x231] 05>06
+   30.646 s  cursors   [0x230] 05>06 [0x231] 06>01
+   30.779 s  cursors   [0x231] 01>02
+   30.847 s  cursors   [0x231] 02>03
+   30.915 s  cursors   [0x231] 03>04
+   31.045 s  cursors   [0x231] 04>05
+   31.111 s  cursors   [0x231] 05>06
+   31.180 s  cursors   [0x231] 06>01
+   31.311 s  cursors   [0x231] 01>02
+   31.377 s  cursors   [0x231] 02>03
+   31.444 s  cursors   [0x231] 03>04
+   31.577 s  cursors   [0x231] 04>05
+   31.710 s  link      lost (write failed: IOHIDDeviceSetReport failed: (0xE00002D8) (iokit/common) not ready)
+   35.243 s  press     abajo
+   40.290 s  press     derecha
+   45.343 s  press     menu corto
+   47.885 s  link      back
+   47.950 s  cursors   [0x231] 05>06
+   48.016 s  cursors   [0x231] 06>00
+   48.079 s  cursors   [0x231] 00>01
+   48.143 s  cursors   [0x231] 01>02
+   48.214 s  cursors   [0x231] 02>03
+   48.345 s  cursors   [0x231] 03>04
+   48.415 s  cursors   [0x231] 04>05
+   48.479 s  cursors   [0x231] 05>00
+   48.545 s  cursors   [0x231] 00>01
+   48.674 s  cursors   [0x231] 01>02
+   48.739 s  cursors   [0x231] 02>03
+   48.870 s  cursors   [0x231] 03>04
+   48.936 s  cursors   [0x231] 04>05
+   49.000 s  cursors   [0x231] 05>00
+   49.129 s  cursors   [0x231] 00>01
+   49.193 s  cursors   [0x231] 01>02
+   49.260 s  cursors   [0x231] 02>03
+   49.392 s  cursors   [0x231] 03>04
+   49.458 s  cursors   [0x231] 04>05
+   49.524 s  cursors   [0x230] 06>05 [0x231] 05>01
+   49.658 s  cursors   [0x231] 01>02
+   49.723 s  cursors   [0x231] 02>03
+   49.789 s  cursors   [0x231] 03>04
+   49.925 s  cursors   [0x231] 04>05
+   49.989 s  cursors   [0x231] 05>06
+   50.039 s  press     ch1
+   50.055 s  cursors   [0x230] 05>06 [0x231] 06>01
+   50.124 s  cursors   [0x231] 01>02
+   50.256 s  cursors   [0x231] 02>03
+   50.319 s  cursors   [0x231] 03>04
+   50.453 s  cursors   [0x231] 04>05
+   50.518 s  cursors   [0x231] 05>00
+   50.584 s  cursors   [0x231] 00>01
+   50.711 s  cursors   [0x231] 01>02
+   50.782 s  cursors   [0x231] 02>03
+   50.849 s  cursors   [0x231] 03>04
+   50.977 s  cursors   [0x231] 04>05
+   51.047 s  cursors   [0x231] 05>00
+   51.111 s  cursors   [0x231] 00>01
+   51.175 s  cursors   [0x231] 01>02
+   51.308 s  cursors   [0x231] 02>03
+   51.378 s  cursors   [0x231] 03>04
+   51.444 s  cursors   [0x231] 04>05
+   51.575 s  cursors   [0x231] 05>00
+   51.709 s  link      lost (write failed: IOHIDDeviceSetReport failed: (0xE00002D8) (iokit/common) not ready)
+   55.241 s  press     abajo
+   60.281 s  press     azul
+   65.336 s  press     menu corto
+   67.877 s  link      back
+   67.877 s  scope     [20] 02>03 [21] 12>02
+   67.877 s  cursors   [0x230] 06>05 [0x231] 00>01
+   68.008 s  cursors   [0x231] 01>02
+   68.071 s  cursors   [0x231] 02>03
+   68.207 s  cursors   [0x231] 03>04
+   68.273 s  cursors   [0x231] 04>05
+   68.406 s  cursors   [0x230] 05>06 [0x231] 05>00
+   68.474 s  cursors   [0x231] 00>01
+   68.540 s  cursors   [0x231] 01>02
+   68.675 s  cursors   [0x231] 02>03
+   68.741 s  cursors   [0x231] 03>04
+   68.807 s  cursors   [0x231] 04>05
+   68.944 s  cursors   [0x230] 06>05 [0x231] 05>01
+   69.010 s  cursors   [0x231] 01>02
+   69.137 s  cursors   [0x231] 02>03
+   69.202 s  cursors   [0x231] 03>04
+   69.335 s  cursors   [0x231] 04>05
+   69.400 s  cursors   [0x230] 05>06 [0x231] 05>00
+   69.465 s  cursors   [0x231] 00>01
+   69.598 s  cursors   [0x231] 01>02
+   69.663 s  cursors   [0x231] 02>03
+   69.794 s  cursors   [0x231] 03>04
+   69.857 s  cursors   [0x231] 04>05
+   69.924 s  cursors   [0x230] 06>05 [0x231] 05>01
+   70.048 s  press     ch1
+   70.063 s  cursors   [0x231] 01>02
+   70.127 s  cursors   [0x231] 02>03
+   70.261 s  cursors   [0x231] 03>04
+   70.325 s  cursors   [0x231] 04>05
+   70.393 s  cursors   [0x231] 05>06
+   70.460 s  cursors   [0x230] 05>06 [0x231] 06>00
+   70.527 s  cursors   [0x231] 00>01
+   70.591 s  cursors   [0x231] 01>02
+   70.718 s  cursors   [0x231] 02>03
+   70.781 s  cursors   [0x231] 03>04
+   70.918 s  cursors   [0x230] 06>05 [0x231] 04>00
+   70.984 s  cursors   [0x231] 00>01
+   71.047 s  cursors   [0x231] 01>02
+   71.173 s  cursors   [0x231] 02>03
+   71.244 s  cursors   [0x231] 03>04
+   71.376 s  cursors   [0x231] 04>05
+   71.439 s  cursors   [0x230] 05>06 [0x231] 05>00
+   71.507 s  cursors   [0x231] 00>01
+   71.642 s  cursors   [0x231] 01>02
+   71.713 s  cursors   [0x231] 02>03
+   71.846 s  cursors   [0x231] 03>04
+   71.916 s  cursors   [0x231] 04>05
+   71.984 s  cursors   [0x230] 06>05 [0x231] 05>01
+   72.113 s  cursors   [0x231] 01>02
+   72.177 s  cursors   [0x231] 02>03
+   72.318 s  link      lost (write failed: IOHIDDeviceSetReport failed: (0xE00002EB) (iokit/common) operation aborted)
+   75.350 s  press     abajo
+   80.389 s  press     abajo
+   85.443 s  press     derecha
+   90.497 s  press     menu corto
+   93.534 s  link      back
+   93.534 s  cursors   [0x230] 05>06 [0x231] 03>02
+   93.661 s  cursors   [0x231] 02>03
+   93.730 s  cursors   [0x231] 03>04
+   93.797 s  cursors   [0x231] 04>05
+   93.925 s  cursors   [0x230] 06>05 [0x231] 05>01
+   93.988 s  cursors   [0x231] 01>02
+   94.124 s  cursors   [0x231] 02>03
+   94.189 s  cursors   [0x231] 03>04
+   94.317 s  cursors   [0x231] 04>05
+   94.384 s  cursors   [0x230] 05>06 [0x231] 05>00
+   94.452 s  cursors   [0x231] 00>01
+   94.582 s  cursors   [0x231] 01>02
+   94.645 s  cursors   [0x231] 02>03
+   94.772 s  cursors   [0x231] 03>04
+   94.839 s  cursors   [0x231] 04>05
+   94.907 s  cursors   [0x230] 06>05 [0x231] 05>00
+   94.972 s  cursors   [0x231] 00>01
+   95.024 s  press     ch1
+   95.039 s  cursors   [0x231] 01>02
+   95.108 s  cursors   [0x231] 02>03
+   95.242 s  cursors   [0x231] 03>04
+   95.306 s  cursors   [0x231] 04>05
+   95.439 s  cursors   [0x230] 05>06 [0x231] 05>00
+   95.505 s  cursors   [0x231] 00>01
+   95.572 s  cursors   [0x231] 01>02
+   95.709 s  cursors   [0x231] 02>03
+   95.774 s  cursors   [0x231] 03>04
+   95.904 s  cursors   [0x231] 04>05
+   95.971 s  cursors   [0x230] 06>05 [0x231] 05>01
+   96.038 s  cursors   [0x231] 01>02
+   96.176 s  cursors   [0x231] 02>03
+   96.244 s  cursors   [0x231] 03>04
+   96.309 s  cursors   [0x231] 04>05
+   96.440 s  cursors   [0x230] 05>06 [0x231] 05>00
+   96.607 s  link      lost (read error)
+  100.140 s  press     abajo
+  105.189 s  press     abajo
+  110.239 s  press     azul
+  115.290 s  press     menu corto
+  117.329 s  link      back
+  117.329 s  scope     [0] 01>00
+  117.329 s  cursors   [0x230] 06>05
+  117.393 s  cursors   [0x231] 00>01
+  117.461 s  cursors   [0x231] 01>02
+  117.526 s  cursors   [0x231] 02>03
+  117.660 s  cursors   [0x231] 03>04
+  117.725 s  cursors   [0x231] 04>05
+  117.853 s  cursors   [0x230] 05>06 [0x231] 05>00
+  117.919 s  cursors   [0x231] 00>01
+  118.052 s  cursors   [0x231] 01>02
+  118.118 s  cursors   [0x231] 02>03
+  118.184 s  cursors   [0x231] 03>04
+  118.312 s  cursors   [0x231] 04>05
+  118.380 s  cursors   [0x230] 06>05 [0x231] 05>01
+  118.510 s  cursors   [0x231] 01>02
+  118.573 s  cursors   [0x231] 02>03
+  118.712 s  cursors   [0x231] 03>04
+  118.777 s  cursors   [0x231] 04>05
+  118.844 s  cursors   [0x231] 05>06
+  118.911 s  cursors   [0x230] 05>06 [0x231] 06>00
+  118.977 s  cursors   [0x231] 00>01
+  119.044 s  cursors   [0x231] 01>02
+  119.177 s  cursors   [0x231] 02>03
+  119.245 s  cursors   [0x231] 03>04
+  119.310 s  cursors   [0x231] 04>05
+  119.375 s  cursors   [0x230] 06>05 [0x231] 05>00
+  119.438 s  cursors   [0x231] 00>01
+  119.507 s  cursors   [0x231] 01>02
+  119.640 s  cursors   [0x231] 02>03
+  119.708 s  cursors   [0x231] 03>04
+  119.775 s  cursors   [0x231] 04>05
+  119.905 s  cursors   [0x230] 05>06 [0x231] 05>00
+  119.968 s  cursors   [0x231] 00>01
+end       120.0 s, 379 reads of the 6 blocks

@@ -445,7 +445,8 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   at.
   [`sessions/2026-11-26_keys/`](sessions/2026-11-26_keys/README.md) has what each key
   changes in the multimeter, the generator and the oscilloscope, from logs in which the
-  tool asks for each key and writes it down; the table of keys by mode is in
+  tool asks for each key and writes it down, the keys inside two of the oscilloscope's
+  panels and the cursors among them; the table of keys by mode is in
   [`docs/stock_v120_notes.md`](docs/stock_v120_notes.md).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 

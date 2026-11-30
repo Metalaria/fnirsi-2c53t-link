@@ -983,7 +983,8 @@ def cmd_watch(link: Link, args) -> int:
 # What the arrow keys do in the oscilloscope: the low nibble of one byte of stock's state, which
 # the SELECT key steps through (code: its handler, entry 4 of the key table at 0x08046548, adds one;
 # unit: SELECT took it 0, 1, 2, 0). 0, 1 and 2 were watched on the unit one key at a time, with
-# CH1 alone (sessions/2026-11-26_keys/guided_oscilloscope.txt); 3 is from the code alone. Bit 7 is
+# CH1 alone (sessions/2026-11-26_keys/guided_oscilloscope.txt); 3 with the cursors on (guided_cursors.txt,
+# where bit 7 was the second cursor of each pair). Bit 7 is
 # the channel up/down act on when both are shown (code; unit: MOVE switches it, and with it set the
 # range and the position that changed were CH2's, guided_oscilloscope_ch2.txt). In mode 1 up/down change the channel's
 # position and ms[0x1C] with it; in mode 2 they change ms[0x1C] alone, which OpenScope-2C53T's map
@@ -992,12 +993,13 @@ ARROWS_ADDR = 0x2000044C
 ARROWS = {0: "scale: left/right change the time base, up/down the volts per division",
           1: "position: left/right move the trace sideways, up/down the channel's trace up and down",
           2: "move: left/right move the trace sideways, up/down the trigger level",
-          3: "cursors"}
+          3: "cursors: left/right move a time cursor, up/down a voltage cursor"}
 
 
 def arrows_text(value: int) -> str:
-    return "%s%s (byte 0x%02X; SELECT changes it)" % (
-        ARROWS.get(value & 0x0F, "mode %d (unknown)" % (value & 0x0F)), ", acting on CH2" if value & 0x80 else "", value)
+    mode = value & 0x0F
+    which = "" if not value & 0x80 else ", the second of each pair" if mode == 3 else ", acting on CH2"
+    return "%s%s (byte 0x%02X; SELECT changes it)" % (ARROWS.get(mode, "mode %d (unknown)" % mode), which, value)
 
 
 # ---- keys: what the instrument's state does while its keys are pressed ------------------------
@@ -1008,19 +1010,21 @@ def arrows_text(value: int) -> str:
 UI_ADDR, UI_LEN = 0x20001058, 16        # ms[0xF60..0xF6F]: language, sound, system mode (0xF68), the menus' cursors
 KEYS_METER_BYTES = (5, 6, 14, 20)       # menu entry, function, variant, HOLD: the rest of the meter state moves with the reading
 KEYS_UI_BYTES = tuple(range(12))        # ms[0xF6F] moves about once a second with no key pressed (seen on the unit)
-# The oscilloscope's cursors, from the code alone until a log says otherwise: ms[0x23A] is which
-# cursors are on (SELECT only reaches the arrows' mode 3 when it is not zero, 0x0800D39E; the right
-# arrow in that mode branches on its values 1, 2 and 3, 0x0800B4E2), four signed 16-bit positions
-# at ms[0x232..0x239] (the same handler takes one from 0x232, 0x234 or 0x238), and floats from
-# ms[0x23C] that 0x08025FC0 writes from the positions. The block ends where stock's copy of the
-# calibration tables begins (ms[0x260]) and holds none of it.
+# The oscilloscope's cursors (unit, sessions/2026-11-26_keys/guided_cursors.txt, both kinds on):
+# ms[0x23A] is which are on, 3 with both and 0 with none; ms[0x232] and ms[0x234] are the two time
+# cursors and ms[0x236] and ms[0x238] the two voltage ones, signed 16 bits in counts of 25 a division;
+# the floats from ms[0x23C] are their readings (each time, the difference, each voltage, the
+# difference, and at ms[0x254] one over the time difference). The block ends where stock's copy of the
+# calibration tables begins (ms[0x260]) and holds none of it. Its first two bytes, ms[0x230] and
+# ms[0x231], count round with no key pressed (every log of 2026-11-30), so they are read and left out.
 CURSORS_ADDR, CURSORS_LEN = 0x20000328, 48      # ms[0x230..0x25F]
+KEYS_CURSOR_BYTES = tuple(range(2, CURSORS_LEN))
 KEYS_BLOCKS = (("generator", GENERATOR_ADDR, GENERATOR_LEN, None, 0),
                ("meter", METER_STATE_ADDR, METER_STATE_LEN, KEYS_METER_BYTES, 0),
                ("ui", UI_ADDR, UI_LEN, KEYS_UI_BYTES, 0xF60),
                ("arrows", ARROWS_ADDR, 1, None, 0),
                ("scope", SCOPE_STATE_ADDR, 56, None, 0),
-               ("cursors", CURSORS_ADDR, CURSORS_LEN, None, 0x230))
+               ("cursors", CURSORS_ADDR, CURSORS_LEN, KEYS_CURSOR_BYTES, 0x230))
 
 
 def keys_changes(name: str, old: bytes, new: bytes, only, base: int) -> list:
