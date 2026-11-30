@@ -199,7 +199,9 @@ from `0x200000F8`) followed by 19 `0xA1` data events.
 
 Not in the 56 bytes of a record's header: they are further on in stock's state, at
 `0x2000032A` (state `+0x232`), and only `fnlink.py keys` reads them. Seen on the unit
-with both kinds of cursor on (2026-11-30; `hardware_results_2026-11-25.md`).
+with both kinds of cursor on (2026-11-30; `hardware_results_2026-11-25.md`). On the
+screen the seven floats are `X1`, `X2`, `X1-X2`, `Y1`, `Y2`, `Y1-Y2` and `1/d|X|`
+(photograph, with the values of the log's first read).
 
 | State offset | Content | Evidence |
 |---|---|---|
@@ -209,7 +211,7 @@ with both kinds of cursor on (2026-11-30; `hardware_results_2026-11-25.md`).
 | `+0x23C`, `+0x240`, `+0x244` | floats: the time of each time cursor and their difference | -6, 6 and 12; they followed each move (-6.08 and 12.08; 5.92 and 11.92) |
 | `+0x248`, `+0x24C`, `+0x250` | floats: the voltage of each voltage cursor and their difference | 1.64, -2.36 and 4; they followed each move (1.68 and 4.04; -2.32 and 3.96) |
 | `+0x254` | float: one over the time difference | 83.33 at 12 ms, 82.78 at 12.08, 83.89 at 11.92 |
-| `+0x258` to `+0x25E` | not established | `02 02 02 01 01 01 00` in that log, all zero with the cursors off |
+| `+0x258` to `+0x25E` | one byte for each of the seven floats, in their order; what each value stands for is not established beyond this one screen | `02 02 02 01 01 01 00` in that log, with the screen showing the seven as mS, mS, mS, V, V, V and Hz (photograph); all zero with the cursors off |
 
 ### Scales
 
