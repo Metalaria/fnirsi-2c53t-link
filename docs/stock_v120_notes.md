@@ -296,7 +296,8 @@ inside a panel, the trigger on CH2 and the cursors"): state `+0x23A` says which 
 with both and 0 with none. `+0x232` and `+0x234` are the two time cursors and `+0x236`
 and `+0x238` the two voltage ones, signed 16 bits at 25 counts a division, the voltage
 ones read from CH1's position in that log. Seven floats follow from `+0x23C`: each time,
-their difference, each voltage, their difference, and one over the time difference. With
+their difference, each voltage, their difference, and one over the time difference; the
+screen shows them as `X1`, `X2`, `X1-X2`, `Y1`, `Y2`, `Y1-Y2` and `1/d|X|` (photograph). With
 the cursors on, SELECT takes the arrows' nibble on from 2 to 3 and then to 0; at 3 left
 and right move a time cursor and up and down a voltage cursor, the first of each pair
 or, once MOVE has set bit 7 of the arrows' byte, the second.

@@ -1104,6 +1104,11 @@ multimeter alone, a photograph of that meter (2026-11-27) has 00.99 mA beside it
 sign and 01.742 mA beside its AC+DC sign. The owner's 0.98 mA is in the form of the
 first of those.
 
+The same photograph of 2026-11-30 as for the cursors, below, has the oscilloscope's own
+measurements of a sine on CH1 while the generator was set to a sine of 3.0 V at 50 Hz:
+`Frec:50.00Hz`, `Vp-p:2.96V`, `Med:1.46V` and `Vef:1.78V`. A sine of 2.96 V peak to peak
+about a mean of 1.46 V works out at 1.80 V RMS.
+
 Through OpenScope-2C53T's decoder built on a host: its `main` (`e5fdee0`) gives `---` for
 all 160. The branch of their PR #97 (`700fbb1`) with its function-confirmed flag gives
 stock's reading for the 80 frames of the mA input, and 0.011 A, ten times stock's, for the
@@ -1169,6 +1174,14 @@ division, CH1 at 1 V per division with its position at 9, and the horizontal pos
 at 25 counts a division the first two words are -6 and 6 ms and the other two, measured
 from CH1's position, 1.64 and -2.36 V, so the floats are each time, their difference,
 each voltage, their difference, and one over the time difference (1 / 12 ms = 83.33 Hz).
+
+A photograph of the screen taken twelve seconds before that log has the same seven
+numbers under the names stock gives them: `X1: -6.00mS`, `X2: 6.00mS`, `X1-X2: 12.00mS`,
+`Y1:` (a cursor's line runs through its value, of which `1.6` and `V` can be read),
+`Y2: -2.36V`, `Y1-Y2: 4.00V` and `1/d|X|: 83.33Hz`, with two vertical and two horizontal
+lines across the grid, `H=2mS` and CH1 at `1V`. So the first three floats
+were shown in mS, the next three in V and the last in Hz, where the bytes after them are
+2, 2, 2, 1, 1, 1 and 0.
 
 | Arrows' byte | Key | What changed |
 |---|---|---|
