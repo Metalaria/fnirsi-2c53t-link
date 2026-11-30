@@ -19,7 +19,7 @@ the cable open (the application, a browser tab, sigrok).
 
 ## Where what it does comes from
 
-Nothing in it was measured before it was written: the cable's exchange and the packet's
+Nothing in it had been measured when it was written: the cable's exchange and the packet's
 layout are those of libsigrok (`src/serial_hid_bu86x.c`, `src/dmm/bm86x.c`) and of
 Brymen's own protocol sheet for the BM860 series, as
 [electronica-app](https://github.com/Metalaria/electronica-app) already uses them to read
@@ -33,4 +33,6 @@ few readings with the leads. The log has, for each step, six packets as 24 bytes
 beside them, the characters of the two displays as the tool reads them: a convenience for
 whoever is at the meter, to be held against what the display really shows.
 
-Nothing has been logged yet.
+The first log is [`sessions/2026-11-30_brymen/`](../sessions/2026-11-30_brymen/README.md):
+the exchange worked as published and all 492 packets have the published layout. What they
+say, bit by bit, is in [`docs/brymen_bm869s_packets.md`](../docs/brymen_bm869s_packets.md).
