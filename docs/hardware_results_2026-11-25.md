@@ -1201,6 +1201,38 @@ Not taken: the keys inside CH2's panel and the measurements' (PRM), a third row 
 trigger's panel or a fourth of a channel's, the cursors with only one kind on, and any
 long press.
 
+## The two meters logged together, 2026-11-30
+
+In the comparisons above the second multimeter's figure is what the owner read on its
+display. These four were taken with `fnlink.py meter --second-meter`, which reads the
+Brymen BM869s through its cable and writes each of its packets, reading and bytes,
+between the 2C53T's frames:
+[`sessions/2026-11-30_two_meters/`](../sessions/2026-11-30_two_meters/README.md).
+
+| Circuit | Stock's reading | Brymen, from its packets |
+|---|---|---|
+| An Arduino's 5 V pin, both meters across it | DC V: 5.054 V in 56 frames, 5.053 V in 4 | 5.0553 V in 6 packets, 5.0552 V in 3, 5.0554 V in 1 |
+| The same pin through 1 kΩ (0.9959 kΩ by the Brymen), both meters in series, mA inputs | DC mA: 5.037 mA in 60 frames, 5.038 mA in 49, 5.036 mA in 11 | 5.050 mA in 15 packets, 5.051 mA in 6 |
+| The generator, a sine of 3.0 V at 50 Hz by `status`, through the same resistor, both in series, mA inputs | AC mA: 1.000 mA in all 120 frames | 0.974 mA in the first packet, each packet the same as the one before or higher, 0.990 mA in the last 32 of 104 |
+| The same with the 2C53T on its 10 A input | AC A: 0.0011 A in all 120 frames | 0.977 mA in the first packet, up to 0.992 mA, 0.991 mA in the last two of 103 |
+
+So with the same 5 V the 2C53T read between 1.2 and 2.4 mV less than the Brymen, and with
+the same 5 mA between 12 and 15 µA less. On 2026-11-27, in a circuit of the same kind (an
+Arduino's 5 V pin through 1 kΩ), stock read 5.044 and 5.043 mA and the owner read 5.051 mA
+on the Brymen.
+
+In the two AC rows the Brymen's reading rose through the twenty seconds of each capture
+while stock's did not change; with the Brymen alone in the circuit just before, it read
+0.987 to 0.989 mA in fifteen packets. What makes it rise is not established. The 120
+frames of the 10 A input are, byte for byte, the frame of all 80 of that input in
+`test/data/meter_ac_current.txt`, and the 120 of the mA input are the frame of the four
+that read 1.000 mA there.
+
+Again no frequency: bytes 10 and 11 of the 240 AC frames and bytes 18 and 19 of stock's
+state are zero. The Brymen had its frequency on its other display in this function and
+that display read `0.000` Hz in all 207 packets of the two captures and in the fifteen
+taken alone, with the generator set to 50 Hz.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag

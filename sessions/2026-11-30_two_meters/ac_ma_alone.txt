@@ -1,0 +1,15 @@
+    0.113 s  00 01 11 be be fd fe a8 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.987 mA AC | 0.000 Hz
+    0.512 s  00 01 11 be be fd fe a8 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.987 mA AC | 0.000 Hz
+    0.898 s  00 01 11 be be fd fe a8 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.987 mA AC | 0.000 Hz
+    1.304 s  00 01 11 be be fd fe fe 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.988 mA AC | 0.000 Hz
+    1.690 s  00 01 11 be be fd fe fe 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.988 mA AC | 0.000 Hz
+    2.074 s  00 01 11 be be fd fe fe 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.988 mA AC | 0.000 Hz
+    2.473 s  00 01 11 be be fd fe fe 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.988 mA AC | 0.000 Hz
+    2.862 s  00 01 11 be be fd fe fe 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.988 mA AC | 0.000 Hz
+    3.261 s  00 01 11 be be fd fe fe 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.988 mA AC | 0.000 Hz
+    3.647 s  00 01 11 be be fd fe fe 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.988 mA AC | 0.000 Hz
+    4.037 s  00 01 11 be be fd fe fe 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.988 mA AC | 0.000 Hz
+    4.438 s  00 01 11 be be fd fe fe 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.988 mA AC | 0.000 Hz
+    4.837 s  00 01 11 be be fd fe fc 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.989 mA AC | 0.000 Hz
+    5.226 s  00 01 11 be be fd fe fc 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.989 mA AC | 0.000 Hz
+    5.612 s  00 01 11 be be fd fe fc 00 00 be bf be be 84 04 86 86 86 86 00 00 00 00  00.989 mA AC | 0.000 Hz

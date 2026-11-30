@@ -27,6 +27,11 @@ none of the words a frame's line is recognised by, so whatever reads the frames 
 reading belongs with the frames after it, up to the next such line; the meter sends between
 thirteen packets a second and one, depending on its function.
 
+The option was first run with both instruments on 2026-11-30, from a Mac, and four
+comparisons were logged with it that day:
+[`sessions/2026-11-30_two_meters/`](../sessions/2026-11-30_two_meters/README.md). Where a
+display has a point and no digit the tool prints `no digits` in place of a reading.
+
 It needs the same `hidapi` binding as `fnlink.py`. While it runs nothing else may have
 the cable open (the application, a browser tab, sigrok).
 

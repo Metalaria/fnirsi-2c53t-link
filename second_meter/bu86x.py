@@ -94,9 +94,9 @@ def packet_text(packet: bytes) -> str:
 
 # ---- what a packet says ------------------------------------------------------------------------
 # The units, prefixes and marks are those of the published layout. The log of 2026-11-30 has every one
-# used below except the k prefix of the main display, the k and M of the secondary one and the low
-# battery, which are published and have not been seen; VFD, REC and CREST are from that log alone
-# (docs/brymen_bm869s_packets.md).
+# used below except the k prefix of the main display (seen later that day, on a resistor), the k and M
+# of the secondary one and the low battery, which are published and have not been seen; VFD, REC and
+# CREST are from that log alone (docs/brymen_bm869s_packets.md).
 SCALE = {"": 1.0, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "M": 1e6}
 
 
@@ -151,11 +151,13 @@ def decode_packet(p: bytes) -> dict:
 def _display_reading(d: dict) -> str:
     kind = " AC+DC" if d["ac"] and d["dc"] else " AC" if d["ac"] else " DC" if d["dc"] else ""
     unit = d["prefix"] + d["unit"]
-    return d["text"] + (" " + unit if unit else "") + kind
+    # A display with a point and nothing else is not a reading: say so, not ". MOhm" (dashes stay dashes).
+    text = d["text"] if d["text"].strip(". ") else "no digits"
+    return text + (" " + unit if unit else "") + kind
 
 
 def reading_text(packet: bytes) -> str:
-    """A packet as a reading: "5.0466 V DC | 0.037 V AC", ".0L MOhm", "0.131 V DC [CREST MAX]"."""
+    """A packet as a reading: "5.0466 V DC | 0.037 V AC", ".0L MOhm", "0.131 V DC [CREST MAX]", "no digits MOhm"."""
     d = decode_packet(packet)
     out = _display_reading(d["main"])
     if d["second"]:
