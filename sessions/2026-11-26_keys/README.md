@@ -27,11 +27,27 @@ Three more, taken the next day (2026-11-27) for what those left open:
 | `guided_multimeter_move.txt` | multimeter, the voltage entry, DC | MOVE, wait, MOVE, wait, right, MOVE, wait, MOVE, wait, AUTO, wait |
 | `guided_oscilloscope_ch2.txt` | oscilloscope, running, CH1 and CH2 on, arrows in mode 0, 200 µs per division | up, down, MOVE, up, down, MOVE, SELECT, the same seven again, and again, right, left, AUTO, and two waits |
 
+Four more of 2026-11-30, in the oscilloscope with both channels on; written up in the
+section "The keys inside a panel, the trigger on CH2 and the cursors":
+
+| File | Mode at the start | Keys asked for |
+|---|---|---|
+| `guided_trigger_panel.txt` | running, trigger Auto, rising, CH1 | TRIGGER, right, MENU; TRIGGER, blue, MENU; TRIGGER, down, right, MENU; TRIGGER, down, blue, MENU; TRIGGER, down, down, right, MENU; TRIGGER, down, down, blue, MENU |
+| `guided_ch1_panel.txt` | the same | the same six sequences with CH1 in the place of TRIGGER |
+| `guided_trigger_ch2.txt` | trigger on CH2, arrows' byte `0x80` | up, down, MOVE, up, down, MOVE, SELECT, three times |
+| `guided_cursors.txt` | both kinds of cursor on, trigger on CH1 | SELECT three times, left, right, up, down, MOVE, the same four, MOVE, SELECT |
+
+The link is lost while a panel or the oscilloscope's menu is up: what a key did inside
+one is what had changed when the link came back. In `guided_trigger_panel.txt` the first
+TRIGGER did not lose the link, so the keys of its first three sequences did not go to the
+panel. In these four the `cursors` block has two bytes, `[0x230]` and `[0x231]`, that
+change the whole time with no key pressed; the tool has left them out since.
+
 `guided_multimeter.txt` holds two runs: the first was stopped after 16 s and the second
 is complete. The keys are named in Spanish, as they were typed: `derecha` right,
 `izquierda` left, `arriba` up, `abajo` down, `azul` the blue key in the middle of the
 arrows, `menu corto` a short press of MENU, `espera` wait (no key). `test/test_decode.py`
-holds what the write-up says against these six files.
+holds what the write-up says against these ten files.
 
 ## The first logs: no key in the log
 

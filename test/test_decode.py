@@ -727,7 +727,8 @@ class _Memory:
 script = {1: [(fnlink.GENERATOR_ADDR + 1, 0)],                                            # up arrow: the previous waveform
           2: [(fnlink.METER_STATE_ADDR + 8, 0x7F), (fnlink.METER_STATE_ADDR + 5, 1)],     # a reading moves, and the menu entry
           3: [(fnlink.UI_ADDR + 8, 1), (fnlink.UI_ADDR + 9, 1), (fnlink.ARROWS_ADDR, 2)],
-          4: [(fnlink.CURSORS_ADDR + 2, 0xFF), (fnlink.CURSORS_ADDR + 3, 0xFF)]}             # a cursor one step to one side
+          4: [(fnlink.CURSORS_ADDR + 1, 4),                                                  # the counter at its head: left out
+              (fnlink.CURSORS_ADDR + 2, 0xFF), (fnlink.CURSORS_ADDR + 3, 0xFF)]}             # a cursor one step to one side
 mem = _Memory(script)
 with tempfile.TemporaryDirectory() as tmp:
     log = Path(tmp) / "keys.txt"
@@ -740,6 +741,9 @@ check("keys: reads the six blocks each round, and nothing but reads", rc == 0 an
       and {r[0] for r in mem.requests} == {2} and len(mem.requests) == 6 * 5, str(mem.requests[:7]))
 check("keys: the scope's cursors are given as offsets of stock's state",
       [x for x in changes if x.startswith("cursors")] == ["cursors   [0x232] 00>ff [0x233] 00>ff"], str(changes))
+check("keys: the arrows' byte at 3 is the cursors, and bit 7 the second of each pair",
+      "time cursor" in fnlink.arrows_text(0x03) and "CH2" not in fnlink.arrows_text(0x83)
+      and "second of each pair" in fnlink.arrows_text(0x83) and "CH2" in fnlink.arrows_text(0x81))
 check("keys: no block it reads holds any of the unit's calibration",
       all(fnlink.private_region(addr, length) is None for _, addr, length, _, _ in fnlink.KEYS_BLOCKS)
       and fnlink.private_region(fnlink.CURSORS_ADDR, fnlink.CURSORS_LEN + 1) is not None)
@@ -944,6 +948,91 @@ check("guided CH2: AUTO with both channels, the steps and the range of CH1 going
       [n for k, c in g[23:] for b, f, o, n in c if f == "47"] == ["01", "02", "03", "11", "21", "32", "f3", "ff", "00"]
       and [n for k, c in g[23:] for b, f, o, n in c if f == "2"] == ["00", "01", "02", "03", "04", "05", "06"]
       and first(g[23][1], "scope", "49") == ("00", "11"))
+
+# Four more guided logs (2026-11-30): the keys inside the trigger's and CH1's panels, the arrows with the
+# trigger on CH2, and the arrows with the cursors on. ms[0x230] and ms[0x231], at the head of the block the
+# tool reads for the cursors, count round with no key pressed in all four and are left out here.
+def keyed(name: str) -> list:
+    return [(key, [c for c in changes if c[:2] not in (("cursors", "230"), ("cursors", "231"))]) for key, changes in guided(name)]
+
+
+def link(changes: list) -> list:
+    return [off for block, off, _, _ in changes if block == "link"]
+
+
+def runs(g: list) -> list:
+    """The keys between a loss of the link and its return, with what had changed at the return."""
+    out, cur = [], None
+    for key, changes in g:
+        if cur is None and "lost" in link(changes):
+            cur = [key]
+        elif cur is not None:
+            cur.append(key)
+        if cur is not None and "back" in link(changes):
+            out.append((cur, sorted(c for c in changes if c[0] != "link")))
+            cur = None
+    return out
+
+
+g = keyed("guided_trigger_panel.txt")
+check("trigger panel: 24 keys; after the first TRIGGER the link stays, and the right arrow takes the time base from 17 to 16",
+      len(g) == 24 and g[0] == ("trigger", []) and g[1][0] == "derecha" and first(g[1][1], "scope", "45") == ("11", "10"))
+r = runs(g)
+check("trigger panel: a short MENU with no panel open loses the link, and it is back at the second MENU after it",
+      r[0] == (["menu corto", "trigger", "azul", "menu corto", "trigger", "abajo", "derecha", "menu corto"], []))
+check("trigger panel: down and blue change the edge, down twice and blue the channel, down twice and right nothing",
+      r[1:] == [(["trigger", "abajo", "azul", "menu corto"], [("scope", "24", "00", "01")]),
+                (["trigger", "abajo", "abajo", "derecha", "menu corto"], []),
+                (["trigger", "abajo", "abajo", "azul", "menu corto"], [("scope", "22", "00", "01")])])
+
+g = keyed("guided_ch1_panel.txt")
+r = runs(g)
+check("CH1 panel: 24 keys, six times the link lost at CH1 and back at MENU; the right arrow changes nothing in rows 1, 2 and 3",
+      len(g) == 24 and len(r) == 6 and all(keys[0] == "ch1" and keys[-1] == "menu corto" for keys, _ in r)
+      and [keys[1:-1] for keys, changed in r if not changed] == [["derecha"], ["abajo", "derecha"], ["abajo", "abajo", "derecha"]])
+check("CH1 panel: blue switches CH1 off, and the trigger and the arrows go to CH2",
+      r[1] == (["ch1", "azul", "menu corto"],
+               [("arrows", "0", "00", "80"), ("scope", "20", "03", "02"), ("scope", "21", "02", "12"), ("scope", "22", "00", "01")]))
+check("CH1 panel: with CH1 off, down and blue switch it on again; down twice and blue change its coupling",
+      r[3] == (["ch1", "abajo", "azul", "menu corto"], [("scope", "20", "02", "03"), ("scope", "21", "12", "02")])
+      and r[5] == (["ch1", "abajo", "abajo", "azul", "menu corto"], [("scope", "0", "01", "00")]))
+
+g = keyed("guided_trigger_ch2.txt")
+level = [first(c, "scope", "28") for _, c in g]
+check("trigger on CH2: 21 keys, MOVE switching bit 7 six times and SELECT taking the mode 0, 1, 2, 0 with the bit kept",
+      len(g) == 21 and [first(c, "arrows", "0") for k, c in g if k == "move"]
+      == [("80", "00"), ("00", "80"), ("81", "01"), ("01", "81"), ("82", "02"), ("02", "82")]
+      and [first(c, "arrows", "0") for k, c in g if k == "select"] == [("80", "81"), ("81", "82"), ("82", "80")])
+check("trigger on CH2: CH2's range takes the level with it, 46 to 0 and back to 45; CH1's range does not",
+      first(g[0][1], "scope", "3") == ("00", "01") and level[0] == ("2e", "00")
+      and first(g[1][1], "scope", "3") == ("01", "00") and level[1] == ("00", "2d")
+      and first(g[3][1], "scope", "2") == ("06", "07") and first(g[4][1], "scope", "2") == ("07", "06") and level[3] is None and level[4] is None)
+check("trigger on CH2: CH2's position takes the level with it, one count each way; CH1's position does not",
+      first(g[7][1], "scope", "5") == ("d3", "d4") and level[7] == ("2d", "2e")
+      and first(g[8][1], "scope", "5") == ("d4", "d3") and level[8] == ("2e", "2d")
+      and first(g[10][1], "scope", "4") == ("09", "0a") and first(g[11][1], "scope", "4") == ("0a", "09") and level[10] is None and level[11] is None)
+check("trigger on CH2: in mode 2 up and down move the level alone, with bit 7 set and with it clear",
+      [level[k] for k in (14, 15, 17, 18)] == [("2d", "2e"), ("2e", "2d")] * 2
+      and all(first(g[k][1], "scope", off) is None for k in (14, 15, 17, 18) for off in ("2", "3", "4", "5")))
+
+text = (Path(__file__).resolve().parent.parent / "sessions" / "2026-11-26_keys" / "guided_cursors.txt").read_text()
+block = bytes.fromhex(re.search(r"^20000328\s+48\s+([0-9a-f]{96})$", text, re.M).group(1))
+g = keyed("guided_cursors.txt")
+check("cursors: both on at the start (ms[0x23A] = 3), the time ones at -75 and 75, the voltage ones at 50 and -50",
+      block[10] == 3 and struct.unpack_from("<4h", block, 2) == (-75, 75, 50, -50))
+check("cursors: the floats are their readings at 2 ms and 1 V a division, CH1 nine counts up: -6, 6 and 12 ms, 1.64, -2.36 and 4 V, 83.3 Hz",
+      [round(v, 2) for v in struct.unpack_from("<7f", block, 12)] == [-6.0, 6.0, 12.0, 1.64, -2.36, 4.0, 83.33])
+check("cursors: 14 keys; with them on SELECT goes 0, 1, 2, 3 and then back to 0",
+      len(g) == 14 and [first(c, "arrows", "0") for k, c in g if k == "select"] == [("00", "01"), ("01", "02"), ("02", "03"), ("03", "00")])
+check("cursors: left and right move the first time cursor a count, up and down the first voltage cursor",
+      [first(g[k][1], "cursors", off) for k, off in ((3, "232"), (4, "232"), (5, "236"), (6, "236"))]
+      == [("b5", "b4"), ("b4", "b5"), ("32", "33"), ("33", "32")]
+      and all(first(g[k][1], "cursors", off) is None for k in (3, 4, 5, 6) for off in ("234", "238")))
+check("cursors: MOVE sets bit 7, and then they move the second of each pair; MOVE again clears it",
+      first(g[7][1], "arrows", "0") == ("03", "83") and first(g[12][1], "arrows", "0") == ("83", "03")
+      and [first(g[k][1], "cursors", off) for k, off in ((8, "234"), (9, "234"), (10, "238"), (11, "238"))]
+      == [("4b", "4a"), ("4a", "4b"), ("ce", "cf"), ("cf", "ce")]
+      and all(first(g[k][1], "cursors", off) is None for k in (8, 9, 10, 11) for off in ("232", "236")))
 
 
 # cal-check and cal-ram: a made-up page, never a unit's. CH1's values are 1000 + 10 i and CH2's 2000 + 10 i,

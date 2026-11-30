@@ -1,0 +1,1433 @@
+keys      2026-11-30T09:12:35  disparo en CH2
+20000F50   10  0100000032000000321e
+20001020   56  e3060000000000000000000000010100ff0000000000000000000000000000000000c07f0000c07f0000c07f000000000000000000000000
+20001058   16  05640a0001000464020000000000002b
+2000044C    1  80
+200000F8   56  0101060009d3000000000000000000000000000003020101000000002e000000000000000000000000000000001001000011ff0000000000
+20000328   48  0601b5ff4b003200ceff0000000000000000000000000000000000000000000000000000000000000000000000000000
+            21 keys, one every 5 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     arriba
+    0.078 s  cursors   [0x231] 01>02
+    0.209 s  cursors   [0x231] 02>03
+    0.277 s  cursors   [0x231] 03>04
+    0.410 s  cursors   [0x231] 04>05
+    0.477 s  cursors   [0x230] 06>05 [0x231] 05>01
+    0.541 s  cursors   [0x231] 01>02
+    0.672 s  cursors   [0x231] 02>03
+    0.736 s  cursors   [0x231] 03>04
+    0.866 s  cursors   [0x231] 04>05
+    0.933 s  cursors   [0x230] 05>06 [0x231] 05>00
+    1.063 s  cursors   [0x231] 00>01
+    1.131 s  cursors   [0x231] 01>02
+    1.200 s  cursors   [0x231] 02>03
+    1.330 s  cursors   [0x231] 03>04
+    1.398 s  cursors   [0x231] 04>05
+    1.466 s  cursors   [0x230] 06>05 [0x231] 05>00
+    1.529 s  cursors   [0x231] 00>01
+    1.596 s  cursors   [0x231] 01>02
+    1.665 s  cursors   [0x231] 02>03
+    1.799 s  cursors   [0x231] 03>04
+    1.862 s  cursors   [0x231] 04>05
+    1.997 s  cursors   [0x230] 05>06 [0x231] 05>00
+    2.062 s  cursors   [0x231] 00>01
+    2.192 s  cursors   [0x231] 01>02
+    2.255 s  cursors   [0x231] 02>03
+    2.322 s  cursors   [0x231] 03>04
+    2.456 s  scope     [3] 00>01 [28] 2e>00
+    2.456 s  cursors   [0x230] 06>05 [0x231] 04>00
+    2.583 s  cursors   [0x231] 00>01
+    2.650 s  cursors   [0x231] 01>02
+    2.786 s  cursors   [0x231] 02>03
+    2.854 s  cursors   [0x231] 03>04
+    2.922 s  cursors   [0x231] 04>05
+    2.990 s  cursors   [0x231] 05>00
+    3.053 s  cursors   [0x231] 00>01
+    3.119 s  cursors   [0x231] 01>02
+    3.256 s  cursors   [0x231] 02>03
+    3.323 s  cursors   [0x231] 03>04
+    3.390 s  cursors   [0x231] 04>05
+    3.523 s  cursors   [0x231] 05>01
+    3.592 s  cursors   [0x231] 01>02
+    3.725 s  cursors   [0x231] 02>03
+    3.790 s  cursors   [0x231] 03>04
+    3.858 s  cursors   [0x231] 04>05
+    3.993 s  cursors   [0x230] 05>06 [0x231] 05>00
+    4.056 s  cursors   [0x231] 00>01
+    4.192 s  cursors   [0x231] 01>02
+    4.257 s  cursors   [0x231] 02>03
+    4.385 s  cursors   [0x231] 03>04
+    4.448 s  cursors   [0x231] 04>05
+    4.516 s  cursors   [0x230] 06>05 [0x231] 05>01
+    4.651 s  cursors   [0x231] 01>02
+    4.714 s  cursors   [0x231] 02>03
+    4.840 s  cursors   [0x231] 03>04
+    4.903 s  cursors   [0x231] 04>05
+    5.021 s  press     abajo
+    5.039 s  cursors   [0x230] 05>06 [0x231] 05>00
+    5.106 s  cursors   [0x231] 00>01
+    5.174 s  cursors   [0x231] 01>02
+    5.305 s  cursors   [0x231] 02>03
+    5.370 s  cursors   [0x231] 03>04
+    5.505 s  cursors   [0x231] 04>05
+    5.571 s  cursors   [0x230] 06>05 [0x231] 05>01
+    5.638 s  cursors   [0x231] 01>02
+    5.766 s  cursors   [0x231] 02>03
+    5.832 s  cursors   [0x231] 03>04
+    5.964 s  cursors   [0x231] 04>05
+    6.029 s  scope     [3] 01>00 [28] 00>2d
+    6.029 s  cursors   [0x230] 05>06 [0x231] 05>00
+    6.167 s  cursors   [0x231] 00>01
+    6.232 s  cursors   [0x231] 01>02
+    6.368 s  cursors   [0x231] 02>03
+    6.432 s  cursors   [0x231] 03>04
+    6.499 s  cursors   [0x231] 04>05
+    6.562 s  cursors   [0x230] 06>05 [0x231] 05>00
+    6.625 s  cursors   [0x231] 00>01
+    6.688 s  cursors   [0x231] 01>02
+    6.823 s  cursors   [0x231] 02>03
+    6.887 s  cursors   [0x231] 03>04
+    7.016 s  cursors   [0x231] 04>05
+    7.086 s  cursors   [0x231] 05>01
+    7.151 s  cursors   [0x231] 01>02
+    7.283 s  cursors   [0x231] 02>03
+    7.349 s  cursors   [0x231] 03>04
+    7.484 s  cursors   [0x231] 04>05
+    7.547 s  cursors   [0x231] 05>06
+    7.611 s  cursors   [0x230] 05>06 [0x231] 06>00
+    7.675 s  cursors   [0x231] 00>01
+    7.741 s  cursors   [0x231] 01>02
+    7.810 s  cursors   [0x231] 02>03
+    7.941 s  cursors   [0x231] 03>04
+    8.004 s  cursors   [0x231] 04>05
+    8.070 s  cursors   [0x230] 06>05 [0x231] 05>00
+    8.140 s  cursors   [0x231] 00>01
+    8.206 s  cursors   [0x231] 01>02
+    8.333 s  cursors   [0x231] 02>03
+    8.401 s  cursors   [0x231] 03>04
+    8.469 s  cursors   [0x231] 04>05
+    8.599 s  cursors   [0x230] 05>06 [0x231] 05>00
+    8.662 s  cursors   [0x231] 00>01
+    8.795 s  cursors   [0x231] 01>02
+    8.861 s  cursors   [0x231] 02>03
+    8.991 s  cursors   [0x231] 03>04
+    9.057 s  cursors   [0x231] 04>05
+    9.125 s  cursors   [0x230] 06>05 [0x231] 05>00
+    9.193 s  cursors   [0x231] 00>01
+    9.258 s  cursors   [0x231] 01>02
+    9.322 s  cursors   [0x231] 02>03
+    9.454 s  cursors   [0x231] 03>04
+    9.521 s  cursors   [0x231] 04>05
+    9.651 s  cursors   [0x231] 05>01
+    9.719 s  cursors   [0x231] 01>02
+    9.852 s  cursors   [0x231] 02>03
+    9.915 s  cursors   [0x231] 03>04
+    9.978 s  cursors   [0x231] 04>05
+   10.031 s  press     move
+   10.113 s  cursors   [0x230] 05>06 [0x231] 05>00
+   10.178 s  cursors   [0x231] 00>01
+   10.307 s  cursors   [0x231] 01>02
+   10.373 s  cursors   [0x231] 02>03
+   10.504 s  cursors   [0x231] 03>04
+   10.569 s  cursors   [0x231] 04>05
+   10.637 s  cursors   [0x230] 06>05 [0x231] 05>00
+   10.702 s  cursors   [0x231] 00>01
+   10.768 s  cursors   [0x231] 01>02
+   10.835 s  cursors   [0x231] 02>03
+   10.965 s  cursors   [0x231] 03>04
+   11.031 s  cursors   [0x231] 04>05
+   11.168 s  cursors   [0x230] 05>06 [0x231] 05>00
+   11.231 s  cursors   [0x231] 00>01
+   11.366 s  cursors   [0x231] 01>02
+   11.431 s  cursors   [0x231] 02>03
+   11.497 s  cursors   [0x231] 03>04
+   11.623 s  cursors   [0x231] 04>05
+   11.691 s  cursors   [0x230] 06>05 [0x231] 05>01
+   11.819 s  cursors   [0x231] 01>02
+   11.885 s  cursors   [0x231] 02>03
+   12.017 s  cursors   [0x231] 03>04
+   12.086 s  cursors   [0x231] 04>05
+   12.153 s  cursors   [0x231] 05>01
+   12.281 s  cursors   [0x231] 01>02
+   12.351 s  cursors   [0x231] 02>03
+   12.484 s  cursors   [0x231] 03>04
+   12.552 s  cursors   [0x231] 04>05
+   12.619 s  cursors   [0x231] 05>06
+   12.684 s  cursors   [0x230] 05>06 [0x231] 06>00
+   12.750 s  cursors   [0x231] 00>01
+   12.817 s  cursors   [0x231] 01>02
+   12.954 s  cursors   [0x231] 02>03
+   13.022 s  cursors   [0x231] 03>04
+   13.157 s  arrows    [0] 80>00   scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+   13.157 s  cursors   [0x231] 04>05
+   13.228 s  cursors   [0x230] 06>05 [0x231] 05>01
+   13.362 s  cursors   [0x231] 01>02
+   13.432 s  cursors   [0x231] 02>03
+   13.565 s  cursors   [0x231] 03>04
+   13.628 s  cursors   [0x231] 04>05
+   13.695 s  cursors   [0x231] 05>00
+   13.763 s  cursors   [0x231] 00>01
+   13.829 s  cursors   [0x231] 01>02
+   13.893 s  cursors   [0x231] 02>03
+   14.025 s  cursors   [0x231] 03>04
+   14.093 s  cursors   [0x231] 04>05
+   14.224 s  cursors   [0x230] 05>06 [0x231] 05>00
+   14.289 s  cursors   [0x231] 00>01
+   14.425 s  cursors   [0x231] 01>02
+   14.489 s  cursors   [0x231] 02>03
+   14.553 s  cursors   [0x231] 03>04
+   14.690 s  cursors   [0x231] 04>05
+   14.755 s  cursors   [0x230] 06>05 [0x231] 05>01
+   14.882 s  cursors   [0x231] 01>02
+   14.949 s  cursors   [0x231] 02>03
+   15.002 s  press     arriba
+   15.020 s  cursors   [0x231] 03>04
+   15.148 s  cursors   [0x231] 04>05
+   15.214 s  cursors   [0x230] 05>06 [0x231] 05>00
+   15.344 s  cursors   [0x231] 00>01
+   15.410 s  cursors   [0x231] 01>02
+   15.539 s  cursors   [0x231] 02>03
+   15.605 s  cursors   [0x231] 03>04
+   15.674 s  cursors   [0x231] 04>05
+   15.737 s  cursors   [0x230] 06>05 [0x231] 05>00
+   15.803 s  cursors   [0x231] 00>01
+   15.868 s  cursors   [0x231] 01>02
+   16.006 s  cursors   [0x231] 02>03
+   16.071 s  cursors   [0x231] 03>04
+   16.205 s  cursors   [0x231] 04>05
+   16.270 s  cursors   [0x231] 05>01
+   16.334 s  cursors   [0x231] 01>02
+   16.464 s  scope     [2] 06>07
+   16.464 s  cursors   [0x231] 02>03
+   16.531 s  cursors   [0x231] 03>04
+   16.666 s  cursors   [0x231] 04>05
+   16.730 s  cursors   [0x231] 05>06
+   16.795 s  cursors   [0x230] 05>06 [0x231] 06>00
+   16.861 s  cursors   [0x231] 00>01
+   16.929 s  cursors   [0x231] 01>02
+   17.059 s  cursors   [0x231] 02>03
+   17.123 s  cursors   [0x231] 03>04
+   17.190 s  cursors   [0x231] 04>05
+   17.258 s  cursors   [0x230] 06>05 [0x231] 05>00
+   17.324 s  cursors   [0x231] 00>01
+   17.388 s  cursors   [0x231] 01>02
+   17.514 s  cursors   [0x231] 02>03
+   17.577 s  cursors   [0x231] 03>04
+   17.705 s  cursors   [0x231] 04>05
+   17.771 s  cursors   [0x230] 05>06 [0x231] 05>00
+   17.904 s  cursors   [0x231] 00>01
+   17.972 s  cursors   [0x231] 01>02
+   18.041 s  cursors   [0x231] 02>03
+   18.172 s  cursors   [0x231] 03>04
+   18.238 s  cursors   [0x231] 04>05
+   18.306 s  cursors   [0x230] 06>05 [0x231] 05>00
+   18.372 s  cursors   [0x231] 00>01
+   18.437 s  cursors   [0x231] 01>02
+   18.506 s  cursors   [0x231] 02>03
+   18.641 s  cursors   [0x231] 03>04
+   18.708 s  cursors   [0x231] 04>05
+   18.777 s  cursors   [0x231] 05>00
+   18.842 s  cursors   [0x231] 00>01
+   18.909 s  cursors   [0x231] 01>02
+   18.973 s  cursors   [0x231] 02>03
+   19.105 s  cursors   [0x231] 03>04
+   19.170 s  cursors   [0x231] 04>05
+   19.299 s  cursors   [0x230] 05>06 [0x231] 05>00
+   19.365 s  cursors   [0x231] 00>01
+   19.499 s  cursors   [0x231] 01>02
+   19.567 s  cursors   [0x231] 02>03
+   19.634 s  cursors   [0x231] 03>04
+   19.769 s  cursors   [0x231] 04>05
+   19.832 s  cursors   [0x230] 06>05 [0x231] 05>01
+   19.963 s  cursors   [0x231] 01>02
+   20.017 s  press     abajo
+   20.033 s  cursors   [0x231] 02>03
+   20.100 s  cursors   [0x231] 03>04
+   20.236 s  cursors   [0x231] 04>05
+   20.301 s  cursors   [0x231] 05>06
+   20.364 s  cursors   [0x230] 05>06 [0x231] 06>00
+   20.433 s  cursors   [0x231] 00>01
+   20.498 s  cursors   [0x231] 01>02
+   20.631 s  cursors   [0x231] 02>03
+   20.693 s  cursors   [0x231] 03>04
+   20.757 s  cursors   [0x231] 04>05
+   20.824 s  cursors   [0x230] 06>05 [0x231] 05>00
+   20.891 s  cursors   [0x231] 00>01
+   20.956 s  cursors   [0x231] 01>02
+   21.085 s  cursors   [0x231] 02>03
+   21.155 s  cursors   [0x231] 03>04
+   21.289 s  cursors   [0x231] 04>05
+   21.354 s  cursors   [0x230] 05>06 [0x231] 05>00
+   21.421 s  cursors   [0x231] 00>01
+   21.552 s  cursors   [0x231] 01>02
+   21.617 s  scope     [2] 07>06
+   21.680 s  cursors   [0x231] 02>03
+   21.744 s  cursors   [0x231] 03>04
+   21.810 s  cursors   [0x231] 04>05
+   21.879 s  cursors   [0x230] 06>05 [0x231] 05>00
+   21.943 s  cursors   [0x231] 00>01
+   22.009 s  cursors   [0x231] 01>02
+   22.136 s  cursors   [0x231] 02>03
+   22.204 s  cursors   [0x231] 03>04
+   22.272 s  cursors   [0x231] 04>05
+   22.405 s  cursors   [0x231] 05>01
+   22.471 s  cursors   [0x231] 01>02
+   22.601 s  cursors   [0x231] 02>03
+   22.667 s  cursors   [0x231] 03>04
+   22.802 s  cursors   [0x231] 04>05
+   22.869 s  cursors   [0x230] 05>06 [0x231] 05>00
+   22.933 s  cursors   [0x231] 00>01
+   23.067 s  cursors   [0x231] 01>02
+   23.133 s  cursors   [0x231] 02>03
+   23.262 s  cursors   [0x231] 03>04
+   23.328 s  cursors   [0x231] 04>05
+   23.392 s  cursors   [0x230] 06>05 [0x231] 05>00
+   23.458 s  cursors   [0x231] 00>01
+   23.524 s  cursors   [0x231] 01>02
+   23.591 s  cursors   [0x231] 02>03
+   23.724 s  cursors   [0x231] 03>04
+   23.789 s  cursors   [0x231] 04>05
+   23.921 s  cursors   [0x230] 05>06 [0x231] 05>00
+   23.985 s  cursors   [0x231] 00>01
+   24.120 s  cursors   [0x231] 01>02
+   24.184 s  cursors   [0x231] 02>03
+   24.249 s  cursors   [0x231] 03>04
+   24.382 s  cursors   [0x231] 04>05
+   24.449 s  cursors   [0x230] 06>05 [0x231] 05>01
+   24.584 s  cursors   [0x231] 01>02
+   24.653 s  cursors   [0x231] 02>03
+   24.718 s  cursors   [0x231] 03>04
+   24.851 s  cursors   [0x231] 04>05
+   24.919 s  cursors   [0x231] 05>01
+   25.036 s  press     move
+   25.055 s  cursors   [0x231] 01>02
+   25.122 s  cursors   [0x231] 02>03
+   25.255 s  cursors   [0x231] 03>04
+   25.324 s  cursors   [0x231] 04>05
+   25.390 s  cursors   [0x231] 05>06
+   25.454 s  cursors   [0x230] 05>06 [0x231] 06>00
+   25.518 s  cursors   [0x231] 00>01
+   25.582 s  cursors   [0x231] 01>02
+   25.716 s  cursors   [0x231] 02>03
+   25.783 s  cursors   [0x231] 03>04
+   25.850 s  cursors   [0x231] 04>05
+   25.918 s  cursors   [0x230] 06>05 [0x231] 05>00
+   25.985 s  cursors   [0x231] 00>01
+   26.051 s  cursors   [0x231] 01>02
+   26.181 s  cursors   [0x231] 02>03
+   26.247 s  cursors   [0x231] 03>04
+   26.380 s  arrows    [0] 00>80   scale: left/right change the time base, up/down the volts per division, acting on CH2 (byte 0x80; SELECT changes it)
+   26.380 s  cursors   [0x231] 04>05
+   26.451 s  cursors   [0x231] 05>01
+   26.589 s  cursors   [0x231] 01>02
+   26.654 s  cursors   [0x231] 02>03
+   26.723 s  cursors   [0x231] 03>04
+   26.857 s  cursors   [0x231] 04>05
+   26.925 s  cursors   [0x231] 05>06
+   26.994 s  cursors   [0x230] 05>06 [0x231] 06>00
+   27.060 s  cursors   [0x231] 00>01
+   27.123 s  cursors   [0x231] 01>02
+   27.252 s  cursors   [0x231] 02>03
+   27.319 s  cursors   [0x231] 03>04
+   27.384 s  cursors   [0x231] 04>05
+   27.452 s  cursors   [0x230] 06>05 [0x231] 05>00
+   27.518 s  cursors   [0x231] 00>01
+   27.586 s  cursors   [0x231] 01>02
+   27.719 s  cursors   [0x231] 02>03
+   27.782 s  cursors   [0x231] 03>04
+   27.851 s  cursors   [0x231] 04>05
+   27.980 s  cursors   [0x230] 05>06 [0x231] 05>00
+   28.045 s  cursors   [0x231] 00>01
+   28.174 s  cursors   [0x231] 01>02
+   28.237 s  cursors   [0x231] 02>03
+   28.374 s  cursors   [0x231] 03>04
+   28.439 s  cursors   [0x231] 04>05
+   28.507 s  cursors   [0x230] 06>05 [0x231] 05>00
+   28.575 s  cursors   [0x231] 00>01
+   28.641 s  cursors   [0x231] 01>02
+   28.706 s  cursors   [0x231] 02>03
+   28.842 s  cursors   [0x231] 03>04
+   28.909 s  cursors   [0x231] 04>05
+   28.976 s  cursors   [0x231] 05>00
+   29.044 s  cursors   [0x231] 00>01
+   29.109 s  cursors   [0x231] 01>02
+   29.175 s  cursors   [0x231] 02>03
+   29.311 s  cursors   [0x231] 03>04
+   29.377 s  cursors   [0x231] 04>05
+   29.505 s  cursors   [0x230] 05>06 [0x231] 05>00
+   29.571 s  cursors   [0x231] 00>01
+   29.641 s  cursors   [0x231] 01>02
+   29.770 s  cursors   [0x231] 02>03
+   29.834 s  cursors   [0x231] 03>04
+   29.969 s  cursors   [0x231] 04>05
+   30.022 s  press     select
+   30.039 s  cursors   [0x230] 06>05 [0x231] 05>01
+   30.172 s  cursors   [0x231] 01>02
+   30.239 s  cursors   [0x231] 02>03
+   30.302 s  cursors   [0x231] 03>04
+   30.431 s  cursors   [0x231] 04>05
+   30.496 s  cursors   [0x231] 05>06
+   30.564 s  cursors   [0x230] 05>06 [0x231] 06>00
+   30.629 s  cursors   [0x231] 00>01
+   30.694 s  cursors   [0x231] 01>02
+   30.821 s  cursors   [0x231] 02>03
+   30.887 s  cursors   [0x231] 03>04
+   30.955 s  cursors   [0x231] 04>05
+   31.020 s  cursors   [0x230] 06>05 [0x231] 05>00
+   31.085 s  cursors   [0x231] 00>01
+   31.150 s  cursors   [0x231] 01>02
+   31.278 s  cursors   [0x231] 02>03
+   31.343 s  cursors   [0x231] 03>04
+   31.479 s  cursors   [0x231] 04>05
+   31.547 s  cursors   [0x230] 05>06 [0x231] 05>00
+   31.616 s  cursors   [0x231] 00>01
+   31.744 s  cursors   [0x231] 01>02
+   31.811 s  cursors   [0x231] 02>03
+   31.947 s  cursors   [0x231] 03>04
+   32.013 s  cursors   [0x231] 04>05
+   32.077 s  cursors   [0x230] 06>05 [0x231] 05>00
+   32.142 s  arrows    [0] 80>81   position: left/right move the trace sideways, up/down the channel's trace up and down, acting on CH2 (byte 0x81; SELECT changes it)
+   32.142 s  cursors   [0x231] 00>01
+   32.213 s  cursors   [0x231] 01>02
+   32.280 s  cursors   [0x231] 02>03
+   32.416 s  cursors   [0x231] 03>04
+   32.479 s  cursors   [0x231] 04>05
+   32.544 s  cursors   [0x231] 05>00
+   32.608 s  cursors   [0x231] 00>01
+   32.674 s  cursors   [0x231] 01>02
+   32.803 s  cursors   [0x231] 02>03
+   32.868 s  cursors   [0x231] 03>04
+   32.933 s  cursors   [0x231] 04>05
+   33.060 s  cursors   [0x230] 05>06 [0x231] 05>00
+   33.124 s  cursors   [0x231] 00>01
+   33.260 s  cursors   [0x231] 01>02
+   33.327 s  cursors   [0x231] 02>03
+   33.464 s  cursors   [0x231] 03>04
+   33.528 s  cursors   [0x231] 04>05
+   33.591 s  cursors   [0x230] 06>05 [0x231] 05>01
+   33.722 s  cursors   [0x231] 01>02
+   33.790 s  cursors   [0x231] 02>03
+   33.920 s  cursors   [0x231] 03>04
+   33.984 s  cursors   [0x231] 04>05
+   34.120 s  cursors   [0x230] 05>06 [0x231] 05>00
+   34.185 s  cursors   [0x231] 00>01
+   34.252 s  cursors   [0x231] 01>02
+   34.378 s  cursors   [0x231] 02>03
+   34.444 s  cursors   [0x231] 03>04
+   34.570 s  cursors   [0x231] 04>05
+   34.633 s  cursors   [0x230] 06>05 [0x231] 05>01
+   34.763 s  cursors   [0x231] 01>02
+   34.826 s  cursors   [0x231] 02>03
+   34.962 s  cursors   [0x231] 03>04
+   35.015 s  press     arriba
+   35.034 s  cursors   [0x231] 04>05
+   35.102 s  cursors   [0x230] 05>06 [0x231] 05>00
+   35.234 s  cursors   [0x231] 00>01
+   35.299 s  cursors   [0x231] 01>02
+   35.433 s  cursors   [0x231] 02>03
+   35.496 s  cursors   [0x231] 03>04
+   35.560 s  cursors   [0x231] 04>05
+   35.624 s  cursors   [0x230] 06>05 [0x231] 05>00
+   35.689 s  cursors   [0x231] 00>01
+   35.754 s  cursors   [0x231] 01>02
+   35.887 s  cursors   [0x231] 02>03
+   35.952 s  cursors   [0x231] 03>04
+   36.082 s  cursors   [0x231] 04>05
+   36.150 s  scope     [5] d3>d4 [28] 2d>2e [44] 00>5f
+   36.150 s  cursors   [0x231] 05>00
+   36.218 s  scope     [44] 5f>58
+   36.283 s  scope     [44] 58>52
+   36.349 s  scope     [44] 52>4b
+   36.417 s  scope     [44] 4b>44
+   36.485 s  scope     [44] 44>3d
+   36.551 s  scope     [44] 3d>37
+   36.615 s  scope     [44] 37>30
+   36.680 s  scope     [44] 30>2a
+   36.680 s  cursors   [0x230] 05>00
+   36.750 s  scope     [44] 2a>23
+   36.814 s  scope     [44] 23>1c
+   36.880 s  scope     [44] 1c>16
+   36.948 s  scope     [44] 16>0f
+   37.016 s  scope     [44] 0f>08
+   37.082 s  scope     [44] 08>02
+   37.146 s  scope     [44] 02>00
+   37.146 s  cursors   [0x230] 00>01
+   37.210 s  cursors   [0x231] 00>01
+   37.343 s  cursors   [0x231] 01>02
+   37.409 s  cursors   [0x231] 02>03
+   37.539 s  cursors   [0x231] 03>04
+   37.609 s  cursors   [0x231] 04>05
+   37.676 s  cursors   [0x230] 01>05 [0x231] 05>01
+   37.805 s  cursors   [0x231] 01>02
+   37.868 s  cursors   [0x231] 02>03
+   38.007 s  cursors   [0x231] 03>04
+   38.070 s  cursors   [0x231] 04>05
+   38.197 s  cursors   [0x230] 05>06 [0x231] 05>00
+   38.260 s  cursors   [0x231] 00>01
+   38.388 s  cursors   [0x231] 01>02
+   38.457 s  cursors   [0x231] 02>03
+   38.525 s  cursors   [0x231] 03>04
+   38.652 s  cursors   [0x231] 04>05
+   38.721 s  cursors   [0x230] 06>05 [0x231] 05>01
+   38.855 s  cursors   [0x231] 01>02
+   38.923 s  cursors   [0x231] 02>03
+   38.989 s  cursors   [0x231] 03>04
+   39.123 s  cursors   [0x231] 04>05
+   39.187 s  cursors   [0x231] 05>01
+   39.313 s  cursors   [0x231] 01>02
+   39.383 s  cursors   [0x231] 02>03
+   39.513 s  cursors   [0x231] 03>04
+   39.581 s  cursors   [0x231] 04>05
+   39.648 s  cursors   [0x231] 05>06
+   39.714 s  cursors   [0x230] 05>06 [0x231] 06>00
+   39.779 s  cursors   [0x231] 00>01
+   39.847 s  cursors   [0x231] 01>02
+   39.981 s  cursors   [0x231] 02>03
+   40.033 s  press     abajo
+   40.051 s  cursors   [0x231] 03>04
+   40.118 s  cursors   [0x231] 04>05
+   40.249 s  cursors   [0x230] 06>05 [0x231] 05>01
+   40.315 s  cursors   [0x231] 01>02
+   40.448 s  cursors   [0x231] 02>03
+   40.511 s  cursors   [0x231] 03>04
+   40.641 s  cursors   [0x231] 04>05
+   40.706 s  cursors   [0x230] 05>06 [0x231] 05>00
+   40.774 s  cursors   [0x231] 00>01
+   40.907 s  cursors   [0x231] 01>02
+   40.971 s  cursors   [0x231] 02>03
+   41.107 s  cursors   [0x231] 03>04
+   41.171 s  cursors   [0x231] 04>05
+   41.234 s  scope     [5] d4>d3 [28] 2e>2d [44] 00>5f
+   41.234 s  cursors   [0x230] 06>05 [0x231] 05>00
+   41.299 s  scope     [44] 5f>59
+   41.366 s  scope     [44] 59>52
+   41.434 s  scope     [44] 52>4b
+   41.498 s  scope     [44] 4b>45
+   41.565 s  scope     [44] 45>3e
+   41.628 s  scope     [44] 3e>38
+   41.696 s  scope     [44] 38>31
+   41.763 s  scope     [44] 31>2b
+   41.763 s  cursors   [0x230] 05>00
+   41.829 s  scope     [44] 2b>24
+   41.894 s  scope     [44] 24>1d
+   41.960 s  scope     [44] 1d>17
+   42.030 s  scope     [44] 17>10
+   42.096 s  scope     [44] 10>09
+   42.159 s  scope     [44] 09>03
+   42.226 s  scope     [44] 03>00
+   42.289 s  cursors   [0x230] 00>01
+   42.358 s  cursors   [0x231] 00>01
+   42.422 s  cursors   [0x231] 01>02
+   42.552 s  cursors   [0x231] 02>03
+   42.615 s  cursors   [0x231] 03>04
+   42.750 s  cursors   [0x230] 01>05 [0x231] 04>00
+   42.818 s  cursors   [0x231] 00>01
+   42.944 s  cursors   [0x231] 01>02
+   43.009 s  cursors   [0x231] 02>03
+   43.078 s  cursors   [0x231] 03>04
+   43.210 s  cursors   [0x231] 04>05
+   43.273 s  cursors   [0x231] 05>01
+   43.412 s  cursors   [0x231] 01>02
+   43.478 s  cursors   [0x231] 02>03
+   43.606 s  cursors   [0x231] 03>04
+   43.670 s  cursors   [0x231] 04>05
+   43.797 s  cursors   [0x230] 05>06 [0x231] 05>00
+   43.860 s  cursors   [0x231] 00>01
+   43.986 s  cursors   [0x231] 01>02
+   44.049 s  cursors   [0x231] 02>03
+   44.178 s  cursors   [0x231] 03>04
+   44.244 s  cursors   [0x231] 04>05
+   44.307 s  cursors   [0x230] 06>05 [0x231] 05>01
+   44.432 s  cursors   [0x231] 01>02
+   44.494 s  cursors   [0x231] 02>03
+   44.623 s  cursors   [0x231] 03>04
+   44.686 s  cursors   [0x231] 04>05
+   44.813 s  cursors   [0x230] 05>06 [0x231] 05>00
+   44.878 s  cursors   [0x231] 00>01
+   45.004 s  cursors   [0x231] 01>02
+   45.055 s  press     move
+   45.071 s  cursors   [0x231] 02>03
+   45.205 s  cursors   [0x231] 03>04
+   45.274 s  cursors   [0x231] 04>05
+   45.339 s  cursors   [0x230] 06>05 [0x231] 05>00
+   45.407 s  cursors   [0x231] 00>01
+   45.472 s  cursors   [0x231] 01>02
+   45.540 s  cursors   [0x231] 02>03
+   45.670 s  cursors   [0x231] 03>04
+   45.737 s  cursors   [0x231] 04>05
+   45.805 s  cursors   [0x231] 05>00
+   45.871 s  cursors   [0x231] 00>01
+   45.936 s  cursors   [0x231] 01>02
+   46.003 s  cursors   [0x231] 02>03
+   46.139 s  cursors   [0x231] 03>04
+   46.204 s  cursors   [0x231] 04>05
+   46.339 s  cursors   [0x230] 05>06 [0x231] 05>00
+   46.404 s  cursors   [0x231] 00>01
+   46.475 s  cursors   [0x231] 01>02
+   46.608 s  cursors   [0x231] 02>03
+   46.673 s  cursors   [0x231] 03>04
+   46.804 s  cursors   [0x231] 04>05
+   46.872 s  cursors   [0x230] 06>05 [0x231] 05>01
+   46.937 s  arrows    [0] 81>01   position: left/right move the trace sideways, up/down the channel's trace up and down (byte 0x01; SELECT changes it)
+   47.002 s  cursors   [0x231] 01>02
+   47.140 s  cursors   [0x231] 02>03
+   47.206 s  cursors   [0x231] 03>04
+   47.273 s  cursors   [0x231] 04>05
+   47.341 s  cursors   [0x231] 05>00
+   47.407 s  cursors   [0x231] 00>01
+   47.472 s  cursors   [0x231] 01>02
+   47.597 s  cursors   [0x231] 02>03
+   47.664 s  cursors   [0x231] 03>04
+   47.796 s  cursors   [0x231] 04>05
+   47.862 s  cursors   [0x230] 05>06 [0x231] 05>00
+   47.931 s  cursors   [0x231] 00>01
+   48.066 s  cursors   [0x231] 01>02
+   48.136 s  cursors   [0x231] 02>03
+   48.268 s  cursors   [0x231] 03>04
+   48.333 s  cursors   [0x231] 04>05
+   48.396 s  cursors   [0x230] 06>05 [0x231] 05>00
+   48.466 s  cursors   [0x231] 00>01
+   48.535 s  cursors   [0x231] 01>02
+   48.600 s  cursors   [0x231] 02>03
+   48.731 s  cursors   [0x231] 03>04
+   48.799 s  cursors   [0x231] 04>05
+   48.866 s  cursors   [0x231] 05>00
+   48.933 s  cursors   [0x231] 00>01
+   49.000 s  cursors   [0x231] 01>02
+   49.067 s  cursors   [0x231] 02>03
+   49.212 s  cursors   [0x231] 03>04
+   49.297 s  cursors   [0x231] 04>05
+   49.364 s  cursors   [0x231] 05>06
+   49.427 s  cursors   [0x230] 05>06 [0x231] 06>00
+   49.492 s  cursors   [0x231] 00>01
+   49.555 s  cursors   [0x231] 01>02
+   49.618 s  cursors   [0x231] 02>03
+   49.752 s  cursors   [0x231] 03>04
+   49.817 s  cursors   [0x231] 04>05
+   49.883 s  cursors   [0x230] 06>05 [0x231] 05>00
+   49.950 s  cursors   [0x231] 00>01
+   50.001 s  press     arriba
+   50.019 s  cursors   [0x231] 01>02
+   50.151 s  cursors   [0x231] 02>03
+   50.214 s  cursors   [0x231] 03>04
+   50.281 s  cursors   [0x231] 04>05
+   50.416 s  cursors   [0x230] 05>06 [0x231] 05>00
+   50.479 s  cursors   [0x231] 00>01
+   50.608 s  cursors   [0x231] 01>02
+   50.675 s  cursors   [0x231] 02>03
+   50.809 s  cursors   [0x231] 03>04
+   50.875 s  cursors   [0x231] 04>05
+   50.943 s  cursors   [0x230] 06>05 [0x231] 05>01
+   51.075 s  cursors   [0x231] 01>02
+   51.145 s  cursors   [0x231] 02>03
+   51.278 s  cursors   [0x231] 03>04
+   51.341 s  cursors   [0x231] 04>05
+   51.404 s  cursors   [0x231] 05>06
+   51.473 s  scope     [4] 09>0a [44] 00>64
+   51.473 s  cursors   [0x230] 05>06 [0x231] 06>00
+   51.536 s  scope     [44] 64>5e
+   51.604 s  scope     [44] 5e>57
+   51.670 s  scope     [44] 57>51
+   51.738 s  scope     [44] 51>4a
+   51.801 s  scope     [44] 4a>44
+   51.869 s  scope     [44] 44>3d
+   51.937 s  scope     [44] 3d>36
+   51.937 s  cursors   [0x230] 06>00
+   52.003 s  scope     [44] 36>2f
+   52.068 s  scope     [44] 2f>29
+   52.134 s  scope     [44] 29>22
+   52.203 s  scope     [44] 22>1b
+   52.269 s  scope     [44] 1b>15
+   52.334 s  scope     [44] 15>0e
+   52.397 s  scope     [44] 0e>08
+   52.464 s  scope     [44] 08>01
+   52.528 s  scope     [44] 01>00
+   52.528 s  cursors   [0x231] 00>01
+   52.595 s  cursors   [0x231] 01>02
+   52.725 s  cursors   [0x231] 02>03
+   52.791 s  cursors   [0x231] 03>04
+   52.922 s  cursors   [0x231] 04>05
+   52.990 s  cursors   [0x230] 00>05 [0x231] 05>01
+   53.055 s  cursors   [0x231] 01>02
+   53.193 s  cursors   [0x231] 02>03
+   53.258 s  cursors   [0x231] 03>04
+   53.384 s  cursors   [0x231] 04>05
+   53.452 s  cursors   [0x230] 05>06 [0x231] 05>00
+   53.520 s  cursors   [0x231] 00>01
+   53.650 s  cursors   [0x231] 01>02
+   53.718 s  cursors   [0x231] 02>03
+   53.854 s  cursors   [0x231] 03>04
+   53.920 s  cursors   [0x231] 04>05
+   53.988 s  cursors   [0x230] 06>05 [0x231] 05>00
+   54.055 s  cursors   [0x231] 00>01
+   54.120 s  cursors   [0x231] 01>02
+   54.183 s  cursors   [0x231] 02>03
+   54.316 s  cursors   [0x231] 03>04
+   54.382 s  cursors   [0x231] 04>05
+   54.512 s  cursors   [0x230] 05>06 [0x231] 05>00
+   54.575 s  cursors   [0x231] 00>01
+   54.708 s  cursors   [0x231] 01>02
+   54.774 s  cursors   [0x231] 02>03
+   54.840 s  cursors   [0x231] 03>04
+   54.966 s  cursors   [0x231] 04>05
+   55.020 s  press     abajo
+   55.038 s  cursors   [0x230] 06>05 [0x231] 05>01
+   55.170 s  cursors   [0x231] 01>02
+   55.233 s  cursors   [0x231] 02>03
+   55.359 s  cursors   [0x231] 03>04
+   55.424 s  cursors   [0x231] 04>05
+   55.490 s  cursors   [0x231] 05>06
+   55.554 s  cursors   [0x230] 05>06 [0x231] 06>00
+   55.623 s  cursors   [0x231] 00>01
+   55.689 s  cursors   [0x231] 01>02
+   55.821 s  cursors   [0x231] 02>03
+   55.888 s  cursors   [0x231] 03>04
+   56.016 s  cursors   [0x230] 06>05 [0x231] 04>00
+   56.083 s  cursors   [0x231] 00>01
+   56.150 s  cursors   [0x231] 01>02
+   56.281 s  cursors   [0x231] 02>03
+   56.346 s  cursors   [0x231] 03>04
+   56.413 s  scope     [4] 0a>09 [44] 00>5e
+   56.480 s  scope     [44] 5e>58
+   56.544 s  scope     [44] 58>51
+   56.544 s  cursors   [0x230] 05>04 [0x231] 04>00
+   56.609 s  scope     [44] 51>4b
+   56.674 s  scope     [44] 4b>44
+   56.740 s  scope     [44] 44>3e
+   56.807 s  scope     [44] 3e>37
+   56.873 s  scope     [44] 37>30
+   56.938 s  scope     [44] 30>2a
+   57.003 s  scope     [44] 2a>23
+   57.072 s  scope     [44] 23>1d
+   57.072 s  cursors   [0x230] 04>00
+   57.137 s  scope     [44] 1d>16
+   57.202 s  scope     [44] 16>10
+   57.268 s  scope     [44] 10>09
+   57.332 s  scope     [44] 09>03
+   57.399 s  scope     [44] 03>00
+   57.467 s  cursors   [0x231] 00>01
+   57.532 s  cursors   [0x230] 00>02 [0x231] 01>00
+   57.661 s  cursors   [0x231] 00>01
+   57.727 s  cursors   [0x231] 01>02
+   57.860 s  cursors   [0x231] 02>03
+   57.925 s  cursors   [0x231] 03>04
+   57.992 s  cursors   [0x231] 04>05
+   58.056 s  cursors   [0x230] 02>05 [0x231] 05>00
+   58.125 s  cursors   [0x231] 00>01
+   58.190 s  cursors   [0x231] 01>02
+   58.327 s  cursors   [0x231] 02>03
+   58.391 s  cursors   [0x231] 03>04
+   58.457 s  cursors   [0x231] 04>05
+   58.586 s  cursors   [0x231] 05>01
+   58.651 s  cursors   [0x231] 01>02
+   58.788 s  cursors   [0x231] 02>03
+   58.854 s  cursors   [0x231] 03>04
+   58.991 s  cursors   [0x231] 04>05
+   59.055 s  cursors   [0x231] 05>06
+   59.122 s  cursors   [0x230] 05>06 [0x231] 06>01
+   59.257 s  cursors   [0x231] 01>02
+   59.325 s  cursors   [0x231] 02>03
+   59.460 s  cursors   [0x231] 03>04
+   59.525 s  cursors   [0x231] 04>05
+   59.592 s  cursors   [0x230] 06>05 [0x231] 05>01
+   59.730 s  cursors   [0x231] 01>02
+   59.798 s  cursors   [0x231] 02>03
+   59.932 s  cursors   [0x231] 03>04
+   59.995 s  cursors   [0x231] 04>05
+   60.045 s  press     move
+   60.061 s  cursors   [0x231] 05>06
+   60.129 s  cursors   [0x230] 05>06 [0x231] 06>00
+   60.193 s  cursors   [0x231] 00>01
+   60.259 s  cursors   [0x231] 01>02
+   60.390 s  cursors   [0x231] 02>03
+   60.459 s  cursors   [0x231] 03>04
+   60.592 s  cursors   [0x230] 06>05 [0x231] 04>00
+   60.656 s  cursors   [0x231] 00>01
+   60.723 s  cursors   [0x231] 01>02
+   60.857 s  cursors   [0x231] 02>03
+   60.920 s  cursors   [0x231] 03>04
+   61.053 s  cursors   [0x231] 04>05
+   61.119 s  cursors   [0x230] 05>06 [0x231] 05>00
+   61.254 s  cursors   [0x231] 00>01
+   61.322 s  cursors   [0x231] 01>02
+   61.387 s  cursors   [0x231] 02>03
+   61.515 s  cursors   [0x231] 03>04
+   61.578 s  cursors   [0x231] 04>05
+   61.645 s  cursors   [0x230] 06>05 [0x231] 05>00
+   61.712 s  arrows    [0] 01>81   position: left/right move the trace sideways, up/down the channel's trace up and down, acting on CH2 (byte 0x81; SELECT changes it)
+   61.712 s  cursors   [0x231] 00>01
+   61.780 s  cursors   [0x231] 01>02
+   61.914 s  cursors   [0x231] 02>03
+   61.980 s  cursors   [0x231] 03>04
+   62.043 s  cursors   [0x231] 04>05
+   62.171 s  cursors   [0x231] 05>01
+   62.235 s  cursors   [0x231] 01>02
+   62.368 s  cursors   [0x231] 02>03
+   62.433 s  cursors   [0x231] 03>04
+   62.563 s  cursors   [0x231] 04>05
+   62.629 s  cursors   [0x231] 05>06
+   62.698 s  cursors   [0x230] 05>06 [0x231] 06>01
+   62.829 s  cursors   [0x231] 01>02
+   62.894 s  cursors   [0x231] 02>03
+   63.031 s  cursors   [0x231] 03>04
+   63.096 s  cursors   [0x231] 04>05
+   63.162 s  cursors   [0x230] 06>05 [0x231] 05>00
+   63.230 s  cursors   [0x231] 00>01
+   63.296 s  cursors   [0x231] 01>02
+   63.361 s  cursors   [0x231] 02>03
+   63.497 s  cursors   [0x231] 03>04
+   63.564 s  cursors   [0x231] 04>05
+   63.700 s  cursors   [0x230] 05>06 [0x231] 05>00
+   63.764 s  cursors   [0x231] 00>01
+   63.828 s  cursors   [0x231] 01>02
+   63.957 s  cursors   [0x231] 02>03
+   64.024 s  cursors   [0x231] 03>04
+   64.159 s  cursors   [0x231] 04>05
+   64.222 s  cursors   [0x230] 06>05 [0x231] 05>01
+   64.350 s  cursors   [0x231] 01>02
+   64.413 s  cursors   [0x231] 02>03
+   64.550 s  cursors   [0x231] 03>04
+   64.615 s  cursors   [0x231] 04>05
+   64.680 s  cursors   [0x231] 05>01
+   64.816 s  cursors   [0x231] 01>02
+   64.879 s  cursors   [0x231] 02>03
+   65.007 s  cursors   [0x231] 03>04
+   65.061 s  press     select
+   65.081 s  cursors   [0x231] 04>05
+   65.147 s  cursors   [0x231] 05>06
+   65.214 s  cursors   [0x230] 05>06 [0x231] 06>00
+   65.281 s  cursors   [0x231] 00>01
+   65.344 s  cursors   [0x231] 01>02
+   65.476 s  cursors   [0x231] 02>03
+   65.539 s  cursors   [0x231] 03>04
+   65.668 s  cursors   [0x231] 04>05
+   65.731 s  cursors   [0x230] 06>05 [0x231] 05>01
+   65.864 s  cursors   [0x231] 01>02
+   65.929 s  cursors   [0x231] 02>03
+   65.997 s  cursors   [0x231] 03>04
+   66.132 s  cursors   [0x231] 04>05
+   66.197 s  cursors   [0x231] 05>06
+   66.264 s  cursors   [0x230] 05>06 [0x231] 06>00
+   66.333 s  cursors   [0x231] 00>01
+   66.398 s  cursors   [0x231] 01>02
+   66.463 s  cursors   [0x231] 02>03
+   66.589 s  cursors   [0x231] 03>04
+   66.657 s  cursors   [0x231] 04>05
+   66.722 s  cursors   [0x230] 06>05 [0x231] 05>00
+   66.789 s  cursors   [0x231] 00>01
+   66.855 s  cursors   [0x231] 01>02
+   66.994 s  cursors   [0x231] 02>03
+   67.059 s  cursors   [0x231] 03>04
+   67.124 s  arrows    [0] 81>82   move: left/right move the trace sideways, up/down the trigger level, acting on CH2 (byte 0x82; SELECT changes it)
+   67.189 s  cursors   [0x231] 04>05
+   67.262 s  cursors   [0x231] 05>01
+   67.395 s  cursors   [0x231] 01>02
+   67.461 s  cursors   [0x231] 02>03
+   67.591 s  cursors   [0x231] 03>04
+   67.657 s  cursors   [0x231] 04>05
+   67.791 s  cursors   [0x230] 05>06 [0x231] 05>00
+   67.857 s  cursors   [0x231] 00>01
+   67.921 s  cursors   [0x231] 01>02
+   68.057 s  cursors   [0x231] 02>03
+   68.123 s  cursors   [0x231] 03>04
+   68.257 s  cursors   [0x230] 06>05 [0x231] 04>00
+   68.323 s  cursors   [0x231] 00>01
+   68.387 s  cursors   [0x231] 01>02
+   68.516 s  cursors   [0x231] 02>03
+   68.579 s  cursors   [0x231] 03>04
+   68.711 s  cursors   [0x231] 04>05
+   68.778 s  cursors   [0x231] 05>01
+   68.908 s  cursors   [0x231] 01>02
+   68.975 s  cursors   [0x231] 02>03
+   69.044 s  cursors   [0x231] 03>04
+   69.174 s  cursors   [0x231] 04>05
+   69.237 s  cursors   [0x231] 05>06
+   69.302 s  cursors   [0x230] 05>06 [0x231] 06>00
+   69.367 s  cursors   [0x231] 00>01
+   69.434 s  cursors   [0x231] 01>02
+   69.565 s  cursors   [0x231] 02>03
+   69.635 s  cursors   [0x231] 03>04
+   69.701 s  cursors   [0x231] 04>05
+   69.832 s  cursors   [0x230] 06>05 [0x231] 05>01
+   69.896 s  cursors   [0x231] 01>02
+   70.015 s  press     arriba
+   70.032 s  cursors   [0x231] 02>03
+   70.098 s  cursors   [0x231] 03>04
+   70.232 s  cursors   [0x231] 04>05
+   70.297 s  cursors   [0x230] 05>06 [0x231] 05>00
+   70.364 s  cursors   [0x231] 00>01
+   70.494 s  cursors   [0x231] 01>02
+   70.563 s  cursors   [0x231] 02>03
+   70.693 s  cursors   [0x231] 03>04
+   70.760 s  cursors   [0x231] 04>05
+   70.828 s  cursors   [0x230] 06>05 [0x231] 05>01
+   70.959 s  cursors   [0x231] 01>02
+   71.022 s  cursors   [0x231] 02>03
+   71.154 s  cursors   [0x231] 03>04
+   71.223 s  cursors   [0x231] 04>05
+   71.354 s  cursors   [0x230] 05>06 [0x231] 05>00
+   71.424 s  scope     [28] 2d>2e [42] 00>2a [43] 00>01
+   71.424 s  cursors   [0x231] 00>01
+   71.492 s  scope     [42] 2a>23
+   71.492 s  cursors   [0x231] 01>02
+   71.555 s  scope     [42] 23>1d
+   71.621 s  scope     [42] 1d>17
+   71.621 s  cursors   [0x231] 02>03
+   71.691 s  scope     [42] 17>10
+   71.756 s  scope     [42] 10>09
+   71.756 s  cursors   [0x231] 03>04
+   71.821 s  scope     [42] 09>03
+   71.821 s  cursors   [0x230] 06>05 [0x231] 04>00
+   71.884 s  scope     [42] 03>fc [43] 01>00
+   71.952 s  scope     [42] fc>f5
+   71.952 s  cursors   [0x231] 00>01
+   72.019 s  scope     [42] f5>ef
+   72.019 s  cursors   [0x231] 01>02
+   72.085 s  scope     [42] ef>e8
+   72.150 s  scope     [42] e8>e2
+   72.150 s  cursors   [0x231] 02>03
+   72.218 s  scope     [42] e2>db
+   72.218 s  cursors   [0x231] 03>04
+   72.287 s  scope     [42] db>d4
+   72.350 s  scope     [42] d4>ce
+   72.350 s  cursors   [0x231] 04>00
+   72.416 s  scope     [42] ce>c7
+   72.416 s  cursors   [0x231] 00>01
+   72.480 s  scope     [42] c7>c1
+   72.547 s  scope     [42] c1>ba
+   72.547 s  cursors   [0x231] 01>02
+   72.615 s  scope     [42] ba>b3
+   72.615 s  cursors   [0x231] 02>03
+   72.683 s  scope     [42] b3>ac
+   72.749 s  scope     [42] ac>a6
+   72.749 s  cursors   [0x231] 03>04
+   72.814 s  scope     [42] a6>9f
+   72.814 s  cursors   [0x231] 04>05
+   72.882 s  scope     [42] 9f>98
+   72.882 s  cursors   [0x231] 05>00
+   72.947 s  scope     [42] 98>92
+   72.947 s  cursors   [0x231] 00>01
+   73.012 s  scope     [42] 92>8b
+   73.012 s  cursors   [0x231] 01>02
+   73.078 s  scope     [42] 8b>85
+   73.147 s  scope     [42] 85>7e
+   73.147 s  cursors   [0x231] 02>03
+   73.213 s  scope     [42] 7e>77
+   73.213 s  cursors   [0x231] 03>04
+   73.279 s  scope     [42] 77>71
+   73.349 s  scope     [42] 71>6a
+   73.349 s  cursors   [0x231] 04>00
+   73.417 s  scope     [42] 6a>63
+   73.417 s  cursors   [0x231] 00>01
+   73.482 s  scope     [42] 63>5c
+   73.547 s  scope     [42] 5c>56
+   73.547 s  cursors   [0x231] 01>02
+   73.615 s  scope     [42] 56>4f
+   73.615 s  cursors   [0x231] 02>03
+   73.681 s  scope     [42] 4f>49
+   73.746 s  scope     [42] 49>42
+   73.746 s  cursors   [0x231] 03>04
+   73.813 s  scope     [42] 42>3b
+   73.813 s  cursors   [0x231] 04>05
+   73.882 s  scope     [42] 3b>34
+   73.882 s  cursors   [0x231] 05>00
+   73.945 s  scope     [42] 34>2e
+   73.945 s  cursors   [0x231] 00>01
+   74.012 s  scope     [42] 2e>27
+   74.012 s  cursors   [0x231] 01>02
+   74.077 s  scope     [42] 27>21
+   74.144 s  scope     [42] 21>1a
+   74.144 s  cursors   [0x231] 02>03
+   74.207 s  scope     [42] 1a>14
+   74.207 s  cursors   [0x231] 03>04
+   74.274 s  scope     [42] 14>0d
+   74.342 s  scope     [42] 0d>06
+   74.342 s  cursors   [0x231] 04>05
+   74.408 s  scope     [42] 06>00
+   74.408 s  cursors   [0x231] 05>01
+   74.547 s  cursors   [0x231] 01>02
+   74.617 s  cursors   [0x231] 02>03
+   74.683 s  cursors   [0x231] 03>04
+   74.812 s  cursors   [0x231] 04>05
+   74.878 s  cursors   [0x230] 05>06 [0x231] 05>00
+   75.002 s  press     abajo
+   75.018 s  cursors   [0x231] 00>01
+   75.086 s  cursors   [0x231] 01>02
+   75.152 s  cursors   [0x231] 02>03
+   75.282 s  cursors   [0x231] 03>04
+   75.349 s  cursors   [0x231] 04>05
+   75.415 s  cursors   [0x230] 06>05 [0x231] 05>00
+   75.480 s  cursors   [0x231] 00>01
+   75.546 s  cursors   [0x231] 01>02
+   75.674 s  cursors   [0x231] 02>03
+   75.741 s  cursors   [0x231] 03>04
+   75.806 s  cursors   [0x231] 04>05
+   75.939 s  cursors   [0x231] 05>01
+   76.003 s  cursors   [0x231] 01>02
+   76.137 s  cursors   [0x231] 02>03
+   76.204 s  scope     [28] 2e>2d [42] 00>2a [43] 00>01
+   76.204 s  cursors   [0x231] 03>04
+   76.269 s  scope     [42] 2a>24
+   76.332 s  scope     [42] 24>1d
+   76.332 s  cursors   [0x231] 04>05
+   76.398 s  scope     [42] 1d>17
+   76.398 s  cursors   [0x231] 05>06
+   76.466 s  scope     [42] 17>10
+   76.466 s  cursors   [0x230] 05>06 [0x231] 06>00
+   76.530 s  scope     [42] 10>0a
+   76.530 s  cursors   [0x231] 00>01
+   76.597 s  scope     [42] 0a>03
+   76.597 s  cursors   [0x231] 01>02
+   76.661 s  scope     [42] 03>fd [43] 01>00
+   76.726 s  scope     [42] fd>f6
+   76.726 s  cursors   [0x231] 02>03
+   76.793 s  scope     [42] f6>ef
+   76.793 s  cursors   [0x231] 03>04
+   76.858 s  scope     [42] ef>e9
+   76.925 s  scope     [42] e9>e2
+   76.925 s  cursors   [0x230] 06>05 [0x231] 04>00
+   76.990 s  scope     [42] e2>dc
+   76.990 s  cursors   [0x231] 00>01
+   77.059 s  scope     [42] dc>d5
+   77.125 s  scope     [42] d5>ce
+   77.125 s  cursors   [0x231] 01>02
+   77.190 s  scope     [42] ce>c8
+   77.190 s  cursors   [0x231] 02>03
+   77.256 s  scope     [42] c8>c1
+   77.325 s  scope     [42] c1>ba
+   77.325 s  cursors   [0x231] 03>04
+   77.390 s  scope     [42] ba>b4
+   77.390 s  cursors   [0x231] 04>05
+   77.456 s  scope     [42] b4>ad
+   77.456 s  cursors   [0x231] 05>00
+   77.523 s  scope     [42] ad>a6
+   77.523 s  cursors   [0x231] 00>01
+   77.589 s  scope     [42] a6>a0
+   77.589 s  cursors   [0x231] 01>02
+   77.655 s  scope     [42] a0>99
+   77.722 s  scope     [42] 99>92
+   77.722 s  cursors   [0x231] 02>03
+   77.787 s  scope     [42] 92>8c
+   77.787 s  cursors   [0x231] 03>04
+   77.852 s  scope     [42] 8c>85
+   77.920 s  scope     [42] 85>7f
+   77.920 s  cursors   [0x231] 04>05
+   77.988 s  scope     [42] 7f>78
+   77.988 s  cursors   [0x231] 05>01
+   78.054 s  scope     [42] 78>71
+   78.118 s  scope     [42] 71>6b
+   78.118 s  cursors   [0x231] 01>02
+   78.185 s  scope     [42] 6b>64
+   78.252 s  scope     [42] 64>5d
+   78.252 s  cursors   [0x231] 02>03
+   78.319 s  scope     [42] 5d>57
+   78.319 s  cursors   [0x231] 03>04
+   78.385 s  scope     [42] 57>50
+   78.448 s  scope     [42] 50>4a
+   78.448 s  cursors   [0x231] 04>00
+   78.513 s  scope     [42] 4a>43
+   78.513 s  cursors   [0x231] 00>01
+   78.579 s  scope     [42] 43>3d
+   78.646 s  scope     [42] 3d>36
+   78.646 s  cursors   [0x231] 01>02
+   78.711 s  scope     [42] 36>30
+   78.711 s  cursors   [0x231] 02>03
+   78.776 s  scope     [42] 30>29
+   78.839 s  scope     [42] 29>23
+   78.839 s  cursors   [0x231] 03>04
+   78.906 s  scope     [42] 23>1c
+   78.906 s  cursors   [0x231] 04>05
+   78.975 s  scope     [42] 1c>15
+   78.975 s  cursors   [0x231] 05>00
+   79.043 s  scope     [42] 15>0e
+   79.043 s  cursors   [0x231] 00>01
+   79.111 s  scope     [42] 0e>07
+   79.111 s  cursors   [0x231] 01>02
+   79.179 s  scope     [42] 07>01
+   79.244 s  scope     [42] 01>00
+   79.244 s  cursors   [0x231] 02>03
+   79.308 s  cursors   [0x231] 03>04
+   79.434 s  cursors   [0x231] 04>05
+   79.497 s  cursors   [0x231] 05>01
+   79.564 s  cursors   [0x231] 01>02
+   79.700 s  cursors   [0x231] 02>03
+   79.768 s  cursors   [0x231] 03>04
+   79.899 s  cursors   [0x231] 04>05
+   79.970 s  cursors   [0x231] 05>06
+   80.020 s  press     move
+   80.039 s  cursors   [0x230] 05>06 [0x231] 06>01
+   80.171 s  cursors   [0x231] 01>02
+   80.237 s  cursors   [0x231] 02>03
+   80.371 s  cursors   [0x231] 03>04
+   80.436 s  cursors   [0x231] 04>05
+   80.499 s  cursors   [0x230] 06>05 [0x231] 05>00
+   80.562 s  cursors   [0x231] 00>01
+   80.632 s  cursors   [0x231] 01>02
+   80.697 s  cursors   [0x231] 02>03
+   80.828 s  cursors   [0x231] 03>04
+   80.892 s  cursors   [0x231] 04>05
+   81.026 s  cursors   [0x230] 05>06 [0x231] 05>00
+   81.092 s  cursors   [0x231] 00>01
+   81.228 s  cursors   [0x231] 01>02
+   81.293 s  cursors   [0x231] 02>03
+   81.360 s  cursors   [0x231] 03>04
+   81.486 s  cursors   [0x231] 04>05
+   81.554 s  cursors   [0x230] 06>05 [0x231] 05>01
+   81.690 s  cursors   [0x231] 01>02
+   81.753 s  cursors   [0x231] 02>03
+   81.817 s  arrows    [0] 82>02   move: left/right move the trace sideways, up/down the trigger level (byte 0x02; SELECT changes it)
+   81.887 s  cursors   [0x231] 03>04
+   81.954 s  cursors   [0x231] 04>05
+   82.018 s  cursors   [0x230] 05>06 [0x231] 05>00
+   82.144 s  cursors   [0x231] 00>01
+   82.211 s  cursors   [0x231] 01>02
+   82.347 s  cursors   [0x231] 02>03
+   82.410 s  cursors   [0x231] 03>04
+   82.478 s  cursors   [0x231] 04>05
+   82.545 s  cursors   [0x230] 06>05 [0x231] 05>00
+   82.613 s  cursors   [0x231] 00>01
+   82.677 s  cursors   [0x231] 01>02
+   82.808 s  cursors   [0x231] 02>03
+   82.875 s  cursors   [0x231] 03>04
+   83.006 s  cursors   [0x231] 04>05
+   83.076 s  cursors   [0x231] 05>01
+   83.142 s  cursors   [0x231] 01>02
+   83.272 s  cursors   [0x231] 02>03
+   83.335 s  cursors   [0x231] 03>04
+   83.465 s  cursors   [0x231] 04>05
+   83.532 s  cursors   [0x231] 05>06
+   83.598 s  cursors   [0x230] 05>06 [0x231] 06>00
+   83.663 s  cursors   [0x231] 00>01
+   83.729 s  cursors   [0x231] 01>02
+   83.798 s  cursors   [0x231] 02>03
+   83.933 s  cursors   [0x231] 03>04
+   84.002 s  cursors   [0x231] 04>05
+   84.069 s  cursors   [0x230] 06>05 [0x231] 05>00
+   84.134 s  cursors   [0x231] 00>01
+   84.199 s  cursors   [0x231] 01>02
+   84.267 s  cursors   [0x231] 02>03
+   84.400 s  cursors   [0x231] 03>04
+   84.465 s  cursors   [0x231] 04>05
+   84.602 s  cursors   [0x230] 05>06 [0x231] 05>00
+   84.666 s  cursors   [0x231] 00>01
+   84.793 s  cursors   [0x231] 01>02
+   84.857 s  cursors   [0x231] 02>03
+   84.926 s  cursors   [0x231] 03>04
+   85.047 s  press     arriba
+   85.062 s  cursors   [0x231] 04>05
+   85.130 s  cursors   [0x230] 06>05 [0x231] 05>01
+   85.262 s  cursors   [0x231] 01>02
+   85.329 s  cursors   [0x231] 02>03
+   85.395 s  cursors   [0x231] 03>04
+   85.528 s  cursors   [0x231] 04>05
+   85.597 s  cursors   [0x230] 05>06 [0x231] 05>00
+   85.731 s  cursors   [0x231] 00>01
+   85.800 s  cursors   [0x231] 01>02
+   85.868 s  cursors   [0x231] 02>03
+   85.998 s  cursors   [0x231] 03>04
+   86.067 s  cursors   [0x231] 04>05
+   86.133 s  cursors   [0x230] 06>05 [0x231] 05>00
+   86.200 s  cursors   [0x231] 00>01
+   86.264 s  cursors   [0x231] 01>02
+   86.330 s  cursors   [0x231] 02>03
+   86.466 s  cursors   [0x231] 03>04
+   86.530 s  cursors   [0x231] 04>05
+   86.666 s  scope     [28] 2d>2e [42] 00>26 [43] 00>01
+   86.666 s  cursors   [0x231] 05>01
+   86.730 s  scope     [42] 26>20
+   86.730 s  cursors   [0x231] 01>02
+   86.795 s  scope     [42] 20>19
+   86.859 s  scope     [42] 19>13
+   86.859 s  cursors   [0x231] 02>03
+   86.925 s  scope     [42] 13>0c
+   86.925 s  cursors   [0x231] 03>04
+   86.994 s  scope     [42] 0c>05
+   87.060 s  scope     [42] 05>ff [43] 01>00
+   87.060 s  cursors   [0x231] 04>05
+   87.125 s  scope     [42] ff>f8
+   87.125 s  cursors   [0x230] 05>06 [0x231] 05>00
+   87.189 s  scope     [42] f8>f2
+   87.252 s  scope     [42] f2>eb
+   87.252 s  cursors   [0x231] 00>01
+   87.323 s  scope     [42] eb>e4
+   87.323 s  cursors   [0x231] 01>02
+   87.390 s  scope     [42] e4>de
+   87.455 s  scope     [42] de>d7
+   87.455 s  cursors   [0x231] 02>03
+   87.518 s  scope     [42] d7>d1
+   87.518 s  cursors   [0x231] 03>04
+   87.588 s  scope     [42] d1>ca
+   87.656 s  scope     [42] ca>c3
+   87.656 s  cursors   [0x230] 06>05 [0x231] 04>00
+   87.721 s  scope     [42] c3>bc
+   87.721 s  cursors   [0x231] 00>01
+   87.784 s  scope     [42] bc>b6
+   87.851 s  scope     [42] b6>af
+   87.851 s  cursors   [0x231] 01>02
+   87.920 s  scope     [42] af>a9
+   87.920 s  cursors   [0x231] 02>03
+   87.985 s  scope     [42] a9>a2
+   88.052 s  scope     [42] a2>9b
+   88.052 s  cursors   [0x231] 03>04
+   88.120 s  scope     [42] 9b>95
+   88.120 s  cursors   [0x231] 04>05
+   88.187 s  scope     [42] 95>8e
+   88.187 s  cursors   [0x231] 05>00
+   88.252 s  scope     [42] 8e>87
+   88.252 s  cursors   [0x231] 00>01
+   88.322 s  scope     [42] 87>80
+   88.322 s  cursors   [0x231] 01>02
+   88.388 s  scope     [42] 80>7a
+   88.453 s  scope     [42] 7a>73
+   88.453 s  cursors   [0x231] 02>03
+   88.520 s  scope     [42] 73>6d
+   88.520 s  cursors   [0x231] 03>04
+   88.583 s  scope     [42] 6d>66
+   88.652 s  scope     [42] 66>5f
+   88.652 s  cursors   [0x231] 04>00
+   88.717 s  scope     [42] 5f>59
+   88.717 s  cursors   [0x231] 00>01
+   88.785 s  scope     [42] 59>52
+   88.849 s  scope     [42] 52>4c
+   88.849 s  cursors   [0x231] 01>02
+   88.917 s  scope     [42] 4c>45
+   88.917 s  cursors   [0x231] 02>03
+   88.985 s  scope     [42] 45>3e
+   89.052 s  scope     [42] 3e>37
+   89.052 s  cursors   [0x231] 03>04
+   89.115 s  scope     [42] 37>31
+   89.115 s  cursors   [0x231] 04>05
+   89.178 s  scope     [42] 31>2b
+   89.178 s  cursors   [0x231] 05>00
+   89.244 s  scope     [42] 2b>24
+   89.244 s  cursors   [0x231] 00>01
+   89.314 s  scope     [42] 24>1d
+   89.314 s  cursors   [0x231] 01>02
+   89.380 s  scope     [42] 1d>17
+   89.447 s  scope     [42] 17>10
+   89.447 s  cursors   [0x231] 02>03
+   89.511 s  scope     [42] 10>09
+   89.580 s  scope     [42] 09>03
+   89.580 s  cursors   [0x231] 03>04
+   89.646 s  scope     [42] 03>00
+   89.646 s  cursors   [0x231] 04>05
+   89.713 s  cursors   [0x231] 05>01
+   89.848 s  cursors   [0x231] 01>02
+   89.915 s  cursors   [0x231] 02>03
+   90.033 s  press     abajo
+   90.050 s  cursors   [0x231] 03>04
+   90.115 s  cursors   [0x231] 04>05
+   90.179 s  cursors   [0x231] 05>01
+   90.307 s  cursors   [0x231] 01>02
+   90.374 s  cursors   [0x231] 02>03
+   90.510 s  cursors   [0x231] 03>04
+   90.574 s  cursors   [0x231] 04>05
+   90.703 s  cursors   [0x230] 05>06 [0x231] 05>00
+   90.770 s  cursors   [0x231] 00>01
+   90.837 s  cursors   [0x231] 01>02
+   90.965 s  cursors   [0x231] 02>03
+   91.028 s  cursors   [0x231] 03>04
+   91.160 s  cursors   [0x231] 04>05
+   91.226 s  cursors   [0x230] 06>05 [0x231] 05>01
+   91.356 s  cursors   [0x231] 01>02
+   91.423 s  cursors   [0x231] 02>03
+   91.491 s  cursors   [0x231] 03>04
+   91.555 s  scope     [28] 2e>2d [42] 00>29 [43] 00>01
+   91.620 s  scope     [42] 29>23
+   91.620 s  cursors   [0x231] 04>05
+   91.685 s  scope     [42] 23>1c
+   91.753 s  scope     [42] 1c>15
+   91.753 s  cursors   [0x230] 05>06 [0x231] 05>00
+   91.819 s  scope     [42] 15>0f
+   91.819 s  cursors   [0x231] 00>01
+   91.882 s  scope     [42] 0f>08
+   91.949 s  scope     [42] 08>02
+   91.949 s  cursors   [0x231] 01>02
+   92.014 s  scope     [42] 02>fb [43] 01>00
+   92.014 s  cursors   [0x231] 02>03
+   92.080 s  scope     [42] fb>f5
+   92.147 s  scope     [42] f5>ee
+   92.147 s  cursors   [0x231] 03>04
+   92.213 s  scope     [42] ee>e7
+   92.213 s  cursors   [0x230] 06>05 [0x231] 04>00
+   92.279 s  scope     [42] e7>e1
+   92.346 s  scope     [42] e1>da
+   92.346 s  cursors   [0x231] 00>01
+   92.415 s  scope     [42] da>d3
+   92.415 s  cursors   [0x231] 01>02
+   92.480 s  scope     [42] d3>cd
+   92.546 s  scope     [42] cd>c6
+   92.546 s  cursors   [0x231] 02>03
+   92.609 s  scope     [42] c6>c0
+   92.609 s  cursors   [0x231] 03>04
+   92.676 s  scope     [42] c0>b9
+   92.741 s  scope     [42] b9>b2
+   92.741 s  cursors   [0x231] 04>00
+   92.804 s  scope     [42] b2>ac
+   92.804 s  cursors   [0x231] 00>01
+   92.872 s  scope     [42] ac>a5
+   92.939 s  scope     [42] a5>9f
+   92.939 s  cursors   [0x231] 01>02
+   93.005 s  scope     [42] 9f>98
+   93.005 s  cursors   [0x231] 02>03
+   93.069 s  scope     [42] 98>92
+   93.132 s  scope     [42] 92>8b
+   93.132 s  cursors   [0x231] 03>04
+   93.199 s  scope     [42] 8b>85
+   93.199 s  cursors   [0x231] 04>05
+   93.264 s  scope     [42] 85>7e
+   93.264 s  cursors   [0x231] 05>00
+   93.331 s  scope     [42] 7e>77
+   93.331 s  cursors   [0x231] 00>01
+   93.396 s  scope     [42] 77>71
+   93.396 s  cursors   [0x231] 01>02
+   93.461 s  scope     [42] 71>6a
+   93.528 s  scope     [42] 6a>64
+   93.528 s  cursors   [0x231] 02>03
+   93.593 s  scope     [42] 64>5d
+   93.659 s  scope     [42] 5d>57
+   93.659 s  cursors   [0x231] 03>04
+   93.724 s  scope     [42] 57>50
+   93.724 s  cursors   [0x231] 04>05
+   93.789 s  scope     [42] 50>4a
+   93.789 s  cursors   [0x231] 05>00
+   93.855 s  scope     [42] 4a>43
+   93.855 s  cursors   [0x231] 00>01
+   93.923 s  scope     [42] 43>3c
+   93.923 s  cursors   [0x231] 01>02
+   93.988 s  scope     [42] 3c>36
+   94.055 s  scope     [42] 36>2f
+   94.055 s  cursors   [0x231] 02>03
+   94.122 s  scope     [42] 2f>28
+   94.122 s  cursors   [0x231] 03>04
+   94.186 s  scope     [42] 28>22
+   94.254 s  scope     [42] 22>1b
+   94.254 s  cursors   [0x231] 04>00
+   94.320 s  scope     [42] 1b>15
+   94.320 s  cursors   [0x231] 00>01
+   94.383 s  scope     [42] 15>0e
+   94.448 s  scope     [42] 0e>08
+   94.448 s  cursors   [0x231] 01>02
+   94.511 s  scope     [42] 08>01
+   94.511 s  cursors   [0x231] 02>03
+   94.577 s  scope     [42] 01>00
+   94.646 s  cursors   [0x231] 03>04
+   94.712 s  cursors   [0x231] 04>05
+   94.776 s  cursors   [0x231] 05>00
+   94.840 s  cursors   [0x231] 00>01
+   94.906 s  cursors   [0x231] 01>02
+   94.975 s  cursors   [0x231] 02>03
+   95.027 s  press     move
+   95.114 s  cursors   [0x231] 03>04
+   95.185 s  cursors   [0x231] 04>05
+   95.255 s  cursors   [0x231] 05>06
+   95.324 s  cursors   [0x230] 05>06 [0x231] 06>00
+   95.391 s  cursors   [0x231] 00>01
+   95.462 s  cursors   [0x231] 01>02
+   95.596 s  cursors   [0x231] 02>03
+   95.662 s  cursors   [0x231] 03>04
+   95.789 s  cursors   [0x230] 06>05 [0x231] 04>00
+   95.854 s  cursors   [0x231] 00>01
+   95.918 s  cursors   [0x231] 01>02
+   96.046 s  cursors   [0x231] 02>03
+   96.109 s  cursors   [0x231] 03>04
+   96.236 s  cursors   [0x231] 04>05
+   96.303 s  cursors   [0x231] 05>01
+   96.433 s  cursors   [0x231] 01>02
+   96.501 s  arrows    [0] 02>82   move: left/right move the trace sideways, up/down the trigger level, acting on CH2 (byte 0x82; SELECT changes it)
+   96.566 s  cursors   [0x231] 02>03
+   96.633 s  cursors   [0x231] 03>04
+   96.765 s  cursors   [0x231] 04>05
+   96.829 s  cursors   [0x231] 05>01
+   96.955 s  cursors   [0x231] 01>02
+   97.021 s  cursors   [0x231] 02>03
+   97.091 s  cursors   [0x231] 03>04
+   97.221 s  cursors   [0x231] 04>05
+   97.284 s  cursors   [0x231] 05>06
+   97.349 s  cursors   [0x230] 05>06 [0x231] 06>00
+   97.418 s  cursors   [0x231] 00>01
+   97.485 s  cursors   [0x231] 01>02
+   97.612 s  cursors   [0x231] 02>03
+   97.677 s  cursors   [0x231] 03>04
+   97.809 s  cursors   [0x231] 04>05
+   97.874 s  cursors   [0x230] 06>05 [0x231] 05>01
+   97.939 s  cursors   [0x231] 01>02
+   98.067 s  cursors   [0x231] 02>03
+   98.130 s  cursors   [0x231] 03>04
+   98.266 s  cursors   [0x231] 04>05
+   98.332 s  cursors   [0x230] 05>06 [0x231] 05>00
+   98.470 s  cursors   [0x231] 00>01
+   98.537 s  cursors   [0x231] 01>02
+   98.601 s  cursors   [0x231] 02>03
+   98.733 s  cursors   [0x231] 03>04
+   98.799 s  cursors   [0x231] 04>05
+   98.864 s  cursors   [0x230] 06>05 [0x231] 05>00
+   98.932 s  cursors   [0x231] 00>01
+   99.001 s  cursors   [0x231] 01>02
+   99.067 s  cursors   [0x231] 02>03
+   99.195 s  cursors   [0x231] 03>04
+   99.258 s  cursors   [0x231] 04>05
+   99.389 s  cursors   [0x230] 05>06 [0x231] 05>00
+   99.457 s  cursors   [0x231] 00>01
+   99.591 s  cursors   [0x231] 01>02
+   99.657 s  cursors   [0x231] 02>03
+   99.723 s  cursors   [0x231] 03>04
+   99.853 s  cursors   [0x231] 04>05
+   99.920 s  cursors   [0x230] 06>05 [0x231] 05>01
+  100.043 s  press     select
+  100.060 s  cursors   [0x231] 01>02
+  100.127 s  cursors   [0x231] 02>03
+  100.193 s  cursors   [0x231] 03>04
+  100.325 s  cursors   [0x231] 04>05
+  100.391 s  cursors   [0x231] 05>01
+  100.524 s  cursors   [0x231] 01>02
+  100.590 s  cursors   [0x231] 02>03
+  100.724 s  cursors   [0x231] 03>04
+  100.789 s  cursors   [0x231] 04>05
+  100.855 s  cursors   [0x231] 05>06
+  100.918 s  cursors   [0x230] 05>06 [0x231] 06>00
+  100.984 s  cursors   [0x231] 00>01
+  101.052 s  cursors   [0x231] 01>02
+  101.183 s  cursors   [0x231] 02>03
+  101.246 s  cursors   [0x231] 03>04
+  101.377 s  cursors   [0x231] 04>05
+  101.446 s  cursors   [0x230] 06>05 [0x231] 05>01
+  101.513 s  cursors   [0x231] 01>02
+  101.645 s  cursors   [0x231] 02>03
+  101.711 s  cursors   [0x231] 03>04
+  101.843 s  cursors   [0x231] 04>05
+  101.911 s  cursors   [0x230] 05>06 [0x231] 05>00
+  101.977 s  cursors   [0x231] 00>01
+  102.044 s  arrows    [0] 82>80   scale: left/right change the time base, up/down the volts per division, acting on CH2 (byte 0x80; SELECT changes it)
+  102.114 s  cursors   [0x231] 01>02
+  102.244 s  cursors   [0x231] 02>03
+  102.313 s  cursors   [0x231] 03>04
+  102.445 s  cursors   [0x230] 06>05 [0x231] 04>00
+  102.509 s  cursors   [0x231] 00>01
+  102.641 s  cursors   [0x231] 01>02
+  102.708 s  cursors   [0x231] 02>03
+  102.774 s  cursors   [0x231] 03>04
+  102.910 s  cursors   [0x231] 04>05
+  102.975 s  cursors   [0x231] 05>01
+  103.109 s  cursors   [0x231] 01>02
+  103.177 s  cursors   [0x231] 02>03
+  103.243 s  cursors   [0x231] 03>04
+  103.371 s  cursors   [0x231] 04>05
+  103.436 s  cursors   [0x230] 05>06 [0x231] 05>00
+  103.572 s  cursors   [0x231] 00>01
+  103.637 s  cursors   [0x231] 01>02
+  103.767 s  cursors   [0x231] 02>03
+  103.835 s  cursors   [0x231] 03>04
+  103.901 s  cursors   [0x231] 04>05
+  103.967 s  cursors   [0x230] 06>05 [0x231] 05>00
+  104.032 s  cursors   [0x231] 00>01
+  104.098 s  cursors   [0x231] 01>02
+  104.231 s  cursors   [0x231] 02>03
+  104.295 s  cursors   [0x231] 03>04
+  104.425 s  cursors   [0x231] 04>05
+  104.492 s  cursors   [0x231] 05>01
+  104.557 s  cursors   [0x231] 01>02
+  104.689 s  cursors   [0x231] 02>03
+  104.756 s  cursors   [0x231] 03>04
+  104.888 s  cursors   [0x231] 04>05
+  104.953 s  cursors   [0x231] 05>06
+end       105.0 s, 1589 reads of the 6 blocks

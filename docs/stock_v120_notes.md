@@ -291,15 +291,24 @@ captured time base, the record through a 16-tap interpolator when zoomed in, and
 when zoomed out; the rules, checked on 56 snapshots, are in
 [`hardware_results_2026-11-25.md`](hardware_results_2026-11-25.md). (unit, code)
 
-The cursors, from the code alone: state `+0x23A` says which are on. SELECT takes the arrows'
-nibble to 3 only when that byte is not zero and state `+0x34` is not 1 (`0x0800D39E`); in
-that mode the right arrow branches on the byte's values 1, 2 and 3 and takes one from the
-signed 16-bit word at `+0x234`, `+0x238` or, at 3, `+0x232` (`0x0800B4E2`; at 3 bit 7 of the
-arrows' byte chooses another branch). `0x08025FC0`, which the arrow handlers end in, does
-nothing when `+0x34` is not zero; with bit 0 of `+0x23A` set it writes three floats at
-`+0x23C`, `+0x240` and `+0x244`, starting from `+0x232` and `+0x234` less the horizontal
-position (`+0x1A`). None of it has been seen on the unit: `fnlink.py keys` reads `+0x230`
-to `+0x25F` since 2026-11-27 so that a log can say. (code)
+The cursors (unit, 2026-11-30, both kinds on; `hardware_results_2026-11-25.md`, "The keys
+inside a panel, the trigger on CH2 and the cursors"): state `+0x23A` says which are on, 3
+with both and 0 with none. `+0x232` and `+0x234` are the two time cursors and `+0x236`
+and `+0x238` the two voltage ones, signed 16 bits at 25 counts a division, the voltage
+ones read from CH1's position in that log. Seven floats follow from `+0x23C`: each time,
+their difference, each voltage, their difference, and one over the time difference. With
+the cursors on, SELECT takes the arrows' nibble on from 2 to 3 and then to 0; at 3 left
+and right move a time cursor and up and down a voltage cursor, the first of each pair
+or, once MOVE has set bit 7 of the arrows' byte, the second.
+
+In the code: SELECT takes the nibble to 3 only when `+0x23A` is not zero and state `+0x34`
+is not 1 (`0x0800D39E`). The handler at `0x0800B4E2` branches on the values 1, 2 and 3 of
+`+0x23A` and takes one from `+0x234`, `+0x238` or, at 3, `+0x232`, bit 7 of the arrows'
+byte choosing another branch at 3; on the unit it was the left arrow that took one from
+`+0x232`. `0x08025FC0`, which the arrow handlers end in, does nothing when `+0x34` is not
+zero and with bit 0 of `+0x23A` set writes the floats at `+0x23C`, `+0x240` and `+0x244`.
+The values 1 and 2 of `+0x23A`, one kind of cursor alone, have not been seen on the unit.
+(code)
 
 ## Signal generator
 
@@ -377,17 +386,24 @@ link not lost. Short presses, except where said.
 | right, left | the next and the previous entry of the list of functions, going round at both ends (0 to 7 and 7 to 0) | at levels 0 and 1 nothing; at 2 the digit that up and down change, kept in the high nibble of `ms[0xF6B]`: left one up, right one down | arrows' mode 0: the time base, right one index down. Modes 1 and 2: the horizontal position `ms[0x1A]`, right one up |
 | up, down | nothing | by level, `ms[0xF69]`: at 0 the previous and the next waveform; at 1 `ms[0xF6B]`, 0 to 2 with down; at 2 the frequency, one unit of the chosen digit more and less (1, 10 and 100 Hz seen) | mode 0: the range, up one index up. Mode 1: the channel's position `ms[4]`, the trigger level `ms[0x1C]` moving with it. Mode 2: the trigger level alone |
 | blue | HOLD, byte 20 of the meter's state, to 1 | `ms[0xF69]` one up: 0 to 1, 1 to 2 | `ms[0x2E]` 1 to 0 (stopped) and back to 1 |
-| MENU | nothing | at 0 nothing; `ms[0xF69]` 2 to 1 and 1 to 0 | after CH1, CH2, TRIGGER or PRM, the link comes back |
-| SELECT | nothing | not asked for in the guided log; the owner: nothing | the arrows' mode: 0, 1, 2, 0 |
-| MOVE | the other variant of the entry, both ways: DC and AC in the voltage entry, continuity and diode in entry 2 | not asked for | with CH1 alone nothing; with both channels on, bit 7 of the arrows' byte: the channel that up and down act on |
+| MENU | nothing | at 0 nothing; `ms[0xF69]` 2 to 1 and 1 to 0 | after CH1, CH2, TRIGGER or PRM, the link comes back. With no panel up the link is lost (once, 2026-11-30) and came back at the second MENU after it |
+| SELECT | nothing | not asked for in the guided log; the owner: nothing | the arrows' mode: 0, 1, 2, 0; with the cursors on 0, 1, 2, 3, 0 |
+| MOVE | the other variant of the entry, both ways: DC and AC in the voltage entry, continuity and diode in entry 2 | not asked for | with CH1 alone nothing; with both channels on, bit 7 of the arrows' byte: the channel that up and down act on, and in mode 3 the cursor of each pair that the arrows move |
 | AUTO | back to entry 0, Automatic | not asked for; the owner: nothing | the sequence in `ms[0x2F]` ("The AUTO key", above) |
-| CH1, CH2, TRIGGER, PRM | nothing | not asked for | the link is lost until MENU |
+| CH1, CH2, TRIGGER, PRM | nothing | not asked for | the link is lost until MENU. Inside the trigger's panel and CH1's (2026-11-30): blue changes a setting, which one depending on how many times down was pressed before it, and right changes nothing |
 | SAVE | nothing | not asked for; the owner: nothing | not asked for: it stores a capture |
 
 Up and down in the oscilloscope act on CH1 unless bit 7 of the arrows' byte is set, and then
 on CH2 (range in mode 0, position in mode 1); the trigger level follows the range and the
 position of the trigger's channel only, and in mode 2 it moves whatever that bit says
-(unit, 2026-11-27, both channels on, trigger on CH1).
+(unit, both channels on: 2026-11-27 with the trigger on CH1, 2026-11-30 with it on CH2).
+
+Inside a panel (unit, 2026-11-30; the link is lost while it is up, so this is what had
+changed when it came back). The trigger's: down and blue changed the edge, down twice and
+blue the channel. CH1's: blue alone switched the channel off, and the trigger's channel
+and bit 7 of the arrows' byte went to CH2 with it; with CH1 off, down and blue switched
+it on again; down twice and blue changed its coupling. The right arrow changed nothing
+after none, one or two downs.
 
 Not in a log, from the owner at the unit: holding MENU for a few seconds, in the multimeter
 or in the generator, brings the screen where the mode is chosen; there left and right move
