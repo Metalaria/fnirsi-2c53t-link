@@ -1444,14 +1444,43 @@ def meter_text(d: dict) -> str:
     return out
 
 
-def cmd_meter(link: Link, args) -> int:
-    """Print every meter frame: the display digits, the function and the raw bytes."""
+def second_meter():
+    """The second multimeter's poller (a Brymen BM869s through its BU-86X cable), already running."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "second_meter"))
+    import bu86x
+    try:
+        return bu86x.Poller(bu86x.HidCable()).start()
+    except bu86x.CableError as e:
+        raise LinkError("second meter: %s" % e) from e
+
+
+def second_meter_lines(second) -> list:
+    """What the second multimeter has sent since the last call, as lines for the log."""
+    import bu86x
+    lines = [bu86x.second_meter_line(packet) for packet in second.take()]
+    if second.error:
+        lines.append("%12s second    lost: %s" % ("", second.error))
+        second.error = None
+    return lines
+
+
+def cmd_meter(link: Link, args, second=None) -> int:
+    """Print every meter frame: the display digits, the function and the raw bytes.
+
+    With --second-meter, what a second multimeter sends meanwhile is printed too, each of its packets on
+    a line of its own before the frame that arrived after it: such a line has no tick and none of the
+    words a frame's line is recognised by, so what reads the frames skips it."""
+    if second is None and getattr(args, "second_meter", False):
+        second = second_meter()
     link.stream(STREAM_METER)
     count = 0
     try:
         for rs in link.events(args.timeout):
             if rs[0] != EVT_METER:
                 continue
+            if second is not None:
+                for line in second_meter_lines(second):
+                    print(line)
             frame, func = rs[8:20], rs[20]
             tick = struct.unpack_from("<I", rs, 4)[0]
             if rs[2] == 1:
@@ -1469,6 +1498,8 @@ def cmd_meter(link: Link, args) -> int:
         pass
     finally:
         link.stream(0)
+        if second is not None:
+            second.stop()
     return 0 if count else 1
 
 
@@ -1583,6 +1614,9 @@ def main(argv=None, transport=None) -> int:
         p = sub.add_parser(name, help=text)
         if name == "scope":
             p.add_argument("outdir", type=Path)
+        else:
+            p.add_argument("--second-meter", action="store_true",
+                           help="also log a Brymen BM869s read through its BU-86X cable (second_meter/bu86x.py)")
         p.add_argument("--count", type=int, default=0, help="stop after this many (default: until Ctrl-C)")
         p.add_argument("--timeout", type=int, default=2000, help="give up after this many ms of silence")
         p.set_defaults(fn=fn)

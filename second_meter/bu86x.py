@@ -22,12 +22,14 @@ What was known of the cable and the packet when this was written, and from where
     exchange on Windows, macOS and Android, and falls back to a feature report where the system
     refuses the output report.
 
-The text this tool prints beside each packet (the characters of the two displays) is a convenience
+The text a guide's log has beside each packet (the characters of the two displays) is a convenience
 for whoever is at the meter. The record is the 24 bytes.
 
     python bu86x.py info
     python bu86x.py read --count 10
     python bu86x.py guide bm869s_guide.txt --out brymen.txt
+
+`fnlink.py meter --second-meter` uses this module to put this meter's readings in its own log.
 """
 from __future__ import annotations
 
@@ -88,6 +90,127 @@ def packet_text(packet: bytes) -> str:
     main = display_text(packet, 3, 6, bool(packet[2] & 0x80))
     second = display_text(packet, 10, 4, bool(packet[9] & 0x10))
     return 'main "%s"  second "%s"' % (main, second)
+
+
+# ---- what a packet says ------------------------------------------------------------------------
+# The units, prefixes and marks are those of the published layout. The log of 2026-11-30 has every one
+# used below except the k prefix of the main display, the k and M of the secondary one and the low
+# battery, which are published and have not been seen; VFD, REC and CREST are from that log alone
+# (docs/brymen_bm869s_packets.md).
+SCALE = {"": 1.0, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "M": 1e6}
+
+
+def _number(text: str):
+    """The number a display shows, or None for an overload, a word, dashes or a blank."""
+    body = text.replace(" ", "")
+    digits = body.lstrip("-").replace(".", "", 1)
+    return float(body) if digits.isdigit() and not body.endswith(".") else None
+
+
+def _display(text: str, unit: str, prefix: str, ac: bool, dc: bool) -> dict:
+    value = _number(text)
+    return {"text": text, "value": None if value is None else value * SCALE[prefix], "unit": unit, "prefix": prefix,
+            "ac": ac, "dc": dc, "overload": "0L" in text.replace(".", "").replace(" ", "")}
+
+
+def decode_packet(p: bytes) -> dict:
+    """The two displays of a valid packet and its marks. `second` is None when that display is blank."""
+    if not packet_valid(p):
+        raise ValueError("not a BM869s packet")
+    temperature = bool(p[2] & 0x0E)
+    degrees = cell_character(p[8]) if temperature and cell_character(p[8]) in "CF" else ""
+    # (a blank cell inside a display is a space in the log's text; a reading has none)
+    main_text = display_text(p, 3, 5 if degrees else 6, bool(p[2] & 0x80)).replace(" ", "")
+    second_text = display_text(p, 10, 4, bool(p[9] & 0x10)).replace(" ", "")
+    diode = second_text == "diod"
+
+    unit = ("V" if p[8] & 0x01 else "A" if p[14] & 0x80 else "F" if p[14] & 0x20 else "S" if p[14] & 0x10
+            else "dBm" if p[15] & 0x02 else "Hz" if p[15] & 0x01 else "Ohm" if p[15] & 0x10
+            else "%" if p[15] & 0x80 else "deg" + degrees if degrees else "")
+    prefix = ""
+    if unit != "dBm":                                   # the m of dBm is not a prefix
+        prefix = ("M" if p[15] & 0x20 else "k" if p[15] & 0x40 else "m" if p[15] & 0x04
+                  else "u" if p[15] & 0x08 else "n" if p[14] & 0x40 else "")
+    main = _display(main_text, unit, prefix, bool(p[2] & 0x01), bool(p[1] & 0x10))
+
+    second = None
+    if second_text and not diode:
+        unit2 = ("V" if p[14] & 0x08 else "A" if p[9] & 0x04 else "%" if p[9] & 0x08 else "Hz" if p[14] & 0x04
+                 else "deg" + degrees if p[9] & 0x40 and degrees else "")
+        prefix2 = "M" if p[14] & 0x01 else "k" if p[14] & 0x02 else "m" if p[9] & 0x02 else "u" if p[9] & 0x01 else ""
+        second = _display(second_text, unit2, prefix2, bool(p[9] & 0x20), False)
+
+    marks = [name for name, on in (
+        ("VFD", p[2] & 0x40), ("diode", diode), ("continuity", p[10] & 0x01), ("REL", p[3] & 0x01), ("HOLD", p[1] & 0x08),
+        ("REC", p[1] & 0x02), ("CREST", p[1] & 0x04),
+        ("MAX", p[1] & 0xE0 == 0x20), ("MIN", p[1] & 0xE0 == 0x40), ("AVG", p[1] & 0xE0 == 0x80),
+        ("low battery", p[9] & 0x80)) if on]
+    return {"main": main, "second": second, "auto": bool(p[1] & 0x01), "marks": marks}
+
+
+def _display_reading(d: dict) -> str:
+    kind = " AC+DC" if d["ac"] and d["dc"] else " AC" if d["ac"] else " DC" if d["dc"] else ""
+    unit = d["prefix"] + d["unit"]
+    return d["text"] + (" " + unit if unit else "") + kind
+
+
+def reading_text(packet: bytes) -> str:
+    """A packet as a reading: "5.0466 V DC | 0.037 V AC", ".0L MOhm", "0.131 V DC [CREST MAX]"."""
+    d = decode_packet(packet)
+    out = _display_reading(d["main"])
+    if d["second"]:
+        out += " | " + _display_reading(d["second"])
+    if d["marks"]:
+        out += " [%s]" % " ".join(d["marks"])
+    return out
+
+
+class Poller:
+    """
+    Keeps asking the meter for packets from a thread of its own, so that a program reading another
+    instrument does not wait for this one (the meter answers between thirteen times and once a second).
+    """
+
+    def __init__(self, cable):
+        import threading
+        self.cable = cable
+        self.error = None
+        self._fresh = []
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="bu86x", daemon=True)
+
+    def start(self) -> "Poller":
+        self._thread.start()
+        return self
+
+    def _run(self) -> None:
+        try:
+            while not self._stop.is_set():
+                packet = read_packet(self.cable)
+                if packet is None:
+                    self._stop.wait(0.05)               # a silent meter: do not spin
+                    continue
+                with self._lock:
+                    self._fresh.append(packet)
+        except CableError as e:
+            self.error = str(e)
+
+    def take(self) -> list:
+        """The packets that have arrived since the last call, oldest first."""
+        with self._lock:
+            fresh, self._fresh = self._fresh, []
+        return fresh
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join(3)
+        self.cable.close()
+
+
+def second_meter_line(packet: bytes) -> str:
+    """The line another tool's log gets for a packet of this meter: the reading, then the 24 bytes."""
+    return "%12s second    %-36s bm869s %s" % ("", reading_text(packet), packet.hex(" "))
 
 
 def packet_line(tick: float, packet: bytes) -> str:
@@ -174,7 +297,7 @@ def cmd_read(cable, args) -> int:
     for _ in range(args.count):
         packet = read_packet(cable)
         tick = time.monotonic() - start
-        print(packet_line(tick, packet) if packet else "%9.3f s  no answer" % tick, flush=True)
+        print("%9.3f s  %s  %s" % (tick, packet.hex(" "), reading_text(packet)) if packet else "%9.3f s  no answer" % tick, flush=True)
         time.sleep(args.pause)
     return 0
 

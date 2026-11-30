@@ -10,9 +10,22 @@ this cable sends; nothing in the meter can be changed through the cable.
 
 ```
 python bu86x.py info                                      # find the cable, ask for one packet
-python bu86x.py read --count 10                           # packets as they come
+python bu86x.py read --count 10                           # packets as they come, each with its reading
 python bu86x.py guide bm869s_guide.txt --out brymen.txt   # step by step, keeping each step's packets
+python ../fnlink.py meter --second-meter                  # the 2C53T's frames with this meter's readings between them
 ```
+
+With `--second-meter`, `fnlink.py meter` asks this meter for packets from a thread of its own
+and prints each one on a line before the frame of the 2C53T that arrived after it:
+
+```
+             second    5.0466 V DC | 0.026 V AC             bm869s 00 11 00 7c bf e4 7e 7e 01 20 be bf da 7e 08 00 86 86 86 86 00 00 00 00
+```
+
+The line has the reading as the tool decodes it and the 24 bytes it comes from, no tick, and
+none of the words a frame's line is recognised by, so whatever reads the frames skips it. A
+reading belongs with the frames after it, up to the next such line; the meter sends between
+thirteen packets a second and one, depending on its function.
 
 It needs the same `hidapi` binding as `fnlink.py`. While it runs nothing else may have
 the cable open (the application, a browser tab, sigrok).

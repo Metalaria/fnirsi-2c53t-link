@@ -125,6 +125,21 @@ It has no flag for the two bits of byte 1 that REC and CREST set, so a reading u
 one under REC come out the same (`max` or `min`), and the live reading while REC is on comes
 out with no mark at all.
 
+## The readings as this repository decodes them
+
+`bu86x.decode_packet` gives the two displays of a packet as text, value, unit, prefix and AC and
+DC marks, with the marks of the table above, by the published layout; `fnlink.py meter
+--second-meter` prints them. Held against the app's decoder over all 492 packets of the file,
+the two give the same text, value, unit, prefix and AC mark for both displays and the same
+AUTO, HOLD, Δ, MAX, MIN, AVG and continuity, with two exceptions. In the diode steps this one
+gives the main display alone with a diode mark, where the app gives `diod` as a secondary
+display and marks the main one DC: two ways of saying one thing. And in the first packet at
+A mA the secondary display reads `0.L`: this one calls it an overload and the app does not, its
+test for the secondary display being `0L` without the point. (log, app)
+
+Of what the decoder uses, the log does not have the k prefix of the main display, the k and M
+of the secondary one, or the low-battery mark: those are published and not seen.
+
 ## Not in this log
 
 A thermocouple in the temperature position; the A input; any reading large enough to move a
