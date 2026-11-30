@@ -448,6 +448,9 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   tool asks for each key and writes it down, the keys inside two of the oscilloscope's
   panels and the cursors among them; the table of keys by mode is in
   [`docs/stock_v120_notes.md`](docs/stock_v120_notes.md).
+- The second multimeter of the comparisons, a Brymen BM869s, can be read through its USB
+  cable with [`second_meter/bu86x.py`](second_meter/README.md) (read-only; written from
+  the published protocol, nothing logged with it yet).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety
