@@ -268,5 +268,146 @@ check("Brymen log: a packet every 0.2 s, about one a second with DC and AC toget
       0.18 < paces["A05"] < 0.22 and 0.9 < paces["A08"] < 1.05 and 1.15 < paces["A12"] < 1.3 and 0.06 < paces["B19"] < 0.09
       and all(0.9 < paces[name] < 1.05 for name in ("A09", "A14", "A26", "A38", "A43", "C07")))
 
+# The readings: units, prefixes and marks by the published layout, held against the same log.
+READINGS = {
+    "A01": "00.000 Hz | 000.4 V AC [VFD]", "A02": "000.89 V AC | 0.000 Hz [VFD]", "A05": "0.0221 V AC | 0.000 Hz",
+    "A06": "-003.47 dBm | 0.000 Hz", "A08": "0.0003 V DC | 0.033 V AC", "A09": "0.0253 V AC+DC | 0.026 V AC",
+    "A10": "0.0000 V DC", "A12": "00.00 %", "A13": "-000.02 mV DC", "A14": "-000.02 mV DC | 017.8 mV AC",
+    "A16": "00.000 Hz", "A19": "00.000 Hz | 022.3 mV AC", "A22": "----- degC", "A23": "----- degF",
+    "A26": "----- degC | ---- degC", "A28": ".0L MOhm", "A29": "0.L Ohm [continuity]", "A30": "00.10 nS",
+    "A32": "00.00 nF", "A33": ".0L V [diode]", "A36": "00.151 mA AC | 0.000 Hz", "A37": "-00.001 mA DC | -25.00 %",
+    "A40": "000.30 uA AC+DC | 000.3 uA AC", "A42": "-000.02 uA DC", "B08": "0.0000 V DC | 0.034 V AC [REL]",
+    "B12": "0.0003 V DC | 0.037 V AC [HOLD]", "B14": "0.0001 V DC | 0.040 V AC [REC]", "B16": "0.0019 V DC | 0.029 V AC [REC MAX]",
+    "B17": "-0.0001 V DC | 0.166 V AC [REC MIN]", "B19": "0.131 V DC [CREST MAX]", "B20": "-0.285 V DC [CREST MIN]",
+    "C02": "000.07 Ohm", "C05": "0.0000 V [diode]", "C07": "5.0466 V DC | 0.026 V AC",
+}
+got = {name: bu86x.reading_text(step[name][-1]) for name in READINGS}
+check("readings: the last packet of 34 steps, as unit, prefix, AC and DC, and marks",
+      got == READINGS, str({k: v for k, v in got.items() if v != READINGS[k]}))
+decoded = [bu86x.decode_packet(p) for _, p, _ in everything]
+check("readings: every packet of the log decodes, and only the VFD steps have the VFD mark",
+      len(decoded) == 492 and ["VFD" in bu86x.decode_packet(p)["marks"] for p in (step["A01"][0], step["A04"][0])] == [True, False])
+d = bu86x.decode_packet(step["C07"][0])
+check("readings: values in volts, amperes and so on, the prefix applied",
+      d["main"]["value"] == 5.0466 and abs(d["second"]["value"] - 0.217) < 1e-9 and d["auto"]
+      and abs(bu86x.decode_packet(step["A39"][-1])["main"]["value"] - 42e-6) < 1e-12
+      and abs(bu86x.decode_packet(step["A30"][-1])["main"]["value"] - 0.10e-9) < 1e-15
+      and bu86x.decode_packet(step["A37"][-1])["second"]["value"] == -25.0)
+check("readings: an overload, a word and dashes have no value; 0L on either display is an overload",
+      all(bu86x.decode_packet(step[name][-1])["main"]["value"] is None for name in ("A22", "A28", "A29", "A33"))
+      and all(bu86x.decode_packet(step[name][-1])["main"]["overload"] for name in ("A28", "A29", "A33"))
+      and not bu86x.decode_packet(step["A22"][-1])["main"]["overload"]
+      and bu86x.reading_text(step["A35"][0]) == ". mA AC+DC | 0.L mA AC" and bu86x.decode_packet(step["A35"][0])["second"]["overload"])
+made = bu86x.decode_packet(packet("12.345", "1.234", b1=0x10, b8=0x01, b14=0x08 | 0x02, b15=0x40, b9=0x20 | 0x80))
+check("readings: the prefixes and the mark the log does not have (k on both displays, low battery), from the published layout",
+      (made["main"]["prefix"], made["second"]["prefix"], made["marks"]) == ("k", "k", ["low battery"])
+      and abs(made["main"]["value"] - 12345.0) < 1e-6 and abs(made["second"]["value"] - 1234.0) < 1e-6)
+
+# The poller: packets in the order they came, taken once.
+import time
+
+
+class EndlessCable(FakeCable):
+    """Answers every request: the replies given, then the last one again."""
+
+    def __init__(self, replies):
+        super().__init__(replies)
+        self.last = self.replies[-1]
+        self.closed = False
+
+    def request(self) -> None:
+        self.requests += 1
+        reply = self.replies.pop(0) if self.replies else self.last
+        self.queue = [reply[k:k + 8] for k in range(0, len(reply), 8)]
+        time.sleep(0.002)
+
+    def close(self) -> None:
+        self.closed = True
+
+
+first, second_packet = packet("1.0000", b8=0x01, b1=0x10), packet("2.0000", b8=0x01, b1=0x10)
+cable = EndlessCable([first, second_packet])
+poller = bu86x.Poller(cable).start()
+deadline = time.monotonic() + 2
+taken = []
+while len(taken) < 3 and time.monotonic() < deadline:
+    taken += poller.take()
+    time.sleep(0.005)
+poller.stop()
+check("poller: packets in the order they came, each handed over once, and the cable closed at the end",
+      taken[:3] == [first, second_packet, second_packet] and cable.closed and not poller.error, str(len(taken)))
+line = bu86x.second_meter_line(step["C07"][-1])
+check("second meter: a line with the reading and the 24 bytes, and nothing a frame's line is recognised by",
+      line.split() [:7] == ["second", "5.0466", "V", "DC", "|", "0.026", "V"] and line.endswith("bm869s " + step["C07"][-1].hex(" "))
+      and " raw " not in line and " state " not in line and line.startswith(" "))
+
+# fnlink.py meter --second-meter: the second meter's packets go between the frames, on lines of their own.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import fnlink
+
+FRAME_LINE = re.compile(r"^\s*([\d.]+) s\s+(.*?)\s+raw ((?:[0-9a-f]{2} ?){12})\s+state ([0-9a-f]{80})\s*$")
+sample = next(m for m in map(FRAME_LINE.match, (Path(__file__).resolve().parent / "data" / "meter_dc_current.txt").read_text().splitlines()) if m)
+
+
+def meter_event(tick_ms: int) -> bytes:
+    rs = bytearray(64)
+    rs[0], rs[2] = fnlink.EVT_METER, 1
+    rs[4:8] = tick_ms.to_bytes(4, "little")
+    rs[8:20] = bytes.fromhex(sample.group(3))
+    rs[20] = {v: k for k, v in fnlink.METER_FUNCTIONS.items()}["DC mA"]
+    rs[24:64] = bytes.fromhex(sample.group(4))
+    return bytes(rs)
+
+
+class FakeLink:
+    def __init__(self):
+        self.modes = []
+
+    def stream(self, mode: int) -> None:
+        self.modes.append(mode)
+
+    def events(self, timeout_ms: int):
+        yield from (meter_event(1000), meter_event(1170), meter_event(1340))
+
+
+class FakeSecond:
+    """A poller with one packet before the first frame, none before the second, two before the third."""
+
+    def __init__(self):
+        self.batches = [[step["C07"][0]], [], [step["C07"][1], step["C07"][2]]]
+        self.error = None
+        self.stopped = False
+
+    def take(self) -> list:
+        return self.batches.pop(0) if self.batches else []
+
+    def stop(self) -> None:
+        self.stopped = True
+
+
+fake_link, fake_second = FakeLink(), FakeSecond()
+shown = io.StringIO()
+with redirect_stdout(shown):
+    rc = fnlink.cmd_meter(fake_link, SimpleNamespace(timeout=100, count=0, second_meter=True), second=fake_second)
+lines = shown.getvalue().splitlines()
+kinds = ["frame" if FRAME_LINE.match(l) else "second" if l.split()[:1] == ["second"] else "?" for l in lines]
+check("meter --second-meter: each packet of the second meter before the frame that came after it",
+      rc == 0 and kinds == ["second", "frame", "frame", "second", "second", "frame"], str(kinds))
+check("meter --second-meter: the frames' lines are as without it, the stream is stopped and the second meter too",
+      [FRAME_LINE.match(l).group(3) for l in lines if FRAME_LINE.match(l)] == [sample.group(3)] * 3
+      and fake_link.modes == [fnlink.STREAM_METER, 0] and fake_second.stopped)
+fake_link, fake_second = FakeLink(), FakeSecond()
+fake_second.batches, fake_second.error = [[]], "the cable stopped answering (unplugged?)"
+shown = io.StringIO()
+with redirect_stdout(shown):
+    fnlink.cmd_meter(fake_link, SimpleNamespace(timeout=100, count=0, second_meter=True), second=fake_second)
+lines = shown.getvalue().splitlines()
+check("meter --second-meter: a second meter that is lost is said once, and the frames go on",
+      sum("second    lost: the cable stopped answering" in l for l in lines) == 1 and sum(1 for l in lines if FRAME_LINE.match(l)) == 3)
+shown = io.StringIO()
+with redirect_stdout(shown):
+    fnlink.cmd_meter(FakeLink(), SimpleNamespace(timeout=100, count=0))
+check("meter without the option: frames only", all(FRAME_LINE.match(l) for l in shown.getvalue().splitlines()) and len(shown.getvalue().splitlines()) == 3)
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

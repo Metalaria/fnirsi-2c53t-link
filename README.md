@@ -328,6 +328,7 @@ python fnlink.py wave harmonics --harmonics 1:1,3:0.33,5:0.2
 python fnlink.py wave --file one_period.csv      # any count of numbers: resampled to 100, stretched to full scale
 python fnlink.py wave --show                     # the table being played, drawn; writes nothing (any patch)
 python fnlink.py meter                           # live display digits, function, raw frame
+python fnlink.py meter --second-meter           # the same, with a Brymen BM869s's readings between the frames (second_meter/)
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
 ```
 
