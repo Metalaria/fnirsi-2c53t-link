@@ -1,0 +1,85 @@
+# Guia para `bu86x.py guide`: el Brymen BM869s funcion por funcion. Un paso por linea.
+# En cada paso: haga en el multimetro lo que dice, espere a que la pantalla se quede quieta y pulse Enter.
+# Si un paso no existe en su aparato o no hace nada, escriba una nota antes de Enter (o "s" para saltarlo).
+# Todo sin puntas conectadas al multimetro, salvo el ultimo bloque. Pulsacion breve salvo donde dice "mantenido".
+
+# --- A. El selector y SELECT, sin puntas ---
+A01 Selector en VFD V~ (alterna con filtro)
+A02 SELECT una vez
+A03 SELECT otra vez
+A04 Selector en V~ (alterna)
+A05 SELECT una vez
+A06 SELECT otra vez
+A07 SELECT otra vez
+A08 Selector en V= (continua)
+A09 SELECT una vez
+A10 SELECT otra vez
+A11 SELECT otra vez
+A12 Selector en mV= (milivoltios en continua)
+A13 SELECT una vez
+A14 SELECT otra vez
+A15 SELECT otra vez
+A16 SELECT otra vez
+A17 SELECT otra vez
+A18 Selector en mV~ (milivoltios en alterna)
+A19 SELECT una vez
+A20 SELECT otra vez
+A21 SELECT otra vez
+A22 Selector en temperatura (T1 T2)
+A23 SELECT una vez
+A24 SELECT otra vez
+A25 RANGE una vez
+A26 RANGE otra vez
+A27 RANGE otra vez
+A28 Selector en ohmios (resistencia, continuidad, nS)
+A29 SELECT una vez
+A30 SELECT otra vez
+A31 SELECT otra vez
+A32 Selector en capacidad y diodo
+A33 SELECT una vez
+A34 SELECT otra vez
+A35 Selector en A mA
+A36 SELECT una vez
+A37 SELECT otra vez
+A38 SELECT otra vez
+A39 SELECT otra vez
+A40 Selector en uA (microamperios)
+A41 SELECT una vez
+A42 SELECT otra vez
+A43 SELECT otra vez
+A44 SELECT otra vez
+
+# --- B. Los botones, con el selector en V= (continua) y sin puntas ---
+B01 Selector en V= (continua)
+B02 RANGE una vez
+B03 RANGE otra vez
+B04 RANGE otra vez
+B05 RANGE otra vez
+B06 RANGE otra vez
+B07 RANGE mantenido un segundo
+B08 Boton del triangulo (REL) una vez
+B09 Boton del triangulo otra vez
+B10 Boton del triangulo mantenido un segundo (500000)
+B11 Boton del triangulo mantenido un segundo otra vez
+B12 HOLD una vez
+B13 HOLD otra vez
+B14 REC una vez
+B15 REC otra vez
+B16 REC otra vez
+B17 REC otra vez
+B18 REC mantenido un segundo
+B19 CREST una vez
+B20 CREST otra vez
+B21 CREST otra vez
+B22 CREST mantenido un segundo
+B23 SELECT mantenido un segundo (luz)
+B24 SELECT mantenido un segundo otra vez
+
+# --- C. Con las puntas en COM y en la toma de V (la de la derecha) ---
+C01 Selector en ohmios, puntas separadas
+C02 Puntas tocandose
+C03 SELECT una vez (continuidad), puntas tocandose
+C04 Puntas separadas
+C05 Selector en capacidad y diodo, SELECT hasta diodo, puntas tocandose
+C06 Puntas separadas
+C07 Selector en V= (continua), puntas en una pila o en los 5 V y GND del Arduino ("s" si no tiene nada a mano)
