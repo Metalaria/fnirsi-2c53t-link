@@ -1075,6 +1075,41 @@ difference of their issue #101 and what their PR #111 changes; and the 5 mA fram
 The mA inputs of both meters showed overload in that mistake, and both measured the 5 mA
 of the first row afterwards.
 
+## AC current from the instrument's own generator, 2026-11-30
+
+The AC current frames kept so far were taken with nothing connected. These four captures
+of 40 frames, received on 2026-11-30, have a current: the instrument's generator through
+1 kΩ, with a second multimeter (a Brymen, on its mA input) and this one in series:
+[`test/data/meter_ac_current.txt`](../test/data/meter_ac_current.txt). The generator was
+a sine of 3.0 V at 1 kHz for the first pair and at 50 Hz for the second; `status` read
+back 1 kHz on 2026-11-27, before the circuit was wired, and 50 Hz between the two pairs.
+
+| Function, input | Generator | Stock's reading | Second multimeter, read by the owner |
+|---|---|---|---|
+| AC mA, mA input | 1 kHz | 1.005 mA in 38 frames, 1.007 mA in 2 | 0.98 mA |
+| AC A, 10 A input | 1 kHz | 0.0011 A in all 40 | 0.98 mA |
+| AC A, 10 A input | 50 Hz | 0.0011 A in all 40 | 0.98 mA |
+| AC mA, mA input | 50 Hz | 0.999 mA in 36, 1.000 mA in 4 | 0.98 mA |
+
+Stock's own state has the value of each frame, as the reading or as its count of digits
+(1005 and 1.005, 11 and 0.0011), with 3 decimals and the unit mA at the mA input and 4
+decimals and the unit A at the 10 A input. The frames of the mA input have byte 7 at
+`0x01`, the "m"; those of the 10 A input have byte 8 at `0x81` and no point bit, the
+`x.xxxx` reading of the lowest range. None of the 160 has a frequency: bytes 10 and 11 of
+the frame are zero, and so are bytes 18 and 19 of stock's state, at 1 kHz and at 50 Hz,
+where the AC voltage frames of 2026-11-27 carry it.
+
+The generator's output is not centred on zero: with the resistor and the second
+multimeter alone, a photograph of that meter (2026-11-27) has 00.99 mA beside its AC
+sign and 01.742 mA beside its AC+DC sign. The owner's 0.98 mA is in the form of the
+first of those.
+
+Through OpenScope-2C53T's decoder built on a host: its `main` (`e5fdee0`) gives `---` for
+all 160. The branch of their PR #97 (`700fbb1`) with its function-confirmed flag gives
+stock's reading for the 80 frames of the mA input, and 0.011 A, ten times stock's, for the
+80 of the 10 A input: the lowest-range difference of their issue #101, which their PR #111
+changes for DC A only.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag
