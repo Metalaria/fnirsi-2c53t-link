@@ -209,6 +209,25 @@ check("DC current: the 10 A input reads four decimals with byte 8 at 0x81: 0.004
 check("DC current: the mA input overloaded reads 0.L",
       {t.split()[0] for t, _, _, _ in parts[3]} == {"0.L"} and all(event(fn, f, s)["value"] is None for _, fn, f, s in parts[3]))
 
+# AC current with a current flowing (received 2026-11-30): about 1 mA from the instrument's own generator
+# through 1 kOhm, at 1 kHz and at 50 Hz, through the mA input and through the 10 A input.
+ac_current = meter_lines("meter_ac_current.txt")
+parts = [ac_current[k:k + 40] for k in (0, 40, 80, 120)]
+check("AC current: four parts of 40 frames, AC mA, AC A, AC A, AC mA",
+      len(ac_current) == 160 and [{fn for _, fn, _, _ in part} for part in parts] == [{"AC mA"}, {"AC A"}, {"AC A"}, {"AC mA"}])
+check("AC current: every frame decodes to what was printed, and stock's own value is the same",
+      all(t.split()[0] == event(fn, f, s)["text"].strip() and event(fn, f, s)["consistent"]
+          and stock_value_matches(event(fn, f, s), s) for t, fn, f, s in ac_current))
+check("AC current: 1.005 and 1.007 mA at 1 kHz, 0.999 and 1.000 mA at 50 Hz, 0.0011 A at both through the 10 A input",
+      [sorted({event(fn, f, s)["text"].strip() for _, fn, f, s in part}) for part in parts]
+      == [["1.005", "1.007"], ["0.0011"], ["0.0011"], ["0.999", "1.000"]])
+check("AC current: the mA input has byte 7 at 0x01 and three decimals, the 10 A input byte 8 at 0x81 and four",
+      all(f[7] == 0x01 and f[8] == 0x01 and s[12] == 3 and s[16] == 11 for part in (parts[0], parts[3]) for _, _, f, s in part)
+      and all(f[7] == 0x00 and f[8] == 0x81 and s[12] == 4 and s[16] == 12 for part in parts[1:3] for _, _, f, s in part))
+check("AC current: no frequency in the frame's last two bytes or in stock's state, at 1 kHz or at 50 Hz",
+      all(f[10] == 0 and f[11] == 0 and s[18] == 0 and s[19] == 0 and event(fn, f, s)["frequency_hz"] is None
+          for _, fn, f, s in ac_current))
+
 # 8. AC V with the probes in the hand: a couple of volts of mains hum, and the frequency stock
 #    shows above the reading. It is the frame's last byte and, a frame later, state[18..19].
 rows = [(f, s, event(fn, f, s)) for _, fn, f, s in ac_hand]
