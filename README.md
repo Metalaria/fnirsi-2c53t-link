@@ -452,7 +452,10 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
 - The second multimeter of the comparisons, a Brymen BM869s, can be read through its USB
   cable with [`second_meter/bu86x.py`](second_meter/README.md) (read-only).
   [`docs/brymen_bm869s_packets.md`](docs/brymen_bm869s_packets.md) has what the meter
-  sends in each of its functions, from a log of 75 steps.
+  sends in each of its functions, from a log of 75 steps. `fnlink.py meter --second-meter`
+  logs it between the 2C53T's frames; the first four comparisons taken that way, a voltage
+  and three currents, are in
+  [`sessions/2026-11-30_two_meters/`](sessions/2026-11-30_two_meters/README.md).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety

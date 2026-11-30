@@ -140,6 +140,33 @@ test for the secondary display being `0L` without the point. (log, app)
 Of what the decoder uses, the log does not have the k prefix of the main display, the k and M
 of the secondary one, or the low-battery mark: those are published and not seen.
 
+## Later the same day, with a circuit
+
+The packets of [`sessions/2026-11-30_two_meters/`](../sessions/2026-11-30_two_meters/README.md),
+374 in all, were taken with the meter measuring something. All have the published layout, and
+`bu86x.decode_packet` and the app's decoder give the same displays, units, prefixes and AC and
+DC marks for one packet of each of the six kinds among them. What they add to the log above:
+
+- **A resistor, a voltage and two currents.** 0.9959 kΩ (the k prefix of the main display, which
+  the log above does not have); 5.0650 to 5.0660 V in DC volts alone and 5.0552 to 5.0554 V with
+  AC on the other display; 5.042 to 5.051 mA DC with AC on the other display; 0.974 to 0.992 mA
+  AC with `0.000` Hz on the other display.
+- **Byte 20** is `0xEF` in all twenty packets of DC volts alone on 5 V. In the log above it is
+  zero in the six packets of that function, taken with the leads apart, and `0xFF` only in
+  resistance and continuity with the leads apart. What it is stays not established.
+- **A main display with a point and no digit.** In resistance, between the free end of a resistor
+  and a wire to an Arduino's ground, with nothing joining the two: all forty packets have the
+  main display's cells at `00 01 00 00 00`, a point before the second digit and nothing else,
+  with M and Ω and byte 20 at `0xFF`. Asked every 0.3 s, they came 0.79 s apart, where the
+  resistor's came 0.39 s apart. With the leads apart in the air the log above has `.0L`. The first packet of step A35 above, just after SELECT, has such a display
+  too. What the meter's screen showed was not noted. The tool prints `no digits` for it; the
+  app's decoder gives the text `.` and no value, and does not call it an overload.
+- **The frequency display read zero.** In AC mA the other display is a frequency and it read
+  `0.000` Hz in all 222 packets, with about 1 mA at 50 Hz through the meter.
+- **The pace.** Through `fnlink.py`, which asks again as soon as a packet has come: one every
+  0.19 s in AC mA with Hz, and one every 0.94 s (mA) and 0.98 s (volts) in the two functions with
+  DC and AC together, as in the log above.
+
 ## Not in this log
 
 A thermocouple in the temperature position; the A input; any reading large enough to move a

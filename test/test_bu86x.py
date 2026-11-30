@@ -297,7 +297,7 @@ check("readings: an overload, a word and dashes have no value; 0L on either disp
       all(bu86x.decode_packet(step[name][-1])["main"]["value"] is None for name in ("A22", "A28", "A29", "A33"))
       and all(bu86x.decode_packet(step[name][-1])["main"]["overload"] for name in ("A28", "A29", "A33"))
       and not bu86x.decode_packet(step["A22"][-1])["main"]["overload"]
-      and bu86x.reading_text(step["A35"][0]) == ". mA AC+DC | 0.L mA AC" and bu86x.decode_packet(step["A35"][0])["second"]["overload"])
+      and bu86x.reading_text(step["A35"][0]) == "no digits mA AC+DC | 0.L mA AC" and bu86x.decode_packet(step["A35"][0])["second"]["overload"])
 made = bu86x.decode_packet(packet("12.345", "1.234", b1=0x10, b8=0x01, b14=0x08 | 0x02, b15=0x40, b9=0x20 | 0x80))
 check("readings: the prefixes and the mark the log does not have (k on both displays, low battery), from the published layout",
       (made["main"]["prefix"], made["second"]["prefix"], made["marks"]) == ("k", "k", ["low battery"])
@@ -408,6 +408,91 @@ shown = io.StringIO()
 with redirect_stdout(shown):
     fnlink.cmd_meter(FakeLink(), SimpleNamespace(timeout=100, count=0))
 check("meter without the option: frames only", all(FRAME_LINE.match(l) for l in shown.getvalue().splitlines()) and len(shown.getvalue().splitlines()) == 3)
+
+# The two meters logged together, 2026-11-30 (sessions/2026-11-30_two_meters): what the option wrote on the
+# owner's Mac with both instruments in one circuit.
+PAIRS = Path(__file__).resolve().parent.parent / "sessions" / "2026-11-30_two_meters"
+
+
+def pair(name: str) -> tuple:
+    """(frames, packets, kinds) of a log: (text shown, function, frame, state) per frame, the second meter's packets."""
+    frames, packets, kinds = [], [], []
+    for l in (PAIRS / name).read_text().splitlines():
+        m = FRAME_LINE.match(l)
+        if m:
+            head = m.group(2).split()
+            function = " ".join(head[-2:]) if head[-2] in ("DC", "AC", "func") else head[-1]
+            frames.append((" ".join(head)[: -len(function)].strip(), function, bytes.fromhex(m.group(3)), bytes.fromhex(m.group(4))))
+            kinds.append("frame")
+        else:
+            packets.append((l, bytes.fromhex(l.split(" bm869s ")[1])))
+            kinds.append("second")
+    return frames, packets, kinds
+
+
+def count(values) -> dict:
+    out = {}
+    for v in values:
+        out[v] = out.get(v, 0) + 1
+    return out
+
+
+def mains(packets) -> list:
+    return [bu86x.reading_text(p).split(" | ")[0] for _, p in packets]
+
+
+def seconds(packets) -> list:
+    return [bu86x.reading_text(p).split(" | ")[1] for _, p in packets]
+
+
+logs = {n: pair(n) for n in ("first_run.txt", "pair_dcv_5v.txt", "pair_dcma_5v_1k.txt", "pair_acma_gen_1k.txt", "pair_aca_gen_1k.txt")}
+check("two meters: every line of the second meter comes out again from its own 24 bytes, in all five logs",
+      all(bu86x.packet_valid(p) and bu86x.second_meter_line(p) == l for _, packets, _ in logs.values() for l, p in packets)
+      and sum(len(packets) for _, packets, _ in logs.values()) == 244)
+check("two meters: every frame's text is what fnlink reads in its bytes, with the second meter's lines among them",
+      all(fnlink.meter_text(fnlink.decode_meter_event(frame, state, 0)).split()[0] == text.split()[0]
+          for frames, _, _ in logs.values() for text, _, frame, state in frames))
+check("two meters: never two packets of the second meter between two frames in these logs",
+      all("second second" not in " ".join(kinds) for _, _, kinds in logs.values()))
+frames, packets, _ = logs["first_run.txt"]
+check("two meters, first run: 40 frames with the 2C53T in Auto and nothing connected, six packets about a second apart",
+      len(frames) == 40 and {t for t, _, _, _ in frames} == {"Auto"} and len(packets) == 6
+      and all(m.endswith("V DC") for m in mains(packets)) and all(x.endswith("V AC") for x in seconds(packets)))
+frames, packets, _ = logs["pair_dcv_5v.txt"]
+check("two meters, 5 V in parallel: 5.054 V in 56 frames and 5.053 V in 4; the second meter 5.0552 to 5.0554 V in ten packets",
+      count(t for t, _, _, _ in frames) == {"5.054 V": 56, "5.053 V": 4} and {f for _, f, _, _ in frames} == {"DC V"}
+      and count(mains(packets)) == {"5.0553 V DC": 6, "5.0552 V DC": 3, "5.0554 V DC": 1})
+frames, packets, _ = logs["pair_dcma_5v_1k.txt"]
+check("two meters, 5 V through 1 kOhm: 5.036 to 5.038 mA in 120 frames; the second meter 5.050 and 5.051 mA in 21 packets",
+      count(t for t, _, _, _ in frames) == {"5.037 mA": 60, "5.038 mA": 49, "5.036 mA": 11} and {f for _, f, _, _ in frames} == {"DC mA"}
+      and count(mains(packets)) == {"05.050 mA DC": 15, "05.051 mA DC": 6} and all(x.endswith("mA AC") for x in seconds(packets)))
+frames, packets, _ = logs["pair_acma_gen_1k.txt"]
+acma = [bu86x.decode_packet(p)["main"]["value"] for _, p in packets]
+check("two meters, the generator through 1 kOhm, mA input: 1.000 mA in all 120 frames; the second meter from 0.974 mA up to 0.990 mA",
+      count(t for t, _, _, _ in frames) == {"1.000 mA": 120} and {f for _, f, _, _ in frames} == {"AC mA"} and len(packets) == 104
+      and round(acma[0] * 1e6) == 974 and round(acma[-1] * 1e6) == 990 and acma == sorted(acma)
+      and all(m.endswith("mA AC") for m in mains(packets)))
+frames, packets, _ = logs["pair_aca_gen_1k.txt"]
+aca = [bu86x.decode_packet(p)["main"]["value"] for _, p in packets]
+check("two meters, the same current, 10 A input: 0.0011 A in all 120 frames; the second meter from 0.977 mA up to 0.992 mA",
+      count(t for t, _, _, _ in frames) == {"0.0011 A": 120} and {f for _, f, _, _ in frames} == {"AC A"} and len(packets) == 103
+      and round(aca[0] * 1e6) == 977 and round(max(aca) * 1e6) == 992 and round(aca[-1] * 1e6) == 991)
+both = logs["pair_acma_gen_1k.txt"], logs["pair_aca_gen_1k.txt"]
+check("two meters, AC current: no frequency in the 2C53T's frames or state, and 0.000 Hz on the second meter's other display",
+      all(frame[10:12] == b"\0\0" and state[18:20] == b"\0\0" for frames, _, _ in both for _, _, frame, state in frames)
+      and {x for _, packets, _ in both for x in seconds(packets)} == {"0.000 Hz"})
+check("two meters: the second meter's packets come about one a second with DC and AC together and five a second in AC current",
+      [round(len(logs[n][0]) / len(logs[n][1])) for n in ("pair_dcv_5v.txt", "pair_dcma_5v_1k.txt", "pair_acma_gen_1k.txt", "pair_aca_gen_1k.txt")] == [6, 6, 1, 1])
+
+# The resistor on the second meter alone, and a display with a point and no digit.
+resistor = [l.split("  ") for l in (PAIRS / "resistor_alone.txt").read_text().splitlines()]
+check("second meter alone: the resistor of the current pairs reads 0.9959 kOhm in 40 packets",
+      len(resistor) == 40 and all(bu86x.reading_text(bytes.fromhex(l[-2])) == l[-1] == "0.9959 kOhm" for l in resistor))
+pointed = bytes.fromhex("00 01 10 00 01 00 00 00 00 00 00 00 00 00 00 30 86 86 86 86 ff 00 00 00")
+d = bu86x.decode_packet(pointed)["main"]
+check("a display with a point and no digit is not printed as a reading",
+      bu86x.reading_text(pointed) == "no digits MOhm" and d["text"] == "." and d["value"] is None and not d["overload"]
+      and bu86x.reading_text(step["C01"][0]) == ".0L MOhm")
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

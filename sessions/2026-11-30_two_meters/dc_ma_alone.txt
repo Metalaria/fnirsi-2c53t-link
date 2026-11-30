@@ -1,0 +1,15 @@
+    0.801 s  00 11 00 be 7c bf e4 f8 00 26 be be a1 da 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.12 mA AC
+    1.784 s  00 11 00 be 7c bf e4 f8 00 26 be be a1 a0 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.11 mA AC
+    2.766 s  00 11 00 be 7c bf e4 f8 00 26 be be a1 be 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.10 mA AC
+    3.749 s  00 11 00 be 7c bf e4 f8 00 26 be be bf fc 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.09 mA AC
+    4.730 s  00 11 00 be 7c bf e4 f8 00 26 be be bf fc 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.09 mA AC
+    5.713 s  00 11 00 be 7c bf e4 f8 00 26 be be bf fe 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.08 mA AC
+    6.697 s  00 11 00 be 7c bf e4 f8 00 26 be be bf fe 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.08 mA AC
+    7.680 s  00 11 00 be 7c bf e4 f8 00 26 be be bf a8 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.07 mA AC
+    8.661 s  00 11 00 be 7c bf e4 f8 00 26 be be bf a8 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.07 mA AC
+    9.645 s  00 11 00 be 7c bf e4 f8 00 26 be be bf 7e 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.06 mA AC
+   10.628 s  00 11 00 be 7c bf e4 f8 00 26 be be bf 7e 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.06 mA AC
+   11.610 s  00 11 00 be 7c bf e4 f8 00 26 be be bf 7e 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.06 mA AC
+   12.592 s  00 11 00 be 7c bf e4 f8 00 26 be be bf 7e 80 04 86 86 86 86 00 00 00 00  05.043 mA DC | 00.06 mA AC
+   13.575 s  00 11 00 be 7c bf e4 da 00 26 be be bf 7c 80 04 86 86 86 86 00 00 00 00  05.042 mA DC | 00.05 mA AC
+   14.559 s  00 11 00 be 7c bf e4 da 00 26 be be bf 7c 80 04 86 86 86 86 00 00 00 00  05.042 mA DC | 00.05 mA AC
