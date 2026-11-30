@@ -9,8 +9,8 @@ raw packets, so that what the meter sends in each of its functions is on record.
 It only reads. The one thing it sends is the request every program for this cable sends (three
 bytes, below); nothing in the meter can be changed through the cable.
 
-What is known of the cable and the packet, and from where (nothing here was measured yet: the first
-logs taken with this tool are the measurement):
+What was known of the cable and the packet when this was written, and from where. The first log
+(sessions/2026-11-30_brymen, written up in docs/brymen_bm869s_packets.md) agrees with all of it:
   - libsigrok, src/serial_hid_bu86x.c: USB HID, 0820:0001, report 0 only; the host writes
     00 86 66 and the meter's 24-byte packet comes back as three 8-byte reports.
   - libsigrok, src/dmm/bm86x.c, and Brymen's "BM860/BM860s 500000 count dual display DMMs

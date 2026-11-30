@@ -179,5 +179,94 @@ with tempfile.TemporaryDirectory() as tmp:
           and log[-1].endswith("2 of 5 steps taken") and not any("never reached" in line for line in log))
     check("guide: nothing is sent to the cable but requests", cable.requests == 4)
 
+# The first log of the meter itself (sessions/2026-11-30_brymen): what the write-up says, held against it.
+import re
+
+LOG = Path(__file__).resolve().parent.parent / "sessions" / "2026-11-30_brymen" / "bm869s_functions.txt"
+PACKET_LINE = re.compile(r"\s*([\d.]+) s  ((?:[0-9a-f]{2} ){23}[0-9a-f]{2})  (.*)")
+
+
+def log_runs() -> list:
+    """Each run of the log: a list of (step id, [(tick, packet, text printed then), ...])."""
+    runs = []
+    for run in re.split(r"(?m)^bu86x     ", LOG.read_text(encoding="utf-8")):
+        steps = []
+        for line in run.split("\n"):
+            m = re.match(r"step\s+\d+/75\s+(\S+)", line)
+            if m:
+                steps.append((m.group(1), []))
+                continue
+            m = PACKET_LINE.match(line)
+            if m:
+                steps[-1][1].append((float(m.group(1)), bytes.fromhex(m.group(2)), m.group(3)))
+        if steps:
+            runs.append(steps)
+    return runs
+
+
+runs = log_runs()
+everything = [p for run in runs for _, packets in run for p in packets]
+check("Brymen log: three runs, the last with all 75 steps and six packets at each",
+      [sum(1 for _, packets in run if packets) for run in runs] == [3, 4, 75] and all(len(packets) == 6 for _, packets in runs[2])
+      and len(everything) == 492)
+check("Brymen log: every packet has the published layout, and no cell is outside the table of characters",
+      all(bu86x.packet_valid(p) and "?" not in bu86x.packet_text(p) and bu86x.packet_text(p) == text for _, p, text in everything)
+      and all(p[0] == 0 and p[21:] == b"\x00\x00\x00" for _, p, _ in everything))
+step = {name: [p for _, p, _ in packets] for name, packets in runs[2]}
+
+
+def steps_with(test) -> list:
+    return [name for name, packets in step.items() if any(test(p) for p in packets)]
+
+
+def steps_all(test) -> list:
+    return [name for name, packets in step.items() if all(test(p) for p in packets)]
+
+
+def function(p: bytes) -> tuple:
+    """The bits that name what a packet measures: DC and AC, the units and prefixes of both displays, the marks."""
+    return (p[1] & 0x10, p[2] & 0x4F, p[8] & 0x01, p[9] & 0x6F, p[10] & 0x01, p[14], p[15],
+            "".join(bu86x.cell_character(b) for b in p[10:14]) == "diod", bu86x.cell_character(p[8]))
+
+
+check("Brymen log: bit 0x40 of byte 2 in every packet at the VFD position and nowhere else",
+      steps_with(lambda p: p[2] & 0x40) == ["A01", "A02", "A03"] == steps_all(lambda p: p[2] & 0x40))
+check("Brymen log: bit 0x02 of byte 1 after REC, bit 0x04 after CREST, and nowhere else",
+      steps_with(lambda p: p[1] & 0x02) == ["B14", "B15", "B16", "B17"] == steps_all(lambda p: p[1] & 0x02)
+      and steps_with(lambda p: p[1] & 0x04) == ["B19", "B20", "B21"] == steps_all(lambda p: p[1] & 0x04))
+check("Brymen log: MAX, MIN and AVG together after REC, then MAX, then MIN; MAX, MIN, MAX after CREST",
+      [sorted({p[1] & 0xE0 for p in step[name]}) for name in ("B14", "B15", "B16", "B17", "B19", "B20", "B21")]
+      == [[0xE0], [0xE0], [0x20], [0x40], [0x20], [0x40], [0x20]])
+check("Brymen log: HOLD and the triangle each set their bit for one step, and HOLD's six packets are one",
+      steps_with(lambda p: p[1] & 0x08) == ["B12"] and steps_with(lambda p: p[3] & 0x01) == ["B08"] and len(set(step["B12"])) == 1)
+check("Brymen log: RANGE clears AUTO and goes through four ranges and round; held, AUTO is back",
+      [sorted({p[1] & 0x01 for p in step[name]}) for name in ("B01", "B02", "B03", "B04", "B05", "B06", "B07")]
+      == [[1], [0], [0], [0], [0], [0], [1]]
+      and [re.sub(r"\d", "0", bu86x.display_text(step[name][-1], 3, 6, False)) for name in ("B02", "B03", "B04", "B05", "B06")]
+      == ["0.0000", "00.000", "000.00", "0000.0", "0.0000"])
+check("Brymen log: SELECT comes round after 2, 3, 3, 5, 3, 2, 3, 2, 4 and 4 presses, through functions that differ",
+      all(function(step[first][-1]) == function(step[last][-1])
+          and len({function(step["A%02d" % k][-1]) for k in range(int(first[1:]), int(last[1:]))}) == int(last[1:]) - int(first[1:])
+          for first, last in (("A01", "A03"), ("A04", "A07"), ("A08", "A11"), ("A12", "A17"), ("A18", "A21"), ("A22", "A24"),
+                              ("A28", "A31"), ("A32", "A34"), ("A35", "A39"), ("A40", "A44"))))
+check("Brymen log: temperature shows C, F and C with SELECT, and RANGE takes byte 2 through 0x08, 0x02 and 0x0e",
+      [bu86x.cell_character(step[name][-1][8]) for name in ("A22", "A23", "A24")] == ["C", "F", "C"]
+      and [step[name][-1][2] & 0x0E for name in ("A22", "A25", "A26", "A27")] == [0x02, 0x08, 0x02, 0x0E]
+      and [bu86x.display_text(step[name][-1], 10, 4, False) for name in ("A25", "A26", "A27")] == ["", "----", "----"])
+check("Brymen log: bit 0x10 of byte 2 in every packet of sixteen steps, and 0x20 only with it, in four of them",
+      steps_with(lambda p: p[2] & 0x10) == steps_all(lambda p: p[2] & 0x10)
+      == ["A02", "A05", "A10", "A13", "A20", "A28", "A29", "A31", "A36", "A37", "A41", "A42", "C01", "C02", "C03", "C04"]
+      and steps_with(lambda p: p[2] & 0x20) == ["A10", "A13", "A37", "A42"] and all(p[2] & 0x10 for _, p, _ in everything if p[2] & 0x20))
+check("Brymen log: byte 20 is 0xFF in resistance and continuity with the leads apart, and zero in every other packet",
+      steps_all(lambda p: p[20] == 0xFF) == ["A28", "A29", "A31", "C01", "C04"] == steps_with(lambda p: p[20] != 0))
+check("Brymen log: the leads touching, apart, and on 5 V",
+      bu86x.packet_text(step["C02"][-1]) == 'main "000.07"  second ""' and bu86x.packet_text(step["C05"][-1]) == 'main "0.0000"  second "diod"'
+      and bu86x.packet_text(step["C01"][-1]).startswith('main ".0L"') and bu86x.packet_text(step["C04"][-1]).startswith('main "0.L"')
+      and all(bu86x.packet_text(p).startswith('main "5.0466"') for p in step["C07"]))
+paces = {name: sorted(b - a for (a, _, _), (b, _, _) in zip(packets, packets[1:]))[2] for name, packets in runs[2]}
+check("Brymen log: a packet every 0.2 s, about one a second with DC and AC together, about thirteen a second after CREST",
+      0.18 < paces["A05"] < 0.22 and 0.9 < paces["A08"] < 1.05 and 1.15 < paces["A12"] < 1.3 and 0.06 < paces["B19"] < 0.09
+      and all(0.9 < paces[name] < 1.05 for name in ("A09", "A14", "A26", "A38", "A43", "C07")))
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
