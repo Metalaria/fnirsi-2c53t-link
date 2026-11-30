@@ -4,6 +4,7 @@
 # AC current with a current flowing, 40 frames each. The source is the instrument's own generator, a sine
 # of 3.0 V, through 1 kOhm, with a second multimeter (a Brymen, on its mA input) and this one in series.
 # `status` read back 1 kHz on 2026-11-27, before the circuit was wired, and 50 Hz between the two pairs.
+# The owner did not change the frequency between that first reading and the first pair.
 # The second multimeter's figure is as the owner read it; with the resistor and that meter alone a
 # photograph of it (2026-11-27) has 00.99 mA beside its AC sign and 01.742 mA beside its AC+DC sign.
 # AC mA, mA input, generator at 1 kHz. Second multimeter: 0.98 mA.

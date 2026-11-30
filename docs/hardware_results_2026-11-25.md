@@ -1082,7 +1082,8 @@ of 40 frames, received on 2026-11-30, have a current: the instrument's generator
 1 kΩ, with a second multimeter (a Brymen, on its mA input) and this one in series:
 [`test/data/meter_ac_current.txt`](../test/data/meter_ac_current.txt). The generator was
 a sine of 3.0 V at 1 kHz for the first pair and at 50 Hz for the second; `status` read
-back 1 kHz on 2026-11-27, before the circuit was wired, and 50 Hz between the two pairs.
+back 1 kHz on 2026-11-27, before the circuit was wired, and 50 Hz between the two pairs,
+and the owner did not change the frequency between that first reading and the first pair.
 
 | Function, input | Generator | Stock's reading | Second multimeter, read by the owner |
 |---|---|---|---|
