@@ -583,6 +583,331 @@ def lowpass_fit(freqs, ratios, ohms: float) -> dict:
     return {"ideal": {"farads": c0, "rms": e0}, "lossy": {"farads": c1, "tan_delta": d1, "rms": e1}}
 
 
+# ---------------------------------------------------------------- before a current is measured
+#
+# An ammeter put across a source instead of in series with its load is a short circuit through the meter.
+# `current-check` walks through the three readings that tell, with the meter that is going into the
+# circuit, before it is switched to current: the resistance that will limit the current, the source's
+# voltage, and the voltage after the resistor, which is lower when something else joins that point to
+# ground. Only then does it ask for the current, and compares it. It only reads the meter.
+
+CHECK_STEADY = 4            # readings in a row that must agree
+CHECK_AGREE = 0.01          # ... within this part of their mean
+CHECK_TOLERANCE = 0.05      # the current against voltage / resistance
+
+
+def second_readings(poller, sleep=time.sleep):
+    """The second multimeter's main display, reading after reading, as current-check takes them:
+    {"base", "nature", "si", "open"}; None while nothing has arrived. Ends when the cable is lost."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "second_meter"))
+    import bu86x
+    while not poller.error:
+        packets = poller.take()
+        if not packets:
+            sleep(0.05)
+            yield None
+            continue
+        for packet in packets:
+            d = bu86x.decode_packet(packet)
+            main = d["main"]
+            yield {"base": main["unit"], "nature": "AC" if main["ac"] else "DC" if main["dc"] else "",
+                   "si": None if SECOND_NOT_LIVE & set(d["marks"]) else main["value"],
+                   "open": main["overload"]}
+    raise LinkError("second meter: %s" % poller.error)
+
+
+def stock_readings(link: Link, timeout_ms: int = 2000):
+    """The 2C53T's own multimeter, frame after frame, as current-check takes them."""
+    link.stream(STREAM_METER)
+    try:
+        for rs in link.events(timeout_ms):
+            if rs[0] != EVT_METER or rs[2] != 1:
+                continue
+            state = rs[24:64]
+            d = decode_meter_event(rs[8:20], state, rs[20])
+            live = d["consistent"] and not d["hold"]
+            yield {"base": d["unit"], "nature": MEASURING_NATURE.get(state[6], ""),
+                   "si": d["si"] if live else None, "open": live and "L" in d["text"]}
+    finally:
+        link.stream(0)
+
+
+def steady_reading(readings, base: str, clock, wait: float, nature: str = None, at_least: float = 0.0, leaving: float = None):
+    """Waits for CHECK_STEADY live readings in a row in the unit BASE (and of NATURE) that agree and are
+    at least AT_LEAST in size, and gives their mean. With LEAVING, readings count only after one has been
+    seen more than 5 % away from that value: the lead has left where it was. None when WAIT seconds pass,
+    or the readings end, first."""
+    run, left, limit = [], leaving is None, clock() + wait
+    for r in readings:
+        if clock() > limit:
+            return None
+        if r is None:
+            continue
+        if r["base"] != base or (nature and r["nature"] != nature) or r["open"] or r["si"] is None:
+            run, left = [], left or (leaving is not None and r["base"] == base)
+            continue
+        if not left:
+            left = abs(r["si"] - leaving) > 0.05 * abs(leaving)
+            continue
+        if abs(r["si"]) < at_least:
+            run = []
+            continue
+        run = (run + [r["si"]])[-CHECK_STEADY:]
+        mean = sum(run) / len(run)
+        if len(run) == CHECK_STEADY and max(run) - min(run) <= CHECK_AGREE * abs(mean):
+            return mean
+    return None
+
+
+def function_seen(readings, base: str, nature: str, clock, wait: float) -> bool:
+    """Waits until three readings in a row are in the unit BASE and of NATURE, whatever they read: the
+    meter is in that function. False when WAIT seconds pass first."""
+    seen, limit = 0, clock() + wait
+    for r in readings:
+        if clock() > limit:
+            return False
+        if r is None:
+            continue
+        seen = seen + 1 if r["base"] == base and r["nature"] == nature else 0
+        if seen >= 3:
+            return True
+    return False
+
+
+def current_check(readings, limit_amperes: float, max_volts: float, wait: float, clock=time.monotonic, say=print) -> int:
+    """The four steps of `current-check` on a stream of readings. 0 when the current was measured and was
+    what the voltage and the resistance give; 1 otherwise. Every step is passed by a reading that only
+    leads in contact can give, never by an open circuit, which leads in the air give too."""
+    def step(n: int, text: str) -> None:
+        say("step %d of 4  %s" % (n, text))
+
+    def stop(text: str) -> int:
+        say("STOP         %s" % text)
+        return 1
+
+    step(1, "Disconnect the source. Meter in ohms: one lead on the source's row, the other where the meter "
+            "will join the circuit (the far end of the resistor).")
+    ohms = steady_reading(readings, "Ohm", clock, wait, at_least=1e-3)
+    if ohms is None:
+        return stop("no steady resistance in %d s: open, or the meter is not in ohms" % wait)
+    say("             %s" % _eng(ohms, "ohm"))
+    if max_volts / ohms > limit_amperes:
+        return stop("%s lets %s through with %.1f V, over the limit of %s: use a larger resistor" % (
+            _eng(ohms, "ohm"), _eng(max_volts / ohms, "A"), max_volts, _eng(limit_amperes, "A")))
+    step(2, "Take the leads off and switch the meter to DC volts.")
+    if not function_seen(readings, "V", "DC", clock, wait):
+        return stop("the meter did not go to DC volts in %d s" % wait)
+    say("             DC volts. Now connect the source: one lead on the source's row, the other on the ground row.")
+    source = steady_reading(readings, "V", clock, wait, nature="DC", at_least=0.2)
+    if source is None:
+        return stop("no steady DC voltage in %d s" % wait)
+    say("             %.4g V, so %s through %s" % (source, _eng(abs(source) / ohms, "A"), _eng(ohms, "ohm")))
+    if abs(source) > max_volts:
+        return stop("more than the %.1f V this check was told to expect (--max-volts)" % max_volts)
+    if abs(source) / ohms > limit_amperes:
+        return stop("over the limit of %s" % _eng(limit_amperes, "A"))
+    step(3, "Move the lead from the source's row to where the meter will join. The other stays on the ground row.")
+    arrives = steady_reading(readings, "V", clock, wait, nature="DC", at_least=0.02 * abs(source), leaving=source)
+    if arrives is None:
+        return stop("no steady DC voltage there in %d s: the resistor does not reach that row" % wait)
+    say("             %.4g V" % arrives)
+    part = arrives / source
+    if part < 1 - 2 * CHECK_AGREE:
+        return stop("only %.0f %% of the source's voltage arrives: something else joins that row to ground, about %s" % (
+            100 * part, _eng(ohms * part / (1 - part), "ohm")))
+    if part > 1 + 2 * CHECK_AGREE:
+        return stop("more than the source's voltage: the two readings were not of the same source")
+    expected = abs(source) / ohms
+    step(4, "Take the leads off. Lead to the mA socket, selector to DC mA. Then the same two points: where the "
+            "meter joins, and the ground row.")
+    if not function_seen(readings, "A", "DC", clock, wait):
+        return stop("the meter did not go to DC current in %d s" % wait)
+    amperes = steady_reading(readings, "A", clock, wait, nature="DC", at_least=0.02 * expected)
+    if amperes is None:
+        return stop("no steady DC current in %d s" % wait)
+    off = abs(amperes) / expected - 1
+    say("             %s, %+.1f %% against the %s expected" % (_eng(abs(amperes), "A"), 100 * off, _eng(expected, "A")))
+    if off > CHECK_TOLERANCE:
+        return stop("MORE than the resistor allows: take the leads off. The meter is not in series with it")
+    if off < -CHECK_TOLERANCE:
+        return stop("less than expected: a poor contact, or part of the current goes another way")
+    say("ok           the meter is in series and the current is what the voltage and the resistor give")
+    return 0
+
+
+def cmd_current_check(args, transport=None) -> int:
+    """Check a circuit with the meter itself before measuring a current in it."""
+    if args.meter == "second":
+        poller = second_meter()
+        try:
+            return current_check(second_readings(poller), args.limit_ma / 1000.0, args.max_volts, args.wait)
+        finally:
+            poller.stop()
+    t = transport or HidTransport()
+    try:
+        return current_check(stock_readings(Link(t)), args.limit_ma / 1000.0, args.max_volts, args.wait)
+    finally:
+        if transport is None:
+            t.close()
+
+
+# ---------------------------------------------------------------- the curve of a part, from both channels
+#
+# The generator sweeps, a resistor limits the current, CH1 looks at the generator's side of the resistor
+# and CH2 at the part: the current is (CH1 - CH2) / R. `curve` reads that out of records saved by `scope`.
+
+CURVE_MIN_SAMPLES = 8       # a level of CH1 seen fewer times than this is left out
+CURVE_MIN_LEVELS = 10       # fewer levels of CH1 than this is noise about one voltage, not a sweep
+CURVE_CURRENTS = (50e-6, 100e-6, 200e-6, 500e-6, 1e-3, 2e-3, 5e-3, 10e-3)
+CURVE_SLOPE_FROM = 100e-6   # below this a count of CH1 is too large a part of the current
+
+
+def channel_match(folder) -> dict:
+    """How CH2 follows CH1 in a folder of records taken with the same signal on both channels:
+    {"gain", "offset", "left"}: the line CH2 = gain x CH1 + offset through every sample and the rms left,
+    in volts; and "levels": {a level of CH1 in volts: (the mean of CH2's samples at it, how many)}.
+
+    The line is not the whole of it. On the unit, 2026-12-01, the mean of CH2 at one level of CH1 was up
+    to 54 mV away from the line and the levels are far from equally often taken (a sine of 3 V gave 466
+    samples at one level and 4 at another): the levels are not equally wide. Hence the table."""
+    pairs = record_pairs(folder)
+    if not pairs:
+        raise LinkError("no CH1 and CH2 records of one acquisition in %s: both channels must be on" % folder)
+    n = sx = sy = sxx = sxy = syy = 0.0
+    levels = {}
+    for one, two in pairs:
+        for x, y in zip(one["volts"], two["volts"]):
+            n += 1
+            sx += x
+            sy += y
+            sxx += x * x
+            sxy += x * y
+            syy += y * y
+            level = levels.setdefault(x, [0.0, 0])
+            level[0] += y
+            level[1] += 1
+    spread = n * sxx - sx * sx
+    if spread <= 0:
+        raise LinkError("CH1 does not move in %s: there is no line to fit" % folder)
+    gain = (n * sxy - sx * sy) / spread
+    offset = (sy - gain * sx) / n
+    left = max(0.0, (syy - gain * sxy - offset * sy) / n)
+    return {"gain": gain, "offset": offset, "left": math.sqrt(left),
+            "levels": {x: (total / count, count) for x, (total, count) in levels.items()}}
+
+
+def curve_points(folder, ohms: float, match=None) -> tuple:
+    """The curve of the part between CH2's point and ground, with OHMS between CH1's point and CH2's:
+    ([(volts across the part, amperes through it, samples)], pairs of records, sample period).
+
+    One point per level CH1 takes (a count of its converter): CH2's samples at that level are averaged,
+    which gives the voltage finer than a count of CH2. `match` is channel_match's of a capture of the same
+    signal on both channels. With it, the voltage before the resistor is what CH2 itself read at that
+    level of CH1 in that capture, so the drop across the resistor is a difference of two readings of CH2,
+    and levels that capture has fewer than CURVE_MIN_SAMPLES of are left out; without it the two channels
+    are taken to agree. Points come in the order of CH1's level."""
+    pairs = record_pairs(folder)
+    if not pairs:
+        raise LinkError("no CH1 and CH2 records of one acquisition in %s: both channels must be on" % folder)
+    if ohms <= 0:
+        raise LinkError("--ohms is the resistor between the two probes, in ohms")
+    levels = {}
+    for one, two in pairs:
+        if one["clipped"] or two["clipped"]:
+            raise LinkError("a record in %s is clipped: lower the amplitude or raise the volts per division" % folder)
+        for x, y in zip(one["volts"], two["volts"]):
+            level = levels.setdefault(x, [0, 0.0])
+            level[0] += 1
+            level[1] += y
+    points = []
+    for x in sorted(levels):
+        count, total = levels[x]
+        if count < CURVE_MIN_SAMPLES:
+            continue
+        if match is None:
+            across, before = total / count, x
+        else:
+            same, seen = match["levels"].get(x, (0.0, 0))
+            if seen < CURVE_MIN_SAMPLES:
+                continue
+            across = (total / count - match["offset"]) / match["gain"]
+            before = (same - match["offset"]) / match["gain"]
+        points.append((across, (before - across) / ohms, count))
+    if len(points) < CURVE_MIN_LEVELS:
+        raise LinkError("CH1 takes %d levels in %s: there is no sweep to draw a curve from" % (len(points), folder))
+    return points, len(pairs), pairs[0][0]["settings"]["sample_period"]
+
+
+def curve_smooth(points) -> list:
+    """Each point with its two neighbours in the sweep, weighted by their samples: what the voltages at
+    round currents are read from. The ends keep what they have."""
+    out = []
+    for k in range(len(points)):
+        near = points[max(0, k - 1):k + 2]
+        weight = sum(n for _, _, n in near)
+        out.append((sum(v * n for v, _, n in near) / weight, sum(i * n for _, i, n in near) / weight, weight))
+    return out
+
+
+def curve_voltage_at(points, amperes: float):
+    """The voltage across the part at a current: between the last two points of the sweep, smoothed, that
+    the current lies between going up; None when the sweep does not reach that current."""
+    found = None
+    smooth = curve_smooth(points)
+    for (v0, i0, _), (v1, i1, _) in zip(smooth, smooth[1:]):
+        if i0 < amperes <= i1:
+            found = v0 + (v1 - v0) * (amperes - i0) / (i1 - i0)
+    return found
+
+
+def curve_plot(points, columns: int = 64, rows: int = 14) -> list:
+    """The curve drawn with characters: voltage to the right, current upwards."""
+    vmax = max(max(v for v, _, _ in points), 1e-9)
+    imax = max(max(i for _, i, _ in points), 1e-12)
+    grid = [[" "] * columns for _ in range(rows)]
+    for v, i, _ in points:
+        c = min(columns - 1, max(0, int(round(v / vmax * (columns - 1)))))
+        r = min(rows - 1, max(0, int(round(i / imax * (rows - 1)))))
+        grid[rows - 1 - r][c] = "#"
+    out = ["%8s |%s" % (_eng(imax, "A") if k == 0 else "", "".join(line).rstrip()) for k, line in enumerate(grid)]
+    out.append("%8s +%s" % ("0", "-" * columns))
+    out.append("%8s  0%s%s" % ("", " " * (columns - 1 - len(_eng(vmax, "V"))), _eng(vmax, "V")))
+    return out
+
+
+def cmd_curve(args) -> int:
+    """The current through a part against the voltage across it, from records of both channels."""
+    match = channel_match(args.base) if args.base else None
+    points, pairs, period = curve_points(args.folder, args.ohms, match)
+    print("records      %d pairs in %s, %s a sample, %s between the probes" % (pairs, args.folder, _eng(period, "s"), _eng(args.ohms, "ohm")))
+    if match:
+        print("reference    CH2 = %.4f x CH1 %+.4f V in %s, the same signal on both channels (%s rms left); taken level by level" % (
+            match["gain"], match["offset"], args.base, _eng(match["left"], "V")))
+    top = max(points, key=lambda p: p[1])
+    print("sweep        %d levels of CH1; up to %.3f V across the part and %s through it" % (len(points), top[0], _eng(top[1], "A")))
+    idle = [i for v, i, _ in points if v < 0.25 * top[0]]
+    if idle:
+        print("at rest      %s on average in the %d points below %.2f V (a part that does not conduct there should give zero)" % (
+            _eng(sum(idle) / len(idle), "A"), len(idle), 0.25 * top[0]))
+    reached = [(a, curve_voltage_at(points, a)) for a in CURVE_CURRENTS]
+    reached = [(a, v) for a, v in reached if v is not None]
+    for a, v in reached:
+        print("at %-9s %.3f V" % (_eng(a, "A"), v))
+    steep = [(a, v) for a, v in reached if a >= CURVE_SLOPE_FROM]
+    if len(steep) >= 2:
+        (a0, v0), (a1, v1) = steep[0], steep[-1]
+        print("slope        %.0f mV for each tenfold of current, from %s to %s" % (
+            1e3 * (v1 - v0) / math.log10(a1 / a0), _eng(a0, "A"), _eng(a1, "A")))
+    print("\n".join(curve_plot(points)))
+    if args.csv:
+        with open(args.csv, "w", newline="") as f:
+            f.write("volts,amperes,samples\n")
+            for v, i, n in points:
+                f.write("%.4f,%.7f,%d\n" % (v, i, n))
+        print("csv          %d points written to %s" % (len(points), args.csv))
+    return 0
+
+
 def cmd_response(args) -> int:
     """CH2 over CH1 at each tone of a multitone, from a folder of records saved by `scope`."""
     orders = sorted({int(x) for x in args.orders.split(",")})
@@ -1999,6 +2324,19 @@ def main(argv=None, transport=None) -> int:
     p = sub.add_parser("dump-cal", help="save the 4 KB settings/calibration page (0x08006000)")
     p.add_argument("out", type=Path)
     p.set_defaults(fn=cmd_dump_cal)
+    p = sub.add_parser("current-check", help="check a circuit with the meter itself before measuring a current in it: the resistance, the voltage before and after it, then the current")
+    p.add_argument("--meter", choices=("second", "2c53t"), default="second",
+                   help="the meter going into the circuit: a Brymen BM869s through its cable (default) or the 2C53T's own")
+    p.add_argument("--limit-ma", type=float, default=20.0, help="the most current the check lets through (default 20 mA)")
+    p.add_argument("--max-volts", type=float, default=5.5, help="the most the source can give (default 5.5 V)")
+    p.add_argument("--wait", type=float, default=120.0, help="seconds each step waits for a steady reading (default 120)")
+    p.set_defaults(fn=cmd_current_check, offline=True)
+    p = sub.add_parser("curve", help="the current through a part against the voltage across it, from records saved by `scope` (no device needed)")
+    p.add_argument("folder", type=Path, help="records of both channels: CH1 before the series resistor, CH2 across the part")
+    p.add_argument("--ohms", type=float, required=True, help="the resistor between the two probes")
+    p.add_argument("--base", type=Path, help="records of the same signal on both channels, to put CH2 on CH1's scale")
+    p.add_argument("--csv", type=Path, metavar="OUT", help="also write the points: volts, amperes, samples")
+    p.set_defaults(fn=cmd_curve, offline=True)
     p = sub.add_parser("pairs", help="sum up logs written by `meter`: each meter's readings and their difference (no device needed)")
     p.add_argument("logs", type=Path, nargs="+", metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write every live reading of the log as a row: seconds, meter, kind, value, unit, SI value")
