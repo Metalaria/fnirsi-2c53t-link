@@ -2274,8 +2274,9 @@ def pair_lines(path) -> list:
 # A log taken while the source steps from level to level, as bench/staircase does: each level the 2C53T
 # stays on is a step, and the second meter's readings in the same seconds are what it is compared with.
 
-STEP_MIN_SECONDS = 4.0      # a level held for less is the passage from one to the next
-STEP_SETTLE = 2.0           # seconds left out at the start of each level
+STEP_MIN_SECONDS = 5.0      # a level held for less is the passage from one to the next
+STEP_SETTLE = 2.0           # seconds left out at the start of each level ...
+STEP_LEAVE = 1.5            # ... and at its end: the other meter may show the next step first
 STEP_COUNTS = 4             # readings within this many counts of the level's middle reading belong to it ...
 STEP_PART = 0.003           # ... or within this part of it, whichever is more
 
@@ -2283,8 +2284,8 @@ STEP_PART = 0.003           # ... or within this part of it, whichever is more
 def log_steps(readings) -> list:
     """The levels a log's 2C53T readings stay on, each with the second meter's readings of the same time:
     {"from", "to" (seconds), "unit", "base", "nature", "decimals", "stock" [values in SI], "second" [the
-    same]}. Readings in the first STEP_SETTLE seconds of a level are left out, and so
-    are levels shorter than STEP_MIN_SECONDS."""
+    same]}. Readings in the first STEP_SETTLE seconds of a level and in its last STEP_LEAVE are left out, and
+    so are levels shorter than STEP_MIN_SECONDS."""
     stock = [r for r in readings if r["meter"] == "2C53T" and r["value"] is not None]
     second = [r for r in readings if r["meter"] == "second" and r["value"] is not None]
     runs, run = [], []
@@ -2306,8 +2307,8 @@ def log_steps(readings) -> list:
         start, end = run[0]["seconds"], run[-1]["seconds"]
         if end - start < STEP_MIN_SECONDS:
             continue
-        kept = [r for r in run if r["seconds"] >= start + STEP_SETTLE]
-        beside = [r for r in second if start + STEP_SETTLE <= r["seconds"] <= end
+        kept = [r for r in run if start + STEP_SETTLE <= r["seconds"] <= end - STEP_LEAVE]
+        beside = [r for r in second if start + STEP_SETTLE <= r["seconds"] <= end - STEP_LEAVE
                   and (r["base"], r["nature"]) == (run[0]["base"], run[0]["nature"])]
         steps.append({"from": start, "to": end, "unit": run[0]["unit"], "base": run[0]["base"], "nature": run[0]["nature"],
                       "decimals": max(r["decimals"] for r in kept), "stock": [r["si"] for r in kept],
