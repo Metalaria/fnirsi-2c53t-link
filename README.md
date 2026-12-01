@@ -289,9 +289,9 @@ python3 test/test_decode.py
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own
 generator on the scope)
 and compares them with what the instrument showed. `test/test_bu86x.py`,
-`test/test_response.py` and `test/test_pairs.py` are of the same kind, for the second
-multimeter's packets and its logs beside the 2C53T's, for `response` and its two captures,
-and for `pairs`.
+`test/test_response.py`, `test/test_pairs.py` and `test/test_curve.py` are of the same
+kind, for the second multimeter's packets and its logs beside the 2C53T's, for `response`
+and its captures, and for `pairs` and `curve`.
 
 `test/usbemu.py` runs the image's real code in Unicorn against register-level models of the
 USB device peripheral, USART2 and SPI3, with a minimal USB host:
@@ -336,6 +336,7 @@ python fnlink.py meter --seconds 600 > log.txt   # ten minutes by the instrument
 python fnlink.py pairs log.txt --csv log.csv     # what each meter read in a log and by how much they differ (no device)
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
+python fnlink.py curve captures/ --ohms 995.9    # current against voltage of a part behind a resistor, from both channels (no device)
 ```
 
 `meter` prints the reading with its unit (`9.827 kOhm`, `1.028 uF`), in AC V the frequency
@@ -356,7 +357,8 @@ reading against the other's highest, its highest against the other's lowest, and
 the means. Frames and packets that are not a live number (HOLD on either meter, an
 overload, a display and a unit that do not agree yet) are counted apart. `--csv` writes
 every live reading as a row, for a spreadsheet. `test/test_pairs.py` runs it over the nine
-logs of 2026-11-30 and holds the write-ups' figures against it.
+logs of 2026-11-30 and holds the write-ups' figures against it. `meter --seconds` was run on
+the unit on 2026-12-01: asked for 20 s, it stopped by itself with 122 frames in 20.1 s.
 
 `status` reads what stock keeps in RAM and the stream does not carry: the signal generator's
 settings, the oscilloscope's own measurements with its RUN/STOP state, and the multimeter's
@@ -485,6 +487,10 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   same at 2.2 to 46 Hz with a 100 µF capacitor, why the tones are odd ones, and that the
   generator set to 1 Hz plays 2.2 Hz
   ([`sessions/2026-12-01_low_frequency/`](sessions/2026-12-01_low_frequency/README.md)).
+- The curve of a part, current against voltage, from one capture of both channels with a
+  resistor in series: [`docs/curve.md`](docs/curve.md) has the method, an LED measured with
+  it, and that the levels the records come in are not equally wide
+  ([`sessions/2026-12-01_curve/`](sessions/2026-12-01_curve/README.md)).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety

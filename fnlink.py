@@ -583,6 +583,163 @@ def lowpass_fit(freqs, ratios, ohms: float) -> dict:
     return {"ideal": {"farads": c0, "rms": e0}, "lossy": {"farads": c1, "tan_delta": d1, "rms": e1}}
 
 
+# ---------------------------------------------------------------- the curve of a part, from both channels
+#
+# The generator sweeps, a resistor limits the current, CH1 looks at the generator's side of the resistor
+# and CH2 at the part: the current is (CH1 - CH2) / R. `curve` reads that out of records saved by `scope`.
+
+CURVE_MIN_SAMPLES = 8       # a level of CH1 seen fewer times than this is left out
+CURVE_MIN_LEVELS = 10       # fewer levels of CH1 than this is noise about one voltage, not a sweep
+CURVE_CURRENTS = (50e-6, 100e-6, 200e-6, 500e-6, 1e-3, 2e-3, 5e-3, 10e-3)
+CURVE_SLOPE_FROM = 100e-6   # below this a count of CH1 is too large a part of the current
+
+
+def channel_match(folder) -> dict:
+    """How CH2 follows CH1 in a folder of records taken with the same signal on both channels:
+    {"gain", "offset", "left"}: the line CH2 = gain x CH1 + offset through every sample and the rms left,
+    in volts; and "levels": {a level of CH1 in volts: (the mean of CH2's samples at it, how many)}.
+
+    The line is not the whole of it. On the unit, 2026-12-01, the mean of CH2 at one level of CH1 was up
+    to 54 mV away from the line and the levels are far from equally often taken (a sine of 3 V gave 466
+    samples at one level and 4 at another): the levels are not equally wide. Hence the table."""
+    pairs = record_pairs(folder)
+    if not pairs:
+        raise LinkError("no CH1 and CH2 records of one acquisition in %s: both channels must be on" % folder)
+    n = sx = sy = sxx = sxy = syy = 0.0
+    levels = {}
+    for one, two in pairs:
+        for x, y in zip(one["volts"], two["volts"]):
+            n += 1
+            sx += x
+            sy += y
+            sxx += x * x
+            sxy += x * y
+            syy += y * y
+            level = levels.setdefault(x, [0.0, 0])
+            level[0] += y
+            level[1] += 1
+    spread = n * sxx - sx * sx
+    if spread <= 0:
+        raise LinkError("CH1 does not move in %s: there is no line to fit" % folder)
+    gain = (n * sxy - sx * sy) / spread
+    offset = (sy - gain * sx) / n
+    left = max(0.0, (syy - gain * sxy - offset * sy) / n)
+    return {"gain": gain, "offset": offset, "left": math.sqrt(left),
+            "levels": {x: (total / count, count) for x, (total, count) in levels.items()}}
+
+
+def curve_points(folder, ohms: float, match=None) -> tuple:
+    """The curve of the part between CH2's point and ground, with OHMS between CH1's point and CH2's:
+    ([(volts across the part, amperes through it, samples)], pairs of records, sample period).
+
+    One point per level CH1 takes (a count of its converter): CH2's samples at that level are averaged,
+    which gives the voltage finer than a count of CH2. `match` is channel_match's of a capture of the same
+    signal on both channels. With it, the voltage before the resistor is what CH2 itself read at that
+    level of CH1 in that capture, so the drop across the resistor is a difference of two readings of CH2,
+    and levels that capture has fewer than CURVE_MIN_SAMPLES of are left out; without it the two channels
+    are taken to agree. Points come in the order of CH1's level."""
+    pairs = record_pairs(folder)
+    if not pairs:
+        raise LinkError("no CH1 and CH2 records of one acquisition in %s: both channels must be on" % folder)
+    if ohms <= 0:
+        raise LinkError("--ohms is the resistor between the two probes, in ohms")
+    levels = {}
+    for one, two in pairs:
+        if one["clipped"] or two["clipped"]:
+            raise LinkError("a record in %s is clipped: lower the amplitude or raise the volts per division" % folder)
+        for x, y in zip(one["volts"], two["volts"]):
+            level = levels.setdefault(x, [0, 0.0])
+            level[0] += 1
+            level[1] += y
+    points = []
+    for x in sorted(levels):
+        count, total = levels[x]
+        if count < CURVE_MIN_SAMPLES:
+            continue
+        if match is None:
+            across, before = total / count, x
+        else:
+            same, seen = match["levels"].get(x, (0.0, 0))
+            if seen < CURVE_MIN_SAMPLES:
+                continue
+            across = (total / count - match["offset"]) / match["gain"]
+            before = (same - match["offset"]) / match["gain"]
+        points.append((across, (before - across) / ohms, count))
+    if len(points) < CURVE_MIN_LEVELS:
+        raise LinkError("CH1 takes %d levels in %s: there is no sweep to draw a curve from" % (len(points), folder))
+    return points, len(pairs), pairs[0][0]["settings"]["sample_period"]
+
+
+def curve_smooth(points) -> list:
+    """Each point with its two neighbours in the sweep, weighted by their samples: what the voltages at
+    round currents are read from. The ends keep what they have."""
+    out = []
+    for k in range(len(points)):
+        near = points[max(0, k - 1):k + 2]
+        weight = sum(n for _, _, n in near)
+        out.append((sum(v * n for v, _, n in near) / weight, sum(i * n for _, i, n in near) / weight, weight))
+    return out
+
+
+def curve_voltage_at(points, amperes: float):
+    """The voltage across the part at a current: between the last two points of the sweep, smoothed, that
+    the current lies between going up; None when the sweep does not reach that current."""
+    found = None
+    smooth = curve_smooth(points)
+    for (v0, i0, _), (v1, i1, _) in zip(smooth, smooth[1:]):
+        if i0 < amperes <= i1:
+            found = v0 + (v1 - v0) * (amperes - i0) / (i1 - i0)
+    return found
+
+
+def curve_plot(points, columns: int = 64, rows: int = 14) -> list:
+    """The curve drawn with characters: voltage to the right, current upwards."""
+    vmax = max(max(v for v, _, _ in points), 1e-9)
+    imax = max(max(i for _, i, _ in points), 1e-12)
+    grid = [[" "] * columns for _ in range(rows)]
+    for v, i, _ in points:
+        c = min(columns - 1, max(0, int(round(v / vmax * (columns - 1)))))
+        r = min(rows - 1, max(0, int(round(i / imax * (rows - 1)))))
+        grid[rows - 1 - r][c] = "#"
+    out = ["%8s |%s" % (_eng(imax, "A") if k == 0 else "", "".join(line).rstrip()) for k, line in enumerate(grid)]
+    out.append("%8s +%s" % ("0", "-" * columns))
+    out.append("%8s  0%s%s" % ("", " " * (columns - 1 - len(_eng(vmax, "V"))), _eng(vmax, "V")))
+    return out
+
+
+def cmd_curve(args) -> int:
+    """The current through a part against the voltage across it, from records of both channels."""
+    match = channel_match(args.base) if args.base else None
+    points, pairs, period = curve_points(args.folder, args.ohms, match)
+    print("records      %d pairs in %s, %s a sample, %s between the probes" % (pairs, args.folder, _eng(period, "s"), _eng(args.ohms, "ohm")))
+    if match:
+        print("reference    CH2 = %.4f x CH1 %+.4f V in %s, the same signal on both channels (%s rms left); taken level by level" % (
+            match["gain"], match["offset"], args.base, _eng(match["left"], "V")))
+    top = max(points, key=lambda p: p[1])
+    print("sweep        %d levels of CH1; up to %.3f V across the part and %s through it" % (len(points), top[0], _eng(top[1], "A")))
+    idle = [i for v, i, _ in points if v < 0.25 * top[0]]
+    if idle:
+        print("at rest      %s on average in the %d points below %.2f V (a part that does not conduct there should give zero)" % (
+            _eng(sum(idle) / len(idle), "A"), len(idle), 0.25 * top[0]))
+    reached = [(a, curve_voltage_at(points, a)) for a in CURVE_CURRENTS]
+    reached = [(a, v) for a, v in reached if v is not None]
+    for a, v in reached:
+        print("at %-9s %.3f V" % (_eng(a, "A"), v))
+    steep = [(a, v) for a, v in reached if a >= CURVE_SLOPE_FROM]
+    if len(steep) >= 2:
+        (a0, v0), (a1, v1) = steep[0], steep[-1]
+        print("slope        %.0f mV for each tenfold of current, from %s to %s" % (
+            1e3 * (v1 - v0) / math.log10(a1 / a0), _eng(a0, "A"), _eng(a1, "A")))
+    print("\n".join(curve_plot(points)))
+    if args.csv:
+        with open(args.csv, "w", newline="") as f:
+            f.write("volts,amperes,samples\n")
+            for v, i, n in points:
+                f.write("%.4f,%.7f,%d\n" % (v, i, n))
+        print("csv          %d points written to %s" % (len(points), args.csv))
+    return 0
+
+
 def cmd_response(args) -> int:
     """CH2 over CH1 at each tone of a multitone, from a folder of records saved by `scope`."""
     orders = sorted({int(x) for x in args.orders.split(",")})
@@ -1999,6 +2156,12 @@ def main(argv=None, transport=None) -> int:
     p = sub.add_parser("dump-cal", help="save the 4 KB settings/calibration page (0x08006000)")
     p.add_argument("out", type=Path)
     p.set_defaults(fn=cmd_dump_cal)
+    p = sub.add_parser("curve", help="the current through a part against the voltage across it, from records saved by `scope` (no device needed)")
+    p.add_argument("folder", type=Path, help="records of both channels: CH1 before the series resistor, CH2 across the part")
+    p.add_argument("--ohms", type=float, required=True, help="the resistor between the two probes")
+    p.add_argument("--base", type=Path, help="records of the same signal on both channels, to put CH2 on CH1's scale")
+    p.add_argument("--csv", type=Path, metavar="OUT", help="also write the points: volts, amperes, samples")
+    p.set_defaults(fn=cmd_curve, offline=True)
     p = sub.add_parser("pairs", help="sum up logs written by `meter`: each meter's readings and their difference (no device needed)")
     p.add_argument("logs", type=Path, nargs="+", metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write every live reading of the log as a row: seconds, meter, kind, value, unit, SI value")
