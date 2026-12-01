@@ -2271,6 +2271,90 @@ def pair_lines(path) -> list:
     return out
 
 
+# A log taken while the source steps from level to level, as bench/staircase does: each level the 2C53T
+# stays on is a step, and the second meter's readings in the same seconds are what it is compared with.
+
+STEP_MIN_SECONDS = 4.0      # a level held for less is the passage from one to the next
+STEP_SETTLE = 2.0           # seconds left out at the start of each level
+STEP_COUNTS = 4             # readings within this many counts of the level's middle reading belong to it ...
+STEP_PART = 0.003           # ... or within this part of it, whichever is more
+
+
+def log_steps(readings) -> list:
+    """The levels a log's 2C53T readings stay on, each with the second meter's readings of the same time:
+    {"from", "to" (seconds), "unit", "base", "nature", "decimals", "stock" [values in SI], "second" [the
+    same]}. Readings in the first STEP_SETTLE seconds of a level are left out, and so
+    are levels shorter than STEP_MIN_SECONDS."""
+    stock = [r for r in readings if r["meter"] == "2C53T" and r["value"] is not None]
+    second = [r for r in readings if r["meter"] == "second" and r["value"] is not None]
+    runs, run = [], []
+    for r in stock:
+        if run:
+            first = run[0]
+            # against the middle reading of the level so far, not its first, which may still be arriving
+            middle = sorted(x["si"] for x in run)[len(run) // 2]
+            count = PREFIX_SCALE.get(first["unit"][:-len(first["base"])] if first["base"] else "", 1.0) * 10 ** -first["decimals"]
+            near = max(STEP_COUNTS * count, STEP_PART * abs(middle))
+            if (r["base"], r["nature"]) != (first["base"], first["nature"]) or abs(r["si"] - middle) > near:
+                runs.append(run)
+                run = []
+        run.append(r)
+    if run:
+        runs.append(run)
+    steps = []
+    for run in runs:
+        start, end = run[0]["seconds"], run[-1]["seconds"]
+        if end - start < STEP_MIN_SECONDS:
+            continue
+        kept = [r for r in run if r["seconds"] >= start + STEP_SETTLE]
+        beside = [r for r in second if start + STEP_SETTLE <= r["seconds"] <= end
+                  and (r["base"], r["nature"]) == (run[0]["base"], run[0]["nature"])]
+        steps.append({"from": start, "to": end, "unit": run[0]["unit"], "base": run[0]["base"], "nature": run[0]["nature"],
+                      "decimals": max(r["decimals"] for r in kept), "stock": [r["si"] for r in kept],
+                      "second": [r["si"] for r in beside]})
+    return steps
+
+
+def cmd_steps(args) -> int:
+    """The levels of a log taken while the source steps, the 2C53T against the second meter at each."""
+    readings, frames, packets, seconds = read_meter_log(args.log)
+    if not frames:
+        raise LinkError("%s has no line written by `meter`" % args.log)
+    steps = log_steps(readings)
+    if not steps:
+        raise LinkError("the 2C53T does not stay %.0f s on any level in %s" % (STEP_MIN_SECONDS, args.log))
+    print("log          %s: %d frames in %.1f s, %d packets of the second meter, %d level%s"
+          % (args.log, frames, seconds, packets, len(steps), "" if len(steps) == 1 else "s"))
+    print("%8s %7s  %-24s %-26s %s" % ("from s", "for s", "2C53T (frames)", "second meter (packets)", "2C53T against it"))
+    rows, offs = [], []
+    for st in steps:
+        a = sum(st["stock"]) / len(st["stock"])
+        scale = PREFIX_SCALE.get(st["unit"][:-len(st["base"])] if st["base"] else "", 1.0)
+        mine = "%.*f %s (%d)" % (st["decimals"], a / scale, st["unit"], len(st["stock"]))
+        if st["second"]:
+            b = sum(st["second"]) / len(st["second"])
+            other = "%.*f %s (%d)" % (st["decimals"] + 1, b / scale, st["unit"], len(st["second"]))
+            apart = "%+.*f %s" % (st["decimals"] + 1, (a - b) / scale, st["unit"])
+            if abs(b) > 20 * scale * 10 ** -st["decimals"]:
+                apart += ", %+.2f %%" % (100 * (a / b - 1))
+                offs.append(100 * (a / b - 1))
+        else:
+            b, other, apart = None, "none", ""
+        print("%8.1f %7.1f  %-24s %-26s %s" % (st["from"], st["to"] - st["from"], mine, other, apart))
+        rows.append((st, a, b))
+    if offs:
+        print("difference   %+.2f %% to %+.2f %% over the %d level%s above twenty counts with both meters"
+              % (min(offs), max(offs), len(offs), "" if len(offs) == 1 else "s"))
+    if args.csv:
+        with open(args.csv, "w", newline="") as f:
+            f.write("from_s,to_s,unit,stock,stock_frames,second,second_packets\n")
+            for st, a, b in rows:
+                f.write("%.3f,%.3f,%s%s,%r,%d,%s,%d\n" % (st["from"], st["to"], st["base"], " " + st["nature"] if st["nature"] else "",
+                                                          a, len(st["stock"]), "" if b is None else repr(b), len(st["second"])))
+        print("csv          %d levels written to %s" % (len(rows), args.csv))
+    return 0
+
+
 def cmd_pairs(args) -> int:
     """Sum up logs written by `meter`: what each meter read, and the 2C53T against the second meter."""
     if args.csv and len(args.logs) != 1:
@@ -2397,6 +2481,10 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("--base", type=Path, help="records of the same signal on both channels, to put CH2 on CH1's scale")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write the points: volts, amperes, samples")
     p.set_defaults(fn=cmd_curve, offline=True)
+    p = sub.add_parser("steps", help="the levels of a log of `meter` taken while the source steps, the 2C53T against the second meter at each (no device needed)")
+    p.add_argument("log", type=Path, metavar="LOG")
+    p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: seconds, unit, both meters' means in SI")
+    p.set_defaults(fn=cmd_steps, offline=True)
     p = sub.add_parser("pairs", help="sum up logs written by `meter`: each meter's readings and their difference (no device needed)")
     p.add_argument("logs", type=Path, nargs="+", metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write every live reading of the log as a row: seconds, meter, kind, value, unit, SI value")

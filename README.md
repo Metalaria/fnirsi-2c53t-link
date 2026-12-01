@@ -289,10 +289,10 @@ python3 test/test_decode.py
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own
 generator on the scope)
 and compares them with what the instrument showed. `test/test_bu86x.py`,
-`test/test_response.py`, `test/test_pairs.py`, `test/test_curve.py` and
+`test/test_response.py`, `test/test_pairs.py`, `test/test_steps.py`, `test/test_curve.py` and
 `test/test_current_check.py` are of the same kind, for the second multimeter's packets and
-its logs beside the 2C53T's, for `response` and its captures, and for `pairs`, `curve` and
-`current-check`.
+its logs beside the 2C53T's, for `response` and its captures, and for `pairs`, `steps`, `curve`
+and `current-check`.
 
 `test/usbemu.py` runs the image's real code in Unicorn against register-level models of the
 USB device peripheral, USART2 and SPI3, with a minimal USB host:
@@ -337,6 +337,7 @@ python fnlink.py meter                           # live display digits, function
 python fnlink.py meter --second-meter           # the same, with a Brymen BM869s's readings between the frames (second_meter/)
 python fnlink.py meter --seconds 600 > log.txt   # ten minutes by the instrument's clock, then stop
 python fnlink.py pairs log.txt --csv log.csv     # what each meter read in a log and by how much they differ (no device)
+python fnlink.py steps log.txt --csv steps.csv   # the levels a stepped source stayed on in a log, and both meters at each (no device)
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
 python fnlink.py curve captures/ --ohms 995.9    # current against voltage of a part behind a resistor, from both channels (no device)
@@ -363,6 +364,17 @@ overload, a display and a unit that do not agree yet) are counted apart. `--csv`
 every live reading as a row, for a spreadsheet. `test/test_pairs.py` runs it over the nine
 logs of 2026-11-30 and holds the write-ups' figures against it. `meter --seconds` was run on
 the unit on 2026-12-01: asked for 20 s, it stopped by itself with 122 frames in 20.1 s.
+
+`steps` is `pairs` for a source that moves in steps: it finds in a log the levels the 2C53T's
+reading stayed on for 4 s or more (readings within four counts or 0.3 % of the level's middle
+one), leaves out the first 2 s of each, and gives per level the 2C53T's mean, the second
+meter's over the same seconds, and the difference, with the span of the differences in
+percent at the end. One log then compares the two meters along a whole range instead of at
+one point. [`bench/`](bench/README.md) has a source for it: a sketch for an Arduino Mega 2560
+that holds 17 voltages from 0 to its supply through a resistor and a capacitor, up and down,
+8 s each. `test/test_steps.py` runs the command over a log built as that source would give
+it, from real frames and packets with their digits changed, and over a real log with one
+level. Neither the sketch nor the command has been run with the instruments yet.
 
 `current-check` is for the moment before a multimeter goes into a circuit as an ammeter: put
 across a source instead of in series with its load, it is a short circuit through the meter. It
