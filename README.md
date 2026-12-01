@@ -288,7 +288,9 @@ python3 test/test_decode.py
 `test/test_decode.py` needs nothing but Python: it decodes the real captures in `test/data/`
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own
 generator on the scope)
-and compares them with what the instrument showed.
+and compares them with what the instrument showed. `test/test_bu86x.py` and
+`test/test_response.py` are of the same kind, for the second multimeter's packets and its
+logs beside the 2C53T's, and for `response` and its two captures.
 
 `test/usbemu.py` runs the image's real code in Unicorn against register-level models of the
 USB device peripheral, USART2 and SPI3, with a minimal USB host:
@@ -330,6 +332,7 @@ python fnlink.py wave --show                     # the table being played, drawn
 python fnlink.py meter                           # live display digits, function, raw frame
 python fnlink.py meter --second-meter           # the same, with a Brymen BM869s's readings between the frames (second_meter/)
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
+python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
 ```
 
 `meter` prints the reading with its unit (`9.827 kOhm`, `1.028 uF`), in AC V the frequency
@@ -459,6 +462,12 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   [`sessions/2026-11-30_two_meters/`](sessions/2026-11-30_two_meters/README.md), and AC
   voltage at 20 Hz, 50 Hz, 400 Hz and 1 kHz in
   [`sessions/2026-11-30_acv_pairs/`](sessions/2026-11-30_acv_pairs/README.md).
+- The response of a circuit at seven frequencies from one capture: the generator plays
+  seven tones at once from its table, the oscilloscope's two channels look at what goes in
+  and what comes out, and `fnlink.py response` fits each tone in both.
+  [`docs/response.md`](docs/response.md) has the method, what the two channels differ by
+  with the same signal on both, and a resistor and a capacitor measured with it
+  ([`sessions/2026-12-01_response/`](sessions/2026-12-01_response/README.md)).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety
