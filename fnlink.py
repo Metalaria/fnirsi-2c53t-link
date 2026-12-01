@@ -796,6 +796,17 @@ def channel_match(folder) -> dict:
             "levels": {x: (total / count, count) for x, (total, count) in levels.items()}}
 
 
+def curve_pairs(folder) -> tuple:
+    """(the pairs of a folder in which CH1 sweeps, how many in which it does not). A pair whose CH1 takes
+    fewer than CURVE_MIN_LEVELS levels is a capture taken with the generator or the probe off, as when a
+    folder was written to twice; it would pile its samples on one level."""
+    pairs = record_pairs(folder)
+    if not pairs:
+        raise LinkError("no CH1 and CH2 records of one acquisition in %s: both channels must be on" % folder)
+    sweeping = [pair for pair in pairs if len(set(pair[0]["volts"])) >= CURVE_MIN_LEVELS]
+    return sweeping, len(pairs) - len(sweeping)
+
+
 def curve_points(folder, ohms: float, match=None) -> tuple:
     """The curve of the part between CH2's point and ground, with OHMS between CH1's point and CH2's:
     ([(volts across the part, amperes through it, samples)], pairs of records, sample period).
@@ -806,11 +817,11 @@ def curve_points(folder, ohms: float, match=None) -> tuple:
     level of CH1 in that capture, so the drop across the resistor is a difference of two readings of CH2,
     and levels that capture has fewer than CURVE_MIN_SAMPLES of are left out; without it the two channels
     are taken to agree. Points come in the order of CH1's level."""
-    pairs = record_pairs(folder)
-    if not pairs:
-        raise LinkError("no CH1 and CH2 records of one acquisition in %s: both channels must be on" % folder)
+    pairs, still = curve_pairs(folder)
     if ohms <= 0:
         raise LinkError("--ohms is the resistor between the two probes, in ohms")
+    if not pairs:
+        raise LinkError("CH1 does not sweep in any of the %d pairs of %s: there is no curve to draw" % (still, folder))
     levels = {}
     for one, two in pairs:
         if one["clipped"] or two["clipped"]:
@@ -880,6 +891,9 @@ def cmd_curve(args) -> int:
     match = channel_match(args.base) if args.base else None
     points, pairs, period = curve_points(args.folder, args.ohms, match)
     print("records      %d pairs in %s, %s a sample, %s between the probes" % (pairs, args.folder, _eng(period, "s"), _eng(args.ohms, "ohm")))
+    still = curve_pairs(args.folder)[1]
+    if still:
+        print("left out     %d more pairs in which CH1 does not sweep" % still)
     if match:
         print("reference    CH2 = %.4f x CH1 %+.4f V in %s, the same signal on both channels (%s rms left); taken level by level" % (
             match["gain"], match["offset"], args.base, _eng(match["left"], "V")))

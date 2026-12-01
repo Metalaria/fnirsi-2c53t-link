@@ -1,0 +1,10 @@
+step 1 of 4  Disconnect the source. Meter in ohms: one lead on the source's row, the other where the meter will join the circuit (the far end of the resistor).
+             996ohm
+step 2 of 4  Take the leads off and switch the meter to DC volts.
+             DC volts. Now connect the source: one lead on the source's row, the other on the ground row.
+             5.054 V, so 5.07mA through 996ohm
+step 3 of 4  Move the lead from the source's row to where the meter will join. The other stays on the ground row.
+             5.054 V
+step 4 of 4  Take the leads off. Lead to the mA socket, selector to DC mA. Then the same two points: where the meter joins, and the ground row.
+             5.05mA, -0.4 % against the 5.07mA expected
+ok           the meter is in series and the current is what the voltage and the resistor give

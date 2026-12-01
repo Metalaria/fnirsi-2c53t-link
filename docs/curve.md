@@ -11,7 +11,7 @@ generator that covers the voltages will do.
     fnlink.py curve part/ --ohms 995.9 --base same/ --csv part.csv
 
 The last line needs no device. With the generator's 3.0 V and 1 kΩ no more than 3 mA can
-flow. What follows is what one capture on the owner's unit showed, kept in
+flow. What follows is what the captures on the owner's unit showed, kept in
 [`sessions/2026-12-01_curve/`](../sessions/2026-12-01_curve/README.md).
 
 ## How it works
@@ -30,7 +30,8 @@ flow. What follows is what one capture on the owner's unit showed, kept in
   millivolts for each tenfold of current from 100 µA up; and the curve drawn with
   characters. `--csv` writes every point.
 - **What it refuses.** A clipped record, a folder without pairs of both channels, a CH1
-  that takes fewer than ten levels (no sweep).
+  that takes fewer than ten levels (no sweep). A pair in which CH1 does not sweep, among
+  others in which it does, is left out and counted: that is a folder written to twice.
 
 ## The levels are not equally wide
 
@@ -69,10 +70,45 @@ The sweep ends at 1.826 V and 1.07 mA; from 100 µA to 1 mA the voltage rises 10
 tenfold of current. The first three pairs alone and the last three alone give the same
 within 2 mV at four of those currents and 5 mV apart at 200 µA.
 
-No other instrument measured this LED, so these figures are not checked against anything
-but themselves. On built records of a part of known curve, with a count of 40 mV on each
-channel, the command gives the voltages at 100 µA, 500 µA and 1 mA within 5 mV
-(`test/test_curve.py`).
+## Two diodes, and a point from another instrument for each
+
+A 1N4148 and a 1N4007 in the LED's place the same afternoon, with a capture of the same
+signal of their own, six pairs and 72 points each:
+
+| Current | 1N4148 | 1N4007 |
+|---|---|---|
+| 50 µA | 0.429 V | 0.447 V |
+| 100 µA | 0.461 V | 0.466 V |
+| 200 µA | 0.498 V | 0.492 V |
+| 500 µA | 0.578 V | 0.562 V |
+| 1 mA | 0.622 V | 0.616 V |
+| 2 mA | 0.637 V | 0.630 V |
+
+The sweeps end at 0.643 V and 2.22 mA, and at 0.633 V and 2.23 mA. The two halves of each
+capture are within 3 mV of each other except at 500 µA for the 1N4148 (7 mV) and at 200 and
+500 µA for the 1N4007 (8 and 11 mV).
+
+Then one point of each part by another instrument and another way. The generator was put
+on its "Direct current" entry at 2.5 V, the oscilloscope's probes taken off, and a Brymen
+BM869s in DC volts read both ends of the resistor (six packets each, all the same but one
+of the thirty-six, by one count). The current is the difference over 995.9 Ω.
+
+| Part | Brymen: before the resistor | across the part | so, through it | The curve at that current | The curve less the Brymen |
+|---|---|---|---|---|---|
+| LED | 2.4652 V | 1.8097 V | 658.2 µA | 1.802 V | -7.7 mV |
+| 1N4148 | 2.4072 V | 0.6399 V | 1.7746 mA | 0.635 V | -5.1 mV |
+| 1N4007 | 2.4072 V | 0.6324 V | 1.7821 mA | 0.632 V | 0.0 mV |
+
+So at the three points checked the curve is within 8 mV of the Brymen, with channels whose
+count is 40 mV. The curve was taken at 100 Hz and the Brymen's point with a steady
+current.
+
+On built records of a part of known curve, with a count of 40 mV on each channel and
+levels of equal width, the command gives the voltages at 100 µA, 500 µA and 1 mA within
+5 mV (`test/test_curve.py`). The unit's levels are not of equal width, and `--base` only
+corrects what CH2 reads against CH1 with the same voltage on both: CH2's own unevenness
+at the part's voltage stays in the result. The differences between halves above, up to
+11 mV, are of that size.
 
 ## What it does not do
 
