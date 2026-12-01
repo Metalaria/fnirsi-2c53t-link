@@ -1687,6 +1687,7 @@ def cmd_meter(link: Link, args, second=None) -> int:
         second = second_meter()
     link.stream(STREAM_METER)
     count = 0
+    seconds, began = getattr(args, "seconds", 0), None
     try:
         for rs in link.events(args.timeout):
             if rs[0] != EVT_METER:
@@ -1696,6 +1697,7 @@ def cmd_meter(link: Link, args, second=None) -> int:
                     print(line)
             frame, func = rs[8:20], rs[20]
             tick = struct.unpack_from("<I", rs, 4)[0]
+            began = tick if began is None else began
             if rs[2] == 1:
                 d = decode_meter_event(frame, rs[24:64], func)
                 print("%9.3f s  %-14s %-10s raw %s  state %s" % (
@@ -1705,7 +1707,10 @@ def cmd_meter(link: Link, args, second=None) -> int:
                 print("%9.3f s  echo    %-10s raw %s" % (
                     tick / 1000.0, METER_FUNCTIONS.get(func, "func 0x%02X" % func), frame[:10].hex(" ")))
             count += 1
+            sys.stdout.flush()                              # a long log is not lost with the terminal
             if args.count and count >= args.count:
+                break
+            if seconds and (tick - began) % 2 ** 32 >= seconds * 1000:      # by the instrument's own clock
                 break
     except KeyboardInterrupt:
         pass
@@ -1714,6 +1719,161 @@ def cmd_meter(link: Link, args, second=None) -> int:
         if second is not None:
             second.stop()
     return 0 if count else 1
+
+
+# ---------------------------------------------------------------- a log of `meter`, summed up
+#
+# `meter` writes one line per frame and, with --second-meter, one per packet of the second
+# multimeter. `pairs` reads such a log back from its bytes (not from the text beside them) and
+# says what each meter read and by how much they differ.
+
+METER_LOG_FRAME = re.compile(r"^\s*([\d.]+) s\s+(.*?)\s+raw ((?:[0-9a-f]{2} ){11}[0-9a-f]{2})\s+state ([0-9a-f]{80})\s*$")
+METER_LOG_SECOND = re.compile(r"^\s+second\s.*\sbm869s ((?:[0-9a-f]{2} ){23}[0-9a-f]{2})\s*$")
+MEASURING_NATURE = {1: "DC", 8: "DC", 10: "DC", 2: "AC", 9: "AC", 11: "AC"}     # state[6], see METER_MEASURING
+SECOND_NOT_LIVE = {"HOLD", "REL", "REC", "CREST", "MAX", "MIN", "AVG"}
+
+
+def _decimals(text: str) -> int:
+    return len(text.split(".", 1)[1]) if "." in text else 0
+
+
+def read_meter_log(path) -> tuple:
+    """The readings of a log written by `meter`: (readings, frames, packets, seconds from the first
+    frame to the last).
+
+    A reading is {"meter": "2C53T" or "second", "seconds", "kind", "nature" ("AC", "DC", "AC+DC" or ""),
+    "unit" (as displayed, with its prefix), "base" (the unit alone), "value" (as displayed), "si",
+    "decimals", "extra"}; "value" is None for a frame or a packet that is not a live number (the display
+    and stock's unit not agreeing, an overload, HOLD, a blank). "extra" is the frequency stock shows in AC V,
+    or the text of the second meter's other display. A packet of the second meter has no time of its own in
+    the log: it takes that of the frame written after it."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "second_meter"))
+    import bu86x
+    words = {name: word for word, name in METER_FUNCTIONS.items()}
+    readings, waiting, first, last, frames, packets = [], [], None, None, 0, 0
+    for line in Path(path).read_text().splitlines():
+        m = METER_LOG_FRAME.match(line)
+        if m:
+            frames += 1
+            tick, head, state = float(m.group(1)), m.group(2), bytes.fromhex(m.group(4))
+            first = tick if first is None else first
+            last = tick
+            word = next((words[n] for n in sorted(words, key=len, reverse=True) if head.endswith(n)), None)
+            d = decode_meter_event(bytes.fromhex(m.group(3)), state, word)
+            live = d["consistent"] and d["value"] is not None and not d["hold"]
+            kind = METER_MEASURING.get(state[6], "measuring %d" % state[6]) + (" (menu on Automatic)" if state[5] == 0 else "")
+            for r in waiting:
+                r["seconds"] = tick - first
+            waiting = []
+            readings.append({"meter": "2C53T", "seconds": tick - first, "kind": kind, "nature": MEASURING_NATURE.get(state[6], ""),
+                             "unit": d["prefix"] + d["unit"], "base": d["unit"], "value": d["value"] if live else None,
+                             "si": d["si"] if live else None, "decimals": _decimals(d["text"]),
+                             "extra": None if d["frequency_hz"] is None else "%d Hz" % d["frequency_hz"]})
+            continue
+        m = METER_LOG_SECOND.match(line)
+        if m and bu86x.packet_valid(bytes.fromhex(m.group(1))):
+            packets += 1
+            d = bu86x.decode_packet(bytes.fromhex(m.group(1)))
+            main = d["main"]
+            live = main["value"] is not None and not SECOND_NOT_LIVE & set(d["marks"])
+            nature = "AC+DC" if main["ac"] and main["dc"] else "AC" if main["ac"] else "DC" if main["dc"] else ""
+            unit = main["prefix"] + main["unit"]
+            r = {"meter": "second", "seconds": None, "kind": (unit + " " + nature).strip() + "".join(" [%s]" % x for x in d["marks"]),
+                 "nature": nature, "unit": unit, "base": main["unit"],
+                 "value": float(main["text"]) if live else None, "si": main["value"] if live else None,
+                 "decimals": _decimals(main["text"]),
+                 "extra": bu86x.reading_text(bytes.fromhex(m.group(1))).split(" | ")[1].split(" [")[0] if d["second"] else None}
+            readings.append(r)
+            waiting.append(r)
+    for r in waiting:                                       # packets after the last frame
+        r["seconds"] = (last - first) if frames else 0.0
+    return readings, frames, packets, (last - first) if frames else 0.0
+
+
+def pair_groups(readings) -> list:
+    """The live readings of a log, grouped by meter, kind and displayed unit, in order of first appearance:
+    {"meter", "kind", "nature", "unit", "base", "decimals", "values", "si", "extras", "skipped"}."""
+    groups = {}
+    for r in readings:
+        g = groups.setdefault((r["meter"], r["kind"], r["unit"]), {
+            "meter": r["meter"], "kind": r["kind"], "nature": r["nature"], "unit": r["unit"], "base": r["base"],
+            "decimals": 0, "values": [], "si": [], "extras": [], "skipped": 0})
+        if r["value"] is None:
+            g["skipped"] += 1
+            continue
+        g["values"].append(r["value"])
+        g["si"].append(r["si"])
+        g["decimals"] = max(g["decimals"], r["decimals"])
+        if r["extra"] is not None:
+            g["extras"].append(r["extra"])
+    return list(groups.values())
+
+
+def pair_differences(groups) -> list:
+    """The 2C53T against the second meter wherever both have live readings of one unit and nature:
+    (2C53T's group, the second meter's, lowest percent, highest percent, percent between the means). The lowest
+    is the 2C53T's lowest reading against the second meter's highest, and the highest the other way round."""
+    out = []
+    for a in groups:
+        for b in groups:
+            if (a["meter"], b["meter"]) != ("2C53T", "second") or not a["si"] or not b["si"]:
+                continue
+            if (a["base"], a["nature"]) != (b["base"], b["nature"]) or min(b["si"]) <= 0 or min(a["si"]) <= 0:
+                continue
+            mean = (sum(a["si"]) / len(a["si"])) / (sum(b["si"]) / len(b["si"]))
+            out.append((a, b, (min(a["si"]) / max(b["si"]) - 1) * 100, (max(a["si"]) / min(b["si"]) - 1) * 100, (mean - 1) * 100))
+    return out
+
+
+def pair_lines(path) -> list:
+    """What `pairs` prints for one log."""
+    readings, frames, packets, seconds = read_meter_log(path)
+    if not frames and not packets:
+        raise LinkError("%s has no line written by `meter`" % path)
+    out = ["log          %s: %d frames in %.1f s, %d packets of the second meter" % (path, frames, seconds, packets)]
+    groups = pair_groups(readings)
+    for g in groups:
+        name = "%-12s %s" % (g["meter"], g["kind"])
+        if not g["values"]:
+            out.append("%s: no live reading in %d %s" % (name, g["skipped"], "frames" if g["meter"] == "2C53T" else "packets"))
+            continue
+        v, dec, unit = g["values"], g["decimals"], (" " + g["unit"] if g["unit"] else "")
+        line = "%s: %d readings, %.*f to %.*f%s (first %.*f, last %.*f, mean %.*f)" % (
+            name, len(v), dec, min(v), dec, max(v), unit, dec, v[0], dec, v[-1], dec + 1, sum(v) / len(v))
+        if g["extras"]:
+            kinds = []
+            for x in g["extras"]:
+                if x not in kinds:
+                    kinds.append(x)
+            what = "frequency" if g["meter"] == "2C53T" else "other display"
+            line += "; %s %s" % (what, kinds[0] if len(kinds) == 1 else
+                                 ", ".join("%s in %d" % (x, g["extras"].count(x)) for x in kinds) if len(kinds) <= 4 else
+                                 "%s first, %s last, %d different" % (kinds[0], g["extras"][-1], len(kinds)))
+        if g["skipped"]:
+            line += "; %d more without a live reading" % g["skipped"]
+        out.append(line)
+    for a, b, low, high, mean in pair_differences(groups):
+        out.append("difference   2C53T against the second meter, %s %s: %+.2f %% to %+.2f %%, between the means %+.2f %%" % (
+            a["nature"], a["base"], low, high, mean))
+    return out
+
+
+def cmd_pairs(args) -> int:
+    """Sum up logs written by `meter`: what each meter read, and the 2C53T against the second meter."""
+    if args.csv and len(args.logs) != 1:
+        raise LinkError("--csv takes one log")
+    for n, path in enumerate(args.logs):
+        if n:
+            print()
+        print("\n".join(pair_lines(path)))
+    if args.csv:
+        readings = [r for r in read_meter_log(args.logs[0])[0] if r["value"] is not None]
+        with open(args.csv, "w", newline="") as f:
+            f.write("seconds,meter,kind,value,unit,si\n")
+            for r in readings:
+                f.write("%.3f,%s,%s,%.*f,%s,%r\n" % (r["seconds"], r["meter"], r["kind"], r["decimals"], r["value"], r["unit"], r["si"]))
+        print("csv          %d readings written to %s" % (len(readings), args.csv))
+    return 0
 
 
 def cmd_scope(link: Link, args) -> int:
@@ -1808,6 +1968,10 @@ def main(argv=None, transport=None) -> int:
     p = sub.add_parser("dump-cal", help="save the 4 KB settings/calibration page (0x08006000)")
     p.add_argument("out", type=Path)
     p.set_defaults(fn=cmd_dump_cal)
+    p = sub.add_parser("pairs", help="sum up logs written by `meter`: each meter's readings and their difference (no device needed)")
+    p.add_argument("logs", type=Path, nargs="+", metavar="LOG")
+    p.add_argument("--csv", type=Path, metavar="OUT", help="also write every live reading of the log as a row: seconds, meter, kind, value, unit, SI value")
+    p.set_defaults(fn=cmd_pairs, offline=True)
     p = sub.add_parser("response", help="CH2 over CH1 at each tone of a multitone, from records saved by `scope` (no device needed)")
     p.add_argument("folder", type=Path, help="records of both channels: CH1 on the input, CH2 on the output")
     p.add_argument("--f0", type=float, required=True, help="the generator's frequency, in Hz")
@@ -1837,6 +2001,7 @@ def main(argv=None, transport=None) -> int:
         else:
             p.add_argument("--second-meter", action="store_true",
                            help="also log a Brymen BM869s read through its BU-86X cable (second_meter/bu86x.py)")
+            p.add_argument("--seconds", type=float, default=0, help="stop after this long by the instrument's clock (default: until Ctrl-C)")
         p.add_argument("--count", type=int, default=0, help="stop after this many (default: until Ctrl-C)")
         p.add_argument("--timeout", type=int, default=2000, help="give up after this many ms of silence")
         p.set_defaults(fn=fn)
