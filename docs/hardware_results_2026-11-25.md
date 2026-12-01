@@ -1271,6 +1271,26 @@ function while the state's byte 5 is 0; `decode_meter_event` and `meter_function
 where. In every other log of this repository the word and the state's byte 6 agree. How
 the instrument came to have that word with the menu on Automatic was not looked into.
 
+## The generator's "Direct current" entry and what its output gives way by, 2026-12-01
+
+For a point on each curve of [`docs/curve.md`](curve.md) the generator was put on the tenth
+entry of its list, "Direct current" (`status`: index 9), at 2.5 V, feeding a part through
+a 1 kΩ resistor (0.9959 kΩ), and a Brymen BM869s in DC volts read the generator's side of
+the resistor and the part
+([`sessions/2026-12-01_curve/brymen_dc.txt`](../sessions/2026-12-01_curve/brymen_dc.txt)).
+
+| The part | At the generator's side | Across the part | Current drawn |
+|---|---|---|---|
+| an LED | 2.4652 V | 1.8097 V | 0.6582 mA |
+| a 1N4148 | 2.4072 V | 0.6399 V | 1.7746 mA |
+| a 1N4007 | 2.4072 V | 0.6324 V | 1.7821 mA |
+
+So the entry gives a steady voltage, and it falls by 58.0 mV for the 1.12 mA more that the
+diodes draw than the LED: 52 Ω (52.0 with the 1N4148's current, 51.6 with the 1N4007's),
+and 2.499 V with nothing drawn, for the 2.5 V set. That is two loads and one setting; the
+output was not measured with nothing connected, nor at another amplitude, nor with a
+waveform.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag

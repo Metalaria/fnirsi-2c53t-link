@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as tmp:
           and "from 100uA to 1mA" in text and abs(slope - 1e3 * NVT * math.log(10)) < 6 and text.count("#") >= 30, text)
     check("--csv: a header and a row for each point", rows[0] == "volts,amperes,samples" and len(rows) == len(points) + 1)
     check("refused: no sweep, a clipped record, a resistor of zero, a folder without pairs",
-          "there is no sweep" in refused(lambda: fnlink.curve_points(tmp / "still", OHMS))
+          "CH1 does not sweep in any of the 6 pairs" in refused(lambda: fnlink.curve_points(tmp / "still", OHMS))
           and "clipped" in refused(lambda: fnlink.curve_points(tmp / "clipped", OHMS))
           and "--ohms" in refused(lambda: fnlink.curve_points(tmp / "part", 0.0))
           and "both channels must be on" in refused(lambda: fnlink.curve_points(tmp, OHMS))
@@ -167,6 +167,73 @@ check("session, the LED: the command says 105 mV for each tenfold of current fro
 status = (LED / "status.txt").read_text()
 check("session: status says the generator's own sine at 100 Hz and 3.0 V, and 2 ms and 1 V per division on both channels",
       "Sine Wave (index 0), 100Hz, duty 50 %, 3.0 V" in status and "RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2" in status)
+
+# ---------------------------------------------------------------- the two diodes, and the Brymen's points
+sys.path.insert(0, str(ROOT / "second_meter"))
+import bu86x  # noqa: E402
+import re  # noqa: E402
+
+diodes = fnlink.channel_match(LED / "diodes_same_signal")
+CURRENTS = (50e-6, 100e-6, 200e-6, 500e-6, 1e-3, 2e-3)
+
+
+def traced(name: str, reference) -> tuple:
+    pts, used, _ = fnlink.curve_points(LED / name, 995.9, reference)
+    best = max(pts, key=lambda q: q[1])
+    return pts, used, [round(fnlink.curve_voltage_at(pts, a), 3) for a in CURRENTS], (round(best[0], 3), round(best[1] * 1e3, 2))
+
+
+p48, used48, v48, top48 = traced("1n4148", diodes)
+p07, used07, v07, top07 = traced("1n4007", diodes)
+check("session, the 1N4148: 0.429 to 0.637 V from 50 uA to 2 mA, the sweep ending at 0.643 V and 2.22 mA",
+      v48 == [0.429, 0.461, 0.498, 0.578, 0.622, 0.637] and top48 == (0.643, 2.22) and used48 == 6 and len(p48) == 72, str((v48, top48)))
+check("session, the 1N4007: 0.447 to 0.630 V from 50 uA to 2 mA, the sweep ending at 0.633 V and 2.23 mA",
+      v07 == [0.447, 0.466, 0.492, 0.562, 0.616, 0.630] and top07 == (0.633, 2.23) and used07 == 6 and len(p07) == 72, str((v07, top07)))
+readings = {}
+label = None
+for line in (LED / "brymen_dc.txt").read_text().splitlines():
+    if line.startswith("#"):
+        if "as the part" in line:
+            label = (line.split()[2] if "LED" not in line else "LED", "before")
+        elif "on the part" in line:
+            label = (label[0], "across")
+        continue
+    m = re.match(r"\s*([\d.]+) s  ((?:[0-9a-f]{2} ){23}[0-9a-f]{2})  (.*)", line)
+    packet = bytes.fromhex(m.group(2))
+    assert bu86x.reading_text(packet) == m.group(3), line
+    readings.setdefault(label, []).append(bu86x.decode_packet(packet)["main"]["value"])
+check("the Brymen's DC readings: six packets at each of the six places, each line what its bytes say, 35 of 36 the same as their fellows",
+      sorted(readings) == sorted((p, w) for p in ("1N4007", "1N4148", "LED") for w in ("before", "across"))
+      and all(len(v) == 6 for v in readings.values()) and sum(len(set(v)) for v in readings.values()) == 7)
+point = {}
+for part, name, reference in (("LED", "led", match), ("1N4148", "1n4148", diodes), ("1N4007", "1n4007", diodes)):
+    before, across_part = min(readings[(part, "before")]), readings[(part, "across")][0]
+    amperes = (before - across_part) / 995.9
+    pts, _, _ = fnlink.curve_points(LED / name, 995.9, reference)
+    point[part] = (round(before, 4), round(across_part, 4), round(amperes * 1e6, 1), round((fnlink.curve_voltage_at(pts, amperes) - across_part) * 1e3, 1))
+check("the curve against the Brymen at the Brymen's current: 7.7 mV under for the LED, 5.1 mV under for the 1N4148, the same for the 1N4007",
+      point == {"LED": (2.4652, 1.8097, 658.2, -7.7), "1N4148": (2.4072, 0.6399, 1774.6, -5.1), "1N4007": (2.4072, 0.6324, 1782.1, -0.0)}, str(point))
+drop = point["LED"][0] - point["1N4148"][0]
+check("the generator's Direct current entry at 2.5 V: 58.0 mV less with the diodes' current than with the LED's, 52 ohm, 2.499 V with nothing drawn",
+      round(drop * 1e3, 1) == 58.0
+      and [round(drop / ((point[p][2] - point["LED"][2]) * 1e-6), 1) for p in ("1N4148", "1N4007")] == [52.0, 51.6]
+      and round(point["LED"][0] + point["LED"][2] * 1e-6 * 52.0, 3) == 2.499
+      and "Direct current (index 9), 100Hz, duty 50 %, 2.5 V" in (LED / "brymen_dc.txt").read_text())
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    for n in sorted((LED / "1n4007").glob("*.hex")):
+        (tmp / n.name).write_text(n.read_text())
+        raw = bytes.fromhex("".join(l for l in n.read_text().splitlines() if not l.startswith("#")))
+        tick = int(n.stem.rsplit("_t", 1)[1])
+        flat = raw[:56] + bytes([0] + [137 if "_ch1_" in n.name else 82] * 1023)        # an earlier run with nothing on the probes
+        (tmp / n.name.replace("_t%d" % tick, "_t%d" % (tick - 52940)).replace(".hex", ".bin")).write_bytes(flat)
+    sweeping, still = fnlink.curve_pairs(tmp)
+    again, _, _ = fnlink.curve_points(tmp, 995.9, diodes)
+    shown = io.StringIO()
+    with redirect_stdout(shown):
+        fnlink.main(["curve", str(tmp), "--ohms", "995.9", "--base", str(LED / "diodes_same_signal")])
+    check("a folder written to twice: the six pairs in which CH1 does not sweep are left out and counted, and the curve is the same",
+          len(sweeping) == 6 and still == 6 and again == p07 and "left out     6 more pairs in which CH1 does not sweep" in shown.getvalue())
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

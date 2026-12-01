@@ -504,9 +504,12 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   generator set to 1 Hz plays 2.2 Hz
   ([`sessions/2026-12-01_low_frequency/`](sessions/2026-12-01_low_frequency/README.md)).
 - The curve of a part, current against voltage, from one capture of both channels with a
-  resistor in series: [`docs/curve.md`](docs/curve.md) has the method, an LED measured with
-  it, and that the levels the records come in are not equally wide
-  ([`sessions/2026-12-01_curve/`](sessions/2026-12-01_curve/README.md)).
+  resistor in series: [`docs/curve.md`](docs/curve.md) has the method, an LED and two diodes
+  measured with it, a point of each by a Brymen BM869s (within 8 mV), and that the levels
+  the records come in are not equally wide
+  ([`sessions/2026-12-01_curve/`](sessions/2026-12-01_curve/README.md)). The same readings
+  give the generator's output on its "Direct current" entry: 2.499 V for 2.5 V set, falling
+  as through 52 Ω.
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety
