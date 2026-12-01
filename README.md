@@ -289,9 +289,10 @@ python3 test/test_decode.py
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own
 generator on the scope)
 and compares them with what the instrument showed. `test/test_bu86x.py`,
-`test/test_response.py`, `test/test_pairs.py` and `test/test_curve.py` are of the same
-kind, for the second multimeter's packets and its logs beside the 2C53T's, for `response`
-and its captures, and for `pairs` and `curve`.
+`test/test_response.py`, `test/test_pairs.py`, `test/test_curve.py` and
+`test/test_current_check.py` are of the same kind, for the second multimeter's packets and
+its logs beside the 2C53T's, for `response` and its captures, and for `pairs`, `curve` and
+`current-check`.
 
 `test/usbemu.py` runs the image's real code in Unicorn against register-level models of the
 USB device peripheral, USART2 and SPI3, with a minimal USB host:
@@ -337,6 +338,7 @@ python fnlink.py pairs log.txt --csv log.csv     # what each meter read in a log
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
 python fnlink.py curve captures/ --ohms 995.9    # current against voltage of a part behind a resistor, from both channels (no device)
+python fnlink.py current-check                   # before measuring a current: the meter's own readings say whether it is safe to
 ```
 
 `meter` prints the reading with its unit (`9.827 kOhm`, `1.028 uF`), in AC V the frequency
@@ -359,6 +361,18 @@ overload, a display and a unit that do not agree yet) are counted apart. `--csv`
 every live reading as a row, for a spreadsheet. `test/test_pairs.py` runs it over the nine
 logs of 2026-11-30 and holds the write-ups' figures against it. `meter --seconds` was run on
 the unit on 2026-12-01: asked for 20 s, it stopped by itself with 122 frames in 20.1 s.
+
+`current-check` is for the moment before a multimeter goes into a circuit as an ammeter: put
+across a source instead of in series with its load, it is a short circuit through the meter. It
+only reads the meter (a Brymen BM869s through its cable, or the 2C53T's own with `--meter
+2c53t`) and asks for four readings in turn: the resistance that will limit the current, with the
+source disconnected; the source's voltage, once it has seen the meter in DC volts; the voltage
+after the resistor, which is lower when something else joins that point to ground; and only
+then the current, which it compares with voltage over resistance. It stops at the first that
+is wrong and says why, and no step is passed by an open circuit, which leads in the air give
+too. It has not yet been run with a meter: `test/test_current_check.py` feeds it scripted
+readings, among them those of 2026-11-30, the good circuit and the 258 mA of the meter put
+across the source.
 
 `status` reads what stock keeps in RAM and the stream does not carry: the signal generator's
 settings, the oscilloscope's own measurements with its RUN/STOP state, and the multimeter's
