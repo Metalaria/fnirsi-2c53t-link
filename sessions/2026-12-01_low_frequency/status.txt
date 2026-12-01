@@ -1,0 +1,16 @@
+# The `generator` and `scope` lines of `fnlink.py status`, pasted by the owner from the terminal, 2026-12-01.
+# Before sum_tones_same and sum_tones_rc:
+generator    USB Wave (index 17), 1Hz, duty 50 %, 3.0 V, byte0 1   raw 0111000001000000321e
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0101060609d30000000000000000000000000000030200010000000027000000000000000000000000000000001301000000ff0000000000
+# Before generator_2hz:
+generator    USB Wave (index 17), 2Hz, duty 50 %, 3.0 V, byte0 1   raw 0111000002000000321e
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0101060609d30000000000000000000000000000030200010000000027000000000000000000000000000000001301000000ff0000000000
+# Before generator_3hz:
+generator    USB Wave (index 17), 3Hz, duty 50 %, 3.0 V, byte0 1   raw 0111000003000000321e
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0101060609d30000000000000000000000000000030200010000000027000000000000000000000000000000001301000000ff0000000000
+# Before generator_5hz:
+generator    USB Wave (index 17), 5Hz, duty 50 %, 3.0 V, byte0 1   raw 0111000005000000321e
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0101060609d30000000000000000000000000000030200010000000027000000000000000000000000000000001301000000ff0000000000
+# Before odd_tones_same and odd_tones_rc:
+generator    USB Wave (index 17), 1Hz, duty 50 %, 3.0 V, byte0 1   raw 0111000001000000321e
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0101060609d30000000000000000000000000000030200010000000027000000000000000000000000000000001301000000ff0000000000

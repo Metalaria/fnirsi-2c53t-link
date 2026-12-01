@@ -199,6 +199,17 @@ published layout.
   prefix. The display with a point and no digit of the section above did not come again:
   the steps meant for it (E01 to E03) were taken in continuity, not in resistance.
 
+## Two capacitors, 2026-12-01
+
+The capacitance function with something to measure, each capacitor out of its circuit
+(`bu86x.py read`): a ceramic disc marked 104 read `063.5` to `063.7` nF in eight packets
+([`sessions/2026-12-01_response/capacitor_brymen.txt`](../sessions/2026-12-01_response/capacitor_brymen.txt)),
+and an aluminium electrolytic marked 100 µF read `104.9` µF in six packets and `105.0` in two
+([`sessions/2026-12-01_low_frequency/capacitor_brymen.txt`](../sessions/2026-12-01_low_frequency/capacitor_brymen.txt)).
+The F of the unit is bit `0x20` of byte 14; the n is bit `0x40` of byte 14 and the µ bit
+`0x08` of byte 15, as in the published layout. With the 100 µF the packets came 0.79 s
+apart.
+
 ## Not in these logs
 
 A thermocouple in the temperature position; the A input; any reading large enough to move a

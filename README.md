@@ -288,9 +288,10 @@ python3 test/test_decode.py
 `test/test_decode.py` needs nothing but Python: it decodes the real captures in `test/data/`
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own
 generator on the scope)
-and compares them with what the instrument showed. `test/test_bu86x.py` and
-`test/test_response.py` are of the same kind, for the second multimeter's packets and its
-logs beside the 2C53T's, and for `response` and its two captures.
+and compares them with what the instrument showed. `test/test_bu86x.py`,
+`test/test_response.py` and `test/test_pairs.py` are of the same kind, for the second
+multimeter's packets and its logs beside the 2C53T's, for `response` and its two captures,
+and for `pairs`.
 
 `test/usbemu.py` runs the image's real code in Unicorn against register-level models of the
 USB device peripheral, USART2 and SPI3, with a minimal USB host:
@@ -331,6 +332,8 @@ python fnlink.py wave --file one_period.csv      # any count of numbers: resampl
 python fnlink.py wave --show                     # the table being played, drawn; writes nothing (any patch)
 python fnlink.py meter                           # live display digits, function, raw frame
 python fnlink.py meter --second-meter           # the same, with a Brymen BM869s's readings between the frames (second_meter/)
+python fnlink.py meter --seconds 600 > log.txt   # ten minutes by the instrument's clock, then stop
+python fnlink.py pairs log.txt --csv log.csv     # what each meter read in a log and by how much they differ (no device)
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
 ```
@@ -343,6 +346,17 @@ change of function or of range, when the display and stock's own unit do not agr
 each record raw and prints its settings and measurements
 (`500mV/div X1  200us/div  Vpp 3.04V  1kHz`). The byte layouts behind both, and how each
 field was established, are in [`docs/formats.md`](docs/formats.md).
+
+`pairs` reads a log of `meter` back from the bytes on each line, not from the text beside
+them: per meter and kind of reading, how many live readings, the lowest and highest, the
+first and last (a drift shows there) and the mean, with the frequency stock shows in AC V
+or what the second meter's other display had. Where both meters have readings of one unit
+and nature (DC or AC), it gives the 2C53T against the second meter in percent: its lowest
+reading against the other's highest, its highest against the other's lowest, and between
+the means. Frames and packets that are not a live number (HOLD on either meter, an
+overload, a display and a unit that do not agree yet) are counted apart. `--csv` writes
+every live reading as a row, for a spreadsheet. `test/test_pairs.py` runs it over the nine
+logs of 2026-11-30 and holds the write-ups' figures against it.
 
 `status` reads what stock keeps in RAM and the stream does not carry: the signal generator's
 settings, the oscilloscope's own measurements with its RUN/STOP state, and the multimeter's
@@ -467,7 +481,10 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   and what comes out, and `fnlink.py response` fits each tone in both.
   [`docs/response.md`](docs/response.md) has the method, what the two channels differ by
   with the same signal on both, and a resistor and a capacitor measured with it
-  ([`sessions/2026-12-01_response/`](sessions/2026-12-01_response/README.md)).
+  ([`sessions/2026-12-01_response/`](sessions/2026-12-01_response/README.md)); then the
+  same at 2.2 to 46 Hz with a 100 µF capacitor, why the tones are odd ones, and that the
+  generator set to 1 Hz plays 2.2 Hz
+  ([`sessions/2026-12-01_low_frequency/`](sessions/2026-12-01_low_frequency/README.md)).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety
