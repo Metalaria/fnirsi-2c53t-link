@@ -1291,6 +1291,49 @@ and 2.499 V with nothing drawn, for the 2.5 V set. That is two loads and one set
 output was not measured with nothing connected, nor at another amplitude, nor with a
 waveform.
 
+## AC voltage by waveform: both meters follow the RMS, 2026-12-01
+
+Whether stock's AC volts are a true RMS or an average scaled for a sine had not been
+looked at. The generator gives five shapes to tell with, and `wave --show --out` reads the
+table it is playing, so what a meter should show of each is known without an oscilloscope:
+`fnlink.py shapes` gives each table's RMS and rectified average about its mean, against the
+sine's. Files: [`sessions/2026-12-01_rms/`](../sessions/2026-12-01_rms/README.md).
+Generator at 50 Hz and 3.0 V.
+
+| Waveform | Table: RMS over the sine's | rectified average over the sine's | Brymen on the generator's clips | over its sine reading | against the RMS | against the average |
+|---|---|---|---|---|---|---|
+| Sine Wave | 1.0000 | 1.0000 | 1.0527 V | 1.0000 | | |
+| Square Wave, 50 % | 1.4143 | 1.5713 | 1.4893 to 1.4894 V | 1.4148 | +0.04 % | -9.96 % |
+| Sawtooth wave, 50 % (a triangle) | 0.8169 | 0.7857 | 0.8598 V | 0.8168 | -0.01 % | +3.96 % |
+| Half-wave | 0.5452 | 0.5511 | 0.5735 V | 0.5448 | -0.08 % | -1.14 % |
+| Full Wave | 0.4354 | 0.4211 | 0.4573 V | 0.4344 | -0.22 % | +3.15 % |
+
+The Brymen follows the tables' RMS within 0.22 %; a meter that averaged would be 11 % high
+on the square and 4 % low on the triangle. By its sine reading a count of the table is
+0.8000 mV at the output.
+
+Stock's meter was read on a breadboard, right after the Brymen on the same two rows, with
+something else connected across the generator (the sine read 1.0090 V there; see the
+session's notes). Both meters measured that same signal:
+
+| Waveform | Brymen | Stock, 19 frames each | Stock against the Brymen | Frequency in stock's frames | Brymen's |
+|---|---|---|---|---|---|
+| Sine Wave | 1.0090 to 1.0091 V | 1.0085 V | -0.05 % | 50 | 49.99, 50.00 Hz |
+| Square Wave | 1.4312 V | 1.4259 V | -0.37 % | 50 | 50.00 Hz |
+| Sawtooth wave | 0.8224 V | 0.8221 V | -0.04 % | 0 | 50.00 Hz |
+| Half-wave | 0.5456 to 0.5457 V | 0.5458 V | +0.03 % | 0 | 49.99, 50.00 Hz |
+| Full Wave | 0.4351 V | 0.4357 V | +0.14 % | 0 | 49.99 Hz |
+
+So stock's AC volts are within 0.4 % of the Brymen's on all five, and the Brymen's follow
+the RMS: stock's meter measures the RMS too. And with the triangle, the half-wave and the
+full wave stock shows no frequency: bytes 10 and 11 of all 57 frames are zero, with a
+signal the Brymen counts at 50 Hz.
+
+Replayed through OpenScope-2C53T's decoder built on a host, one frame of each nineteen
+times over: its `main` (`e5fdee0`) gives `---` for all five; the branch of their PR #97
+(`700fbb1`) without its function-confirmed flag gives the sine's and the square's readings
+and `---` for the three whose frequency is zero, and with the flag gives all five.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag

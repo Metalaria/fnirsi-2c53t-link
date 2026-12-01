@@ -331,6 +331,8 @@ python fnlink.py wave sinc                       # patch 4: one period of a buil
 python fnlink.py wave harmonics --harmonics 1:1,3:0.33,5:0.2
 python fnlink.py wave --file one_period.csv      # any count of numbers: resampled to 100, stretched to full scale
 python fnlink.py wave --show                     # the table being played, drawn; writes nothing (any patch)
+python fnlink.py wave --show --out sine.txt      # ... and saved, for `shapes`
+python fnlink.py shapes sine.txt square.txt      # each table's RMS and rectified average against the first (no device)
 python fnlink.py meter                           # live display digits, function, raw frame
 python fnlink.py meter --second-meter           # the same, with a Brymen BM869s's readings between the frames (second_meter/)
 python fnlink.py meter --seconds 600 > log.txt   # ten minutes by the instrument's clock, then stop
@@ -375,6 +377,12 @@ the good circuit and the 258 mA of the meter put across the source. Its first ru
 meter, a Brymen BM869s on an Arduino's 5 V through 1 kΩ, passed with 5.05 mA against 5.07 mA
 expected: [`sessions/2026-12-01_current_check/`](sessions/2026-12-01_current_check/README.md).
 With `--meter 2c53t` it has not been run yet, nor with a circuit that should make it stop.
+
+`shapes` says what an AC voltmeter should show of each waveform the generator plays, from the
+tables themselves: the RMS about the mean, which is what a meter that measures the RMS shows,
+and the rectified average, which a meter that averages shows scaled for a sine. With five
+waveforms, a Brymen BM869s and stock's own meter both follow the RMS
+([`sessions/2026-12-01_rms/`](sessions/2026-12-01_rms/README.md)).
 
 `status` reads what stock keeps in RAM and the stream does not carry: the signal generator's
 settings, the oscilloscope's own measurements with its RUN/STOP state, and the multimeter's

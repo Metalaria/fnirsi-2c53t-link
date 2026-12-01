@@ -583,6 +583,49 @@ def lowpass_fit(freqs, ratios, ohms: float) -> dict:
     return {"ideal": {"farads": c0, "rms": e0}, "lossy": {"farads": c1, "tan_delta": d1, "rms": e1}}
 
 
+# ---------------------------------------------------------------- what a meter should read of a waveform
+#
+# `wave --show --out FILE` saves the 100 samples the generator is playing. An AC voltmeter does not see
+# their mean; one that measures the RMS shows the RMS about the mean, and one that measures the average of
+# the rectified signal and is scaled for a sine shows 1.1107 times that average. `shapes` gives both for
+# each table, in the table's own counts and against the first table given.
+
+def table_shape(values) -> dict:
+    """{"low", "high", "mean", "rms", "average"} of a table: the RMS and the rectified average are about
+    the mean, which is what an AC-coupled meter sees."""
+    if len(values) < 2:
+        raise LinkError("a table needs at least two samples")
+    mean = sum(values) / len(values)
+    return {"low": min(values), "high": max(values), "mean": mean,
+            "rms": math.sqrt(sum((v - mean) ** 2 for v in values) / len(values)),
+            "average": sum(abs(v - mean) for v in values) / len(values)}
+
+
+def read_table(path) -> list:
+    """The numbers of a file saved by `wave --show --out`, one a line."""
+    try:
+        return [float(x) for x in Path(path).read_text().split()]
+    except ValueError:
+        raise LinkError("%s is not a table of numbers" % path)
+
+
+def cmd_shapes(args) -> int:
+    """The RMS and the rectified average of saved tables, and both against the first one."""
+    shapes = [(path, table_shape(read_table(path))) for path in args.tables]
+    first = shapes[0][1]
+    if first["rms"] <= 0 or first["average"] <= 0:
+        raise LinkError("%s does not move: there is nothing to compare the others with" % shapes[0][0])
+    print("%-28s %6s %6s %8s %8s %8s   against the first: %7s %8s %9s" % (
+        "table", "low", "high", "mean", "rms", "average", "rms", "average", "the two"))
+    for path, s in shapes:
+        rms, average = s["rms"] / first["rms"], s["average"] / first["average"]
+        print("%-28s %6.0f %6.0f %8.1f %8.2f %8.2f %21.4f %8.4f %+8.1f %%" % (
+            Path(path).name[:28], s["low"], s["high"], s["mean"], s["rms"], s["average"], rms, average,
+            100 * (average / rms - 1) if rms else 0.0))
+    print("the two      what a meter that averages, scaled on the first table, would show over one that measures the RMS")
+    return 0
+
+
 # ---------------------------------------------------------------- before a current is measured
 #
 # An ammeter put across a source instead of in series with its load is a short circuit through the meter.
@@ -2338,6 +2381,9 @@ def main(argv=None, transport=None) -> int:
     p = sub.add_parser("dump-cal", help="save the 4 KB settings/calibration page (0x08006000)")
     p.add_argument("out", type=Path)
     p.set_defaults(fn=cmd_dump_cal)
+    p = sub.add_parser("shapes", help="the RMS and the rectified average of tables saved by `wave --show --out`, against the first (no device needed)")
+    p.add_argument("tables", type=Path, nargs="+", metavar="TABLE")
+    p.set_defaults(fn=cmd_shapes, offline=True)
     p = sub.add_parser("current-check", help="check a circuit with the meter itself before measuring a current in it: the resistance, the voltage before and after it, then the current")
     p.add_argument("--meter", choices=("second", "2c53t"), default="second",
                    help="the meter going into the circuit: a Brymen BM869s through its cable (default) or the 2C53T's own")
