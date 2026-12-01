@@ -370,9 +370,11 @@ source disconnected; the source's voltage, once it has seen the meter in DC volt
 after the resistor, which is lower when something else joins that point to ground; and only
 then the current, which it compares with voltage over resistance. It stops at the first that
 is wrong and says why, and no step is passed by an open circuit, which leads in the air give
-too. It has not yet been run with a meter: `test/test_current_check.py` feeds it scripted
-readings, among them those of 2026-11-30, the good circuit and the 258 mA of the meter put
-across the source.
+too. `test/test_current_check.py` feeds it scripted readings, among them those of 2026-11-30,
+the good circuit and the 258 mA of the meter put across the source. Its first run with a
+meter, a Brymen BM869s on an Arduino's 5 V through 1 kΩ, passed with 5.05 mA against 5.07 mA
+expected: [`sessions/2026-12-01_current_check/`](sessions/2026-12-01_current_check/README.md).
+With `--meter 2c53t` it has not been run yet, nor with a circuit that should make it stop.
 
 `status` reads what stock keeps in RAM and the stream does not carry: the signal generator's
 settings, the oscilloscope's own measurements with its RUN/STOP state, and the multimeter's
