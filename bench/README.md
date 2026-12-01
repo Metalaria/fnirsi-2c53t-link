@@ -5,9 +5,9 @@ What is here makes a source step through known levels on its own, so that a log 
 it is taken. Nothing here talks to the instruments: the sketch plays its levels and
 `fnlink.py steps` finds them in the log afterwards.
 
-**Not run yet.** The sketch has not been compiled or loaded on a board by whoever wrote it,
-and `steps` has only read built logs and one real log with a single level
-(`test/test_steps.py`). What follows is what the sketch is written to do.
+It was run on 2026-12-01: the sketch built with arduino-cli 1.1.1 and the core `arduino:avr`
+1.8.8 (2236 bytes) and loaded on a Mega 2560, and both meters logged along it. What it gave
+is at the end.
 
 ## `staircase/`: 17 DC voltages from one pin
 
@@ -35,3 +35,20 @@ Both meters in DC volts between output and ground, and:
 
 A meter of 10 MOhm on the output lowers it by one part in ten thousand through the 1 kOhm;
 both meters are on the same point, so it is the same for both.
+
+## What it gave, 2026-12-01
+
+[`sessions/2026-12-01_staircase/`](../sessions/2026-12-01_staircase/README.md), a Brymen
+BM869s and the 2C53T's own meter, 300 s:
+
+- The 33 levels of a round are in the log, each found for 5.8 to 7.8 s of its 8 s.
+- By the Brymen the top level is 4.9727 V and the others are 0.4 to 5.7 mV under 16/255 of
+  it each: the levels are not exact parts of the supply, which does not matter to a
+  comparison of two meters on the same point.
+- Both meters still move 1 to 2 mV for 3 to 4 s after each step, far longer than the
+  filter's 0.1 s. Why is not established. `steps` leaves out the first 2 s of each level and
+  its last 1.5 s; coming down and going up, the same level differs by up to 0.7 mV on the
+  Brymen.
+- The two meters: see the write-up in
+  [`docs/hardware_results_2026-11-25.md`](../docs/hardware_results_2026-11-25.md), "DC
+  volts along a staircase".

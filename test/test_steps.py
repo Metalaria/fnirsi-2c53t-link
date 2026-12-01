@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Checks of `fnlink.py steps`: a log built as bench/staircase would give it, frames and packets made from
-real ones of the logs of 2026-11-30 with their digits changed."""
+real ones of the logs of 2026-11-30 with their digits changed, and then the logs taken with the sketch on
+2026-12-01 (sessions/2026-12-01_staircase/)."""
 import io
 import math
 import struct
@@ -88,7 +89,7 @@ def staircase(low_by: float = 0.0004, hold: float = 8.0, tau: float = 0.1) -> st
         t = volts = 0.0
         while t < hold:
             volts = level + (last - level) * math.exp(-t / tau)                 # the filter settling
-            if int(tick / 0.98) != int((tick - 0.165) / 0.98):                   # a packet about every second, as in the real logs
+            if int(tick / 0.197) != int((tick - 0.165) / 0.197):                 # five packets a second, as in the staircase's logs
                 lines.append("%12s %s" % ("", bu86x.second_meter_line(packet(max(volts, 0.0)))))
             f, st = frame(max(volts * (1 - low_by), 0.0))
             d = fnlink.decode_meter_event(f, st, 0x0C)
@@ -104,14 +105,15 @@ with tempfile.TemporaryDirectory() as tmp:
     log.write_text(staircase())
     readings, frames, packets, seconds = fnlink.read_meter_log(log)
     steps = fnlink.log_steps(readings)
-    check("a built round is read back: 1617 frames and a packet a second, and every line of both meters is a live reading",
-          frames == 1617 and 260 < packets < 280 and all(r["value"] is not None for r in readings), "%d %d" % (frames, packets))
+    check("a built round is read back: 1617 frames and five packets a second, and every line of both meters is a live reading",
+          frames == 1617 and 1300 < packets < 1380 and all(r["value"] is not None for r in readings), "%d %d" % (frames, packets))
     means = [sum(s["stock"]) / len(s["stock"]) for s in steps]
     check("the 33 levels are found, each 7 to 8 s long once the filter has settled, in the order they were played",
           len(steps) == 33 and all(6.8 < s["to"] - s["from"] < 8.2 for s in steps)
           and all(abs(m - level * (1 - 0.0004)) < 0.0012 for m, level in zip(means, LEVELS)), "%d %s" % (len(steps), [round(m, 3) for m in means]))
-    check("the first two seconds of each level are left out: no reading in a level is one still settling, and five packets or more are",
-          all(max(s["stock"]) - min(s["stock"]) <= 0.0011 for s in steps) and all(len(s["second"]) >= 5 for s in steps)
+    check("the first 2 s of each level and its last 1.5 s are left out: no reading in a level is one still settling, and fifteen packets or more are",
+          all(max(s["stock"]) - min(s["stock"]) <= 0.0011 for s in steps) and all(len(s["second"]) >= 15 for s in steps)
+          and all(len(s["stock"]) <= 28 for s in steps)
           and all(max(s["second"]) - min(s["second"]) <= 0.00011 for s in steps))
     offs = [100 * (sum(s["stock"]) / len(s["stock"]) / (sum(s["second"]) / len(s["second"])) - 1) for s in steps if sum(s["second"]) > 0.1]
     check("the 2C53T against the second meter comes out at the 0.04 % it was built with, within a count of the display",
@@ -136,8 +138,8 @@ with tempfile.TemporaryDirectory() as tmp:
         rc2 = fnlink.main(["steps", str(Path(tmp) / "steps.csv")])
     finally:
         sys.stderr = old
-    check("levels held for less than 4 s are not levels, and a file that is not a log is refused",
-          rc == 2 and "does not stay 4 s on any level" in errors.getvalue() and rc2 == 2 and "has no line written by `meter`" in errors.getvalue())
+    check("levels held for less than 5 s are not levels, and a file that is not a log is refused",
+          rc == 2 and "does not stay 5 s on any level" in errors.getvalue() and rc2 == 2 and "has no line written by `meter`" in errors.getvalue())
 
 real, _, _, _ = fnlink.read_meter_log(TWO / "pair_dcv_5v.txt")
 one = fnlink.log_steps(real)
@@ -147,6 +149,34 @@ check("a real log with one level, 5 V on both meters on 2026-11-30: one step, 5.
 sketch = (ROOT / "bench" / "staircase" / "staircase.ino").read_text()
 check("the sketch holds the levels the checks assume: 16 steps up, 8 s each, 20 s of rest, on pin 5",
       "const int LEVELS = 16;" in sketch and "HOLD_MS = 8000" in sketch and "REST_MS = 20000" in sketch and "OUT_PIN = 5;" in sketch)
+
+STAIRS = ROOT / "sessions" / "2026-12-01_staircase"
+readings, frames, packets, seconds = fnlink.read_meter_log(STAIRS / "staircase.txt")
+steps = fnlink.log_steps(readings)
+pairs = [(s, sum(s["stock"]) / len(s["stock"]), sum(s["second"]) / len(s["second"])) for s in steps]
+check("the sketch's staircase on the two meters: 1814 frames and 1526 packets in 300 s, 33 levels, the highest 4.972 V against 4.9727 V",
+      frames == 1814 and packets == 1526 and round(seconds) == 300 and len(steps) == 33
+      and max(round(a, 3) for _, a, _ in pairs) == 4.972 and max(round(b, 4) for _, _, b in pairs) == 4.9727, "%d %d %d" % (frames, packets, len(steps)))
+check("no reading kept in a level of it is one of the passage to the next: all within 0.1 % or 0.7 mV of the level's mean",
+      all(abs(v - b) <= max(0.001 * b, 0.0007) for s, _, b in pairs for v in s["second"])
+      and all(abs(v - a) <= max(0.001 * a, 0.0007) for s, a, _ in pairs for v in s["stock"]))
+high = [100 * (a / b - 1) for s, a, b in pairs if s["decimals"] == 3]
+low = [100 * (a / b - 1) for s, a, b in pairs if s["decimals"] == 4 and b > 0.01]
+check("the write-up's figures: 21 levels on the range of three decimals, -0.050 to -0.001 %, and 11 on that of four, +0.015 to +0.108 %",
+      len(high) == 21 and round(min(high), 3) == -0.050 and round(max(high), 3) == -0.001 and round(sum(high) / 21, 3) == -0.025
+      and len(low) == 11 and round(min(low), 3) == 0.015 and round(max(low), 3) == 0.108 and round(sum(low) / 11, 3) == 0.058,
+      "%d %.3f %.3f %.3f  %d %.3f %.3f %.3f" % (len(high), min(high), max(high), sum(high) / len(high), len(low), min(low), max(low), sum(low) / len(low)))
+sixth = [(s["decimals"], round(a, 4), round(b, 5)) for s, a, b in pairs if 1.86 < b < 1.87]
+check("the level at 1.87 V is read on both ranges: 1.868 V coming down (the Brymen 1.86803 V), 1.8688 V going up (1.86763 V)",
+      sixth == [(3, 1.868, 1.86803), (4, 1.8688, 1.86763)], str(sixth))
+zero = [(round(a, 4), round(b, 5), round(s["to"] - s["from"], 1)) for s, a, b in pairs if b < 0.01]
+check("the 36 s at zero are one level, 0.0007 V against 0.00065 V, and take no part in the percentages",
+      zero == [(0.0007, 0.00065, 34.2)], str(zero))
+readings, frames, packets, seconds = fnlink.read_meter_log(STAIRS / "on_the_supply.txt")
+steps = fnlink.log_steps(readings)
+check("the first run, on the board's supply: one level of 269.7 s with both meters, 4.972 V against 4.9732 V, then one without the second",
+      len(steps) == 2 and round(steps[0]["to"] - steps[0]["from"], 1) == 269.7 and round(sum(steps[0]["stock"]) / len(steps[0]["stock"]), 3) == 4.972
+      and round(sum(steps[0]["second"]) / len(steps[0]["second"]), 4) == 4.9732 and not steps[1]["second"] and packets == 1372)
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

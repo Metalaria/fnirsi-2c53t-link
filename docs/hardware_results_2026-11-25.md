@@ -1334,6 +1334,40 @@ times over: its `main` (`e5fdee0`) gives `---` for all five; the branch of their
 (`700fbb1`) without its function-confirmed flag gives the sine's and the square's readings
 and `---` for the three whose frequency is zero, and with the flag gives all five.
 
+## DC volts along a staircase: the two ranges are not the same, 2026-12-01
+
+Every DC voltage compared so far was one point, 5 V. An Arduino Mega 2560 running
+[`bench/staircase/`](../bench/README.md) gave 17 levels from 0 to its supply through 1 kΩ
+and 100 µF, 8 s each, up and down, with stock's meter in DC voltage and a Brymen BM869s in
+DC volts on the same two points, and `fnlink.py steps` found the levels in the log:
+[`sessions/2026-12-01_staircase/`](../sessions/2026-12-01_staircase/README.md). The 2C53T
+sent 6.05 frames a second and the Brymen 5.09 packets (on 2026-11-30, with an AC reading on
+its other display, 10 in 9.8 s).
+
+Stock showed three decimals from 1.868 V up and four from 1.8688 V down, and the two sets
+do not sit on the same side of the Brymen:
+
+| Stock's display | Levels | Brymen's readings | Stock against the Brymen | mean |
+|---|---|---|---|---|
+| three decimals (`4.972 V`) | 21 | 1.8680 to 4.9727 V | -0.050 to -0.001 % | -0.025 % |
+| four decimals (`1.5568 V`) | 11 | 0.3112 to 1.8676 V | +0.015 to +0.108 % | +0.058 % |
+
+The level at 1.87 V was read both ways. Coming down stock kept three decimals: 1.868 V with
+the Brymen at 1.86803 V. Going up it had four: 1.8688 V with the Brymen at 1.86763 V. So
+stock changes range at one voltage going up (between 1.869 and 2.178 V) and at another
+coming down (between 1.557 and 1.868 V), and at that level the two ranges are 0.06 % apart.
+
+On the range of four decimals the five levels coming down are +0.015 to +0.048 % and the six
+going up +0.061 to +0.108 %. Both meters were still moving 1 to 2 mV for 3 to 4 s after each
+step, and they do not follow it equally fast; `steps` leaves out the first 2 s of a level
+and its last 1.5 s, and what is left of that is in those figures. In millivolts stock is
+0.05 to 1.16 mV over the Brymen on that range and 0.02 to 1.31 mV under it on the other.
+
+At zero, the 36 s between rounds: stock 0.0007 V, the Brymen 0.65 mV.
+
+The run before, with the meters on the board's supply by mistake, is a steady voltage for
+270 s: stock 4.972 V, the Brymen 4.9732 V, -0.02 %.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag

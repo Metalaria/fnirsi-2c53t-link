@@ -372,9 +372,11 @@ meter's over the same seconds, and the difference, with the span of the differen
 percent at the end. One log then compares the two meters along a whole range instead of at
 one point. [`bench/`](bench/README.md) has a source for it: a sketch for an Arduino Mega 2560
 that holds 17 voltages from 0 to its supply through a resistor and a capacitor, up and down,
-8 s each. `test/test_steps.py` runs the command over a log built as that source would give
-it, from real frames and packets with their digits changed, and over a real log with one
-level. Neither the sketch nor the command has been run with the instruments yet.
+8 s each. The last 1.5 s of each level are left out too: the two meters do not show the next
+step at the same moment. `test/test_steps.py` runs the command over a log built as that
+source would give it, from real frames and packets with their digits changed, and over the
+logs taken with the sketch on 2026-12-01
+([`sessions/2026-12-01_staircase/`](sessions/2026-12-01_staircase/README.md)).
 
 `current-check` is for the moment before a multimeter goes into a circuit as an ammeter: put
 across a source instead of in series with its load, it is a short circuit through the meter. It
@@ -530,6 +532,11 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   ([`sessions/2026-12-01_curve/`](sessions/2026-12-01_curve/README.md)). The same readings
   give the generator's output on its "Direct current" entry: 2.499 V for 2.5 V set, falling
   as through 52 Ω.
+- DC volts from 0 to 5 V in 17 steps played by an Arduino, both meters logged along them
+  ([`bench/`](bench/README.md), `fnlink.py steps`): the 2C53T is 0.00 to 0.05 % under a Brymen
+  BM869s on its range of three decimals and 0.01 to 0.11 % over it on its range of four,
+  and it reads 1.87 V on one range coming down and on the other going up
+  ([`sessions/2026-12-01_staircase/`](sessions/2026-12-01_staircase/README.md)).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety
