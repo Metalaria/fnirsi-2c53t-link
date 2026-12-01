@@ -481,7 +481,10 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   and what comes out, and `fnlink.py response` fits each tone in both.
   [`docs/response.md`](docs/response.md) has the method, what the two channels differ by
   with the same signal on both, and a resistor and a capacitor measured with it
-  ([`sessions/2026-12-01_response/`](sessions/2026-12-01_response/README.md)).
+  ([`sessions/2026-12-01_response/`](sessions/2026-12-01_response/README.md)); then the
+  same at 2.2 to 46 Hz with a 100 µF capacitor, why the tones are odd ones, and that the
+  generator set to 1 Hz plays 2.2 Hz
+  ([`sessions/2026-12-01_low_frequency/`](sessions/2026-12-01_low_frequency/README.md)).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety

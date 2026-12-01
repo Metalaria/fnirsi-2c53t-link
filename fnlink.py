@@ -439,7 +439,10 @@ def harmonic_fit(volts, sample_period: float, f0: float, orders) -> tuple:
     return ({k: complex(coef[1 + 2 * j], -coef[2 + 2 * j]) for j, k in enumerate(orders)}, coef[0], left)
 
 
-def tune_f0(volts, sample_period: float, f0: float, orders, span: float = 0.005) -> float:
+RESPONSE_TUNE = 0.005       # how far from --f0 the fundamental is looked for
+
+
+def tune_f0(volts, sample_period: float, f0: float, orders, span: float = RESPONSE_TUNE) -> float:
     """The fundamental within +-SPAN of F0 that leaves the least after the fit (golden-section search)."""
     lo, hi, g = f0 * (1 - span), f0 * (1 + span), (math.sqrt(5) - 1) / 2
     a, b = hi - g * (hi - lo), lo + g * (hi - lo)
@@ -482,7 +485,9 @@ def read_scope_record(path) -> dict:
 
 def record_pairs(folder) -> list:
     """The records of a folder saved by `scope`, as (CH1, CH2) pairs of one acquisition, in order."""
-    names = sorted(n for n in Path(folder).glob("scope_*_ch?_t*") if n.suffix in (".bin", ".hex"))
+    # by the tick in the name, then CH1 first: a folder written to twice has two files of each number
+    names = sorted((n for n in Path(folder).glob("scope_*_ch?_t*") if n.suffix in (".bin", ".hex")),
+                   key=lambda n: (int(n.stem.rsplit("_t", 1)[1]), n.name))
     pairs, last = [], None
     for name in names:
         rec = read_scope_record(name)
@@ -495,6 +500,17 @@ def record_pairs(folder) -> list:
     return pairs
 
 
+# What a fit of the right tones leaves of CH1, as a part of its rms about the mean: 17 to 19 % in the two
+# captures of 2026-12-01 (the table's steps and their images), 56 % with --f0 off by 1 % and 87 % by 3 %.
+RESPONSE_LEFT_MAX = 0.5
+# The tones `response` takes when none are given, and the line that puts them in the generator's table with
+# the least peak for their size (each tone 0.172 of the table's span). All odd: what two of them add up to
+# or differ by is even, so the products of a channel or a circuit that is not quite linear fall between the
+# tones and not on them. With 1,2,3,5,8,13,21, each the sum of the two before, they fell on them (2026-12-01).
+RESPONSE_ORDERS = "1,3,5,7,11,15,21"
+RESPONSE_HARMONICS = "1:1:0,3:1:-165,5:1:-100,7:1:-175,11:1:-55,15:1:60,21:1:10"
+
+
 def response_ratios(folder, f0: float, orders) -> tuple:
     """CH2 over CH1 at each tone, pair by pair: ([{order: complex ratio}], sample period, tuned f0s)."""
     pairs = record_pairs(folder)
@@ -502,11 +518,23 @@ def response_ratios(folder, f0: float, orders) -> tuple:
         raise LinkError("no CH1 and CH2 records of one acquisition in %s: both channels must be on" % folder)
     out, tuned = [], []
     period = pairs[0][0]["settings"]["sample_period"]
+    held = len(pairs[0][0]["volts"]) * period * f0
+    if held < 1.0:
+        raise LinkError("a record in %s is %s long and one period of %s is %s: it takes a time base of %s per division or slower" % (
+            folder, _eng(len(pairs[0][0]["volts"]) * period, "s"), _eng(f0, "Hz"), _eng(1 / f0, "s"),
+            _eng(SAMPLES_PER_DIV / (f0 * len(pairs[0][0]["volts"])), "s")))
     for one, two in pairs:
         if one["clipped"] or two["clipped"]:
             raise LinkError("a record in %s is clipped: lower the amplitude or raise the volts per division" % folder)
         f = tune_f0(one["volts"], period, f0, orders)
-        a1 = harmonic_fit(one["volts"], period, f, orders)[0]
+        if abs(f - f0) > 0.98 * RESPONSE_TUNE * f0:
+            raise LinkError("in %s the fundamental is not within %.1f %% of %s: it is %s. Give --f0 closer to what is played" % (
+                folder, 100 * RESPONSE_TUNE, _eng(f0, "Hz"), "higher" if f > f0 else "lower"))
+        a1, mean, left = harmonic_fit(one["volts"], period, f, orders)
+        swing = math.sqrt(sum((v - mean) ** 2 for v in one["volts"]) / len(one["volts"]))
+        if swing > 0 and left > RESPONSE_LEFT_MAX * swing:
+            raise LinkError("in %s the tones of %s leave %d %% of CH1 unexplained: is that the frequency being played, "
+                            "and are these its tones?" % (folder, _eng(f0, "Hz"), round(100 * left / swing)))
         a2 = harmonic_fit(two["volts"], period, f, orders)[0]
         out.append({k: a2[k] / a1[k] for k in orders})
         tuned.append(f)
@@ -565,8 +593,10 @@ def cmd_response(args) -> int:
         if abs(base_period - period) > 1e-12:
             raise LinkError("--base was taken at another time base: it must be the one of the measurement")
         base = {k: sum(r[k] for r in b) / len(b) for k in orders}
-    print("records      %d pairs in %s, %s a sample, fundamental %.3f to %.3f Hz" % (
-        len(ratios), args.folder, _eng(period, "s"), min(tuned), max(tuned)))
+    found = sum(tuned) / len(tuned)             # the frequencies printed and fitted are multiples of this one
+    digits = max(3, 4 - int(math.floor(math.log10(found))))
+    print("records      %d pairs in %s, %s a sample, fundamental %.*f to %.*f Hz" % (
+        len(ratios), args.folder, _eng(period, "s"), digits, min(tuned), digits, max(tuned)))
     if base:
         print("reference    divided by CH2/CH1 of %s, the same signal on both channels" % args.base)
     for image_of, on in table_images(orders, args.f0, period):
@@ -578,10 +608,11 @@ def cmd_response(args) -> int:
         mean = sum(each) / len(each)
         means.append(mean)
         gains = [abs(x) for x in each]
-        print("%7.1f   %.4f  (%.4f..%.4f)   %+7.2f  %+7.2f deg" % (
-            k * args.f0, abs(mean), min(gains), max(gains), 20 * math.log10(abs(mean)), math.degrees(cmath.phase(mean))))
+        print("%7.*f   %.4f  (%.4f..%.4f)   %+7.2f  %+7.2f deg" % (
+            1 if found >= 10 else 2,
+            k * found, abs(mean), min(gains), max(gains), 20 * math.log10(abs(mean)), math.degrees(cmath.phase(mean))))
     if args.lowpass:
-        fit = lowpass_fit([k * args.f0 for k in orders], means, args.lowpass)
+        fit = lowpass_fit([k * found for k in orders], means, args.lowpass)
         for name in ("ideal", "lossy"):
             f = fit[name]
             print("low-pass     %s, %s: %s%s, corner %s, rms difference %.4f" % (
@@ -1975,7 +2006,7 @@ def main(argv=None, transport=None) -> int:
     p = sub.add_parser("response", help="CH2 over CH1 at each tone of a multitone, from records saved by `scope` (no device needed)")
     p.add_argument("folder", type=Path, help="records of both channels: CH1 on the input, CH2 on the output")
     p.add_argument("--f0", type=float, required=True, help="the generator's frequency, in Hz")
-    p.add_argument("--orders", default="1,2,3,5,8,13,21", help="the tones, as multiples of --f0 (default 1,2,3,5,8,13,21)")
+    p.add_argument("--orders", default=RESPONSE_ORDERS, help="the tones, as multiples of --f0 (default %s)" % RESPONSE_ORDERS)
     p.add_argument("--base", type=Path, help="records of the same signal on both channels, to divide by")
     p.add_argument("--lowpass", type=float, metavar="OHMS", help="fit the capacitor of a series-R, shunt-C low-pass with this R")
     p.set_defaults(fn=cmd_response, offline=True)
