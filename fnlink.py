@@ -22,6 +22,7 @@ Nothing here writes to the instrument's memory. One 64-byte report each way:
 from __future__ import annotations
 
 import argparse
+import cmath
 import hashlib
 import math
 import re
@@ -161,6 +162,7 @@ FIRMWARE_UNITS = {1: ("V", ""), 2: ("Ohm", ""), 3: ("Ohm", "k"), 4: ("Ohm", "M")
                   9: ("degC", ""), 11: ("A", "m"), 12: ("A", "")}
 PREFIX_SCALE = {"": 1.0, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "M": 1e6}
 FUNCTION_AC_V = 0x0D
+MEASURING_AC_VOLTAGE = 2    # state[6], see METER_MEASURING
 DISPLAY_COUNTS = 19999      # the display holds 4 1/2 digits
 # state[13]: what stock's own screen is showing
 SCREEN_NUMBER, SCREEN_OVERLOAD = 0, 2
@@ -199,8 +201,11 @@ def decode_meter_event(frame: bytes, state: bytes, function: int | None = None) 
                       readings should not be trusted.
       "hold"          HOLD is on: the frame is the live reading, the instrument's screen is frozen
       "held"          what that frozen screen shows (see held_screen), or None
-      "frequency_hz"  in AC V (function 0x0D) the frequency stock shows above the reading; None
-                      in any other function, where the state's number is stale."""
+      "frequency_hz"  in AC V (function 0x0D, with the state's own byte for what is being
+                      measured at 2, AC voltage) the frequency stock shows above the reading;
+                      None otherwise, where the state's number is stale. The function word
+                      alone is not enough: on 2026-11-30, with the menu on Automatic and a DC
+                      voltage being measured, the word was 0x0D in 120 frames."""
     d = decode_meter_frame(frame)
     firmware = FIRMWARE_UNITS.get(state[16]) if len(state) > 16 else None
     d["firmware_unit_code"] = state[16] if len(state) > 16 else None
@@ -209,8 +214,17 @@ def decode_meter_event(frame: bytes, state: bytes, function: int | None = None) 
     d["si"] = d["value"] * PREFIX_SCALE[d["prefix"]] if d["value"] is not None and d["unit"] else None
     d["hold"] = len(state) > 20 and state[20] == 1
     d["held"] = held_screen(state) if d["hold"] else None
-    d["frequency_hz"] = (state[18] | state[19] << 8) if function == FUNCTION_AC_V and len(state) > 19 else None
+    d["frequency_hz"] = (state[18] | state[19] << 8) if (
+        function == FUNCTION_AC_V and len(state) > 19 and state[6] == MEASURING_AC_VOLTAGE) else None
     return d
+
+
+def meter_function_name(function: int, state: bytes = b"") -> str:
+    """The name `meter` prints for a frame: that of the function word, or "Auto" while stock's
+    own state has the function menu on Automatic, whatever the word is (see decode_meter_event)."""
+    if len(state) > 5 and state[5] == 0:
+        return METER_FUNCTIONS[0x14]
+    return METER_FUNCTIONS.get(function, "func 0x%02X" % function)
 
 
 # ---------------------------------------------------------------- stock's RAM, read on request
@@ -379,6 +393,202 @@ def measure_record(settings: dict, channel: int, data: bytes) -> dict:
             frequency = 1.0 / (period * settings["sample_period"])
     return {"min": to_volts(lo), "max": to_volts(hi), "vpp": to_volts(hi) - to_volts(lo),
             "frequency": frequency, "clipped": lo <= 5 or hi >= 244}
+
+
+def harmonic_fit(volts, sample_period: float, f0: float, orders) -> tuple:
+    """Least-squares fit of a mean and one sinusoid at each ORDER x F0 to a record.
+
+    Returns ({order: complex amplitude}, mean, rms of what is left). The amplitude A stands for
+    Re(A * exp(j 2 pi order f0 t)) with t = 0 at the first sample given. The record need not hold
+    a whole number of periods."""
+    n = 1 + 2 * len(orders)
+    if len(volts) < 2 * n:
+        raise LinkError("the record cannot tell these tones apart: too few samples")
+    ata = [[0.0] * n for _ in range(n)]
+    aty = [0.0] * n
+    rows = []
+    for i, v in enumerate(volts):
+        row = [1.0]
+        for k in orders:
+            a = 2.0 * math.pi * k * f0 * sample_period * i
+            row += (math.cos(a), math.sin(a))
+        rows.append(row)
+        for r in range(n):
+            x = row[r]
+            aty[r] += x * v
+            line = ata[r]
+            for c in range(r, n):
+                line[c] += x * row[c]
+    for r in range(n):
+        for c in range(r):
+            ata[r][c] = ata[c][r]
+    m = [ata[r] + [aty[r]] for r in range(n)]           # Gauss-Jordan with partial pivoting
+    for col in range(n):
+        pivot = max(range(col, n), key=lambda r: abs(m[r][col]))
+        if abs(m[pivot][col]) < 1e-12:
+            raise LinkError("the record cannot tell these tones apart: too few periods")
+        m[col], m[pivot] = m[pivot], m[col]
+        d = m[col][col]
+        m[col] = [x / d for x in m[col]]
+        for r in range(n):
+            if r != col and m[r][col]:
+                factor = m[r][col]
+                m[r] = [x - factor * y for x, y in zip(m[r], m[col])]
+    coef = [m[r][n] for r in range(n)]
+    left = math.sqrt(sum((v - sum(x * c for x, c in zip(row, coef))) ** 2 for v, row in zip(volts, rows)) / len(rows))
+    return ({k: complex(coef[1 + 2 * j], -coef[2 + 2 * j]) for j, k in enumerate(orders)}, coef[0], left)
+
+
+def tune_f0(volts, sample_period: float, f0: float, orders, span: float = 0.005) -> float:
+    """The fundamental within +-SPAN of F0 that leaves the least after the fit (golden-section search)."""
+    lo, hi, g = f0 * (1 - span), f0 * (1 + span), (math.sqrt(5) - 1) / 2
+    a, b = hi - g * (hi - lo), lo + g * (hi - lo)
+    fa, fb = harmonic_fit(volts, sample_period, a, orders)[2], harmonic_fit(volts, sample_period, b, orders)[2]
+    for _ in range(14):
+        if fa < fb:
+            hi, b, fb = b, a, fa
+            a = hi - g * (hi - lo)
+            fa = harmonic_fit(volts, sample_period, a, orders)[2]
+        else:
+            lo, a, fa = a, b, fb
+            b = lo + g * (hi - lo)
+            fb = harmonic_fit(volts, sample_period, b, orders)[2]
+    return (lo + hi) / 2
+
+
+def read_scope_record(path) -> dict:
+    """A file saved by `scope`: its settings, its channel (0 or 1, from the name) and its samples in volts.
+
+    A name ending in .hex is the same bytes as text, as this repository keeps records: hexadecimal
+    digits, lines beginning with '#' being comments."""
+    path = Path(path)
+    if path.suffix == ".hex":
+        try:
+            blob = bytes.fromhex("".join(l for l in path.read_text().splitlines() if not l.startswith("#")))
+        except ValueError:
+            raise LinkError("%s is not hexadecimal text" % path.name)
+    else:
+        blob = path.read_bytes()
+    state, data = blob[:SCOPE_STATE_LEN], blob[SCOPE_STATE_LEN:]
+    settings = scope_settings(state)
+    if settings is None or len(data) != SCOPE_RECORD_LEN:
+        raise LinkError("%s is not a record saved by `scope`" % Path(path).name)
+    channel = 1 if "_ch2_" in Path(path).name else 0
+    ch = settings["channels"][channel]
+    volts = [(m - ch["zero"]) / COUNTS_PER_DIV * ch["volts_per_div"] for m in data[1:]]     # sample 0 is a filler
+    return {"settings": settings, "channel": channel, "volts": volts,
+            "clipped": min(data[1:]) <= 5 or max(data[1:]) >= 244}
+
+
+def record_pairs(folder) -> list:
+    """The records of a folder saved by `scope`, as (CH1, CH2) pairs of one acquisition, in order."""
+    names = sorted(n for n in Path(folder).glob("scope_*_ch?_t*") if n.suffix in (".bin", ".hex"))
+    pairs, last = [], None
+    for name in names:
+        rec = read_scope_record(name)
+        rec["tick"] = int(name.stem.rsplit("_t", 1)[1])
+        if rec["channel"] == 0:
+            last = rec
+        elif last is not None and 0 <= rec["tick"] - last["tick"] <= 5:
+            pairs.append((last, rec))
+            last = None
+    return pairs
+
+
+def response_ratios(folder, f0: float, orders) -> tuple:
+    """CH2 over CH1 at each tone, pair by pair: ([{order: complex ratio}], sample period, tuned f0s)."""
+    pairs = record_pairs(folder)
+    if not pairs:
+        raise LinkError("no CH1 and CH2 records of one acquisition in %s: both channels must be on" % folder)
+    out, tuned = [], []
+    period = pairs[0][0]["settings"]["sample_period"]
+    for one, two in pairs:
+        if one["clipped"] or two["clipped"]:
+            raise LinkError("a record in %s is clipped: lower the amplitude or raise the volts per division" % folder)
+        f = tune_f0(one["volts"], period, f0, orders)
+        a1 = harmonic_fit(one["volts"], period, f, orders)[0]
+        a2 = harmonic_fit(two["volts"], period, f, orders)[0]
+        out.append({k: a2[k] / a1[k] for k in orders})
+        tuned.append(f)
+    return out, period, tuned
+
+
+def table_images(orders, f0: float, sample_period: float, points: int = WAVE_POINTS) -> list:
+    """Where the steps of the generator's table fall on a tone that is measured.
+
+    A table of POINTS steps a period puts an image of tone k at (POINTS -+ k) x F0 and at the same
+    around every multiple of POINTS; sampled, each folds down. Returns (image of, order it falls on)."""
+    rate = 1.0 / sample_period
+    hits = []
+    for k in orders:
+        for multiple in (1, 2, 3):
+            for image in (multiple * points - k, multiple * points + k):
+                f = (image * f0) % rate
+                folded = min(f, rate - f) / f0
+                for other in orders:
+                    if abs(folded - other) < 0.25:
+                        hits.append((k, other))
+    return sorted(set(hits))
+
+
+def lowpass_fit(freqs, ratios, ohms: float) -> dict:
+    """The capacitor of a series-R, shunt-C low-pass that best matches the ratios, ideal and with a loss tangent."""
+    def error(c, d):
+        return math.sqrt(sum(abs(h - 1 / (1 + 2j * math.pi * f * ohms * c * (1 - 1j * d))) ** 2
+                             for f, h in zip(freqs, ratios)) / len(freqs))
+
+    def search(tan_free):
+        c, d, step_c, step_d = 1.0 / (2 * math.pi * freqs[len(freqs) // 2] * ohms), 0.0, 4.0, 0.08
+        best = error(c, d)
+        for _ in range(60):                                      # coordinate search, steps shrinking
+            moved = False
+            for c2, d2 in ((c * step_c, d), (c / step_c, d)) + (((c, d + step_d), (c, max(0.0, d - step_d))) if tan_free else ()):
+                e = error(c2, d2)
+                if e < best:
+                    c, d, best, moved = c2, d2, e, True
+            if not moved:
+                step_c, step_d = 1 + (step_c - 1) / 2, step_d / 2
+        return c, d, best
+
+    c0, _, e0 = search(False)
+    c1, d1, e1 = search(True)
+    return {"ideal": {"farads": c0, "rms": e0}, "lossy": {"farads": c1, "tan_delta": d1, "rms": e1}}
+
+
+def cmd_response(args) -> int:
+    """CH2 over CH1 at each tone of a multitone, from a folder of records saved by `scope`."""
+    orders = sorted({int(x) for x in args.orders.split(",")})
+    ratios, period, tuned = response_ratios(args.folder, args.f0, orders)
+    base = None
+    if args.base:
+        b, base_period, _ = response_ratios(args.base, args.f0, orders)
+        if abs(base_period - period) > 1e-12:
+            raise LinkError("--base was taken at another time base: it must be the one of the measurement")
+        base = {k: sum(r[k] for r in b) / len(b) for k in orders}
+    print("records      %d pairs in %s, %s a sample, fundamental %.3f to %.3f Hz" % (
+        len(ratios), args.folder, _eng(period, "s"), min(tuned), max(tuned)))
+    if base:
+        print("reference    divided by CH2/CH1 of %s, the same signal on both channels" % args.base)
+    for image_of, on in table_images(orders, args.f0, period):
+        print("warning      the table's steps put an image of tone %d on tone %d at this time base" % (image_of, on))
+    print("     Hz     gain  (lowest..highest)        dB    phase")
+    means = []
+    for k in orders:
+        each = [r[k] / base[k] if base else r[k] for r in ratios]
+        mean = sum(each) / len(each)
+        means.append(mean)
+        gains = [abs(x) for x in each]
+        print("%7.1f   %.4f  (%.4f..%.4f)   %+7.2f  %+7.2f deg" % (
+            k * args.f0, abs(mean), min(gains), max(gains), 20 * math.log10(abs(mean)), math.degrees(cmath.phase(mean))))
+    if args.lowpass:
+        fit = lowpass_fit([k * args.f0 for k in orders], means, args.lowpass)
+        for name in ("ideal", "lossy"):
+            f = fit[name]
+            print("low-pass     %s, %s: %s%s, corner %s, rms difference %.4f" % (
+                _eng(args.lowpass, "ohm"), name, _eng(f["farads"], "F"),
+                ", loss tangent %.3f" % f["tan_delta"] if name == "lossy" else "",
+                _eng(1 / (2 * math.pi * args.lowpass * f["farads"]), "Hz"), f["rms"]))
+    return 0
 
 
 def _eng(value: float, unit: str) -> str:
@@ -1141,15 +1351,16 @@ def cmd_keys(link: Link, args) -> int:
     return 0
 
 
-def status_lines(mode: int, meter: bytes, scope: bytes, measured: bytes, generator: bytes, arrows: int | None = None) -> list:
+def status_lines(mode: int, meter: bytes, scope: bytes, measured: bytes, generator: bytes, arrows: int | None = None,
+                 added: dict | None = None) -> list:
     """What `status` prints, from the four RAM blocks (and the arrow keys' mode, when given).
     Stock only updates a block in its own mode: the others show what was there when the instrument
-    last left that mode."""
+    last left that mode. `added` names the entries an image added to the generator's list."""
     out = ["system mode  %d (%s)" % (mode, MODES.get(mode, "unknown"))]
     g = decode_generator(generator)
     out.append("generator    %s (index %d), %s, duty %d %%, %.1f V, byte0 %d   raw %s" % (
-        g["waveform"] or "?", g["waveform_index"], _eng(g["frequency_hz"], "Hz"), g["duty_percent"],
-        g["amplitude_v"], g["flag0"], generator.hex()))
+        g["waveform"] or (added or {}).get(g["waveform_index"]) or "?", g["waveform_index"],
+        _eng(g["frequency_hz"], "Hz"), g["duty_percent"], g["amplitude_v"], g["flag0"], generator.hex()))
     s = scope_settings(scope)
     out.append("scope        %s, %s%s" % (
         "RUN" if scope[46] == 1 else "STOP" if scope[46] == 0 else "run byte %d" % scope[46],
@@ -1227,7 +1438,8 @@ def cmd_status(link: Link, args) -> int:
         if STATUS_GENERATOR in ev:
             g = decode_generator(ev[STATUS_GENERATOR])
             print("generator    %s (index %d), %s, duty %d %%, %.1f V" % (
-                g["waveform"] or "?", g["waveform_index"], _eng(g["frequency_hz"], "Hz"), g["duty_percent"], g["amplitude_v"]))
+                g["waveform"] or link.menu_names(info).get(g["waveform_index"]) or "?", g["waveform_index"],
+                _eng(g["frequency_hz"], "Hz"), g["duty_percent"], g["amplitude_v"]))
         for ch, kind in ((1, STATUS_SCOPE_CH1), (2, STATUS_SCOPE_CH2)):
             if kind in ev:
                 m = decode_scope_measurements(ev[kind])
@@ -1235,13 +1447,14 @@ def cmd_status(link: Link, args) -> int:
                     ch, _eng(m["frequency_hz"], "Hz"), m["duty_positive_percent"], _eng(m["vmax"], "V"),
                     _eng(m["vmin"], "V"), _eng(m["vpp"], "V"), "RUN" if ev[kind][48] == 1 else "STOP"))
         return 0 if ev else 1
+    added = link.menu_names(link.info())
     try:
         while True:
             mode = link.info()["mode"]
             lines = status_lines(mode, link.read(METER_STATE_ADDR, METER_STATE_LEN),
                                  link.read(SCOPE_STATE_ADDR, SCOPE_STATE_LEN),
                                  link.read(SCOPE_MEASURED_ADDR, 96), link.read(GENERATOR_ADDR, GENERATOR_LEN),
-                                 link.read(ARROWS_ADDR, 1)[0])
+                                 link.read(ARROWS_ADDR, 1)[0], added)
             if lines != shown:
                 if shown is not None:
                     print()
@@ -1486,7 +1699,7 @@ def cmd_meter(link: Link, args, second=None) -> int:
             if rs[2] == 1:
                 d = decode_meter_event(frame, rs[24:64], func)
                 print("%9.3f s  %-14s %-10s raw %s  state %s" % (
-                    tick / 1000.0, meter_text(d), METER_FUNCTIONS.get(func, "func 0x%02X" % func),
+                    tick / 1000.0, meter_text(d), meter_function_name(func, rs[24:64]),
                     frame.hex(" "), rs[24:64].hex()))
             else:
                 print("%9.3f s  echo    %-10s raw %s" % (
@@ -1595,6 +1808,13 @@ def main(argv=None, transport=None) -> int:
     p = sub.add_parser("dump-cal", help="save the 4 KB settings/calibration page (0x08006000)")
     p.add_argument("out", type=Path)
     p.set_defaults(fn=cmd_dump_cal)
+    p = sub.add_parser("response", help="CH2 over CH1 at each tone of a multitone, from records saved by `scope` (no device needed)")
+    p.add_argument("folder", type=Path, help="records of both channels: CH1 on the input, CH2 on the output")
+    p.add_argument("--f0", type=float, required=True, help="the generator's frequency, in Hz")
+    p.add_argument("--orders", default="1,2,3,5,8,13,21", help="the tones, as multiples of --f0 (default 1,2,3,5,8,13,21)")
+    p.add_argument("--base", type=Path, help="records of the same signal on both channels, to divide by")
+    p.add_argument("--lowpass", type=float, metavar="OHMS", help="fit the capacitor of a series-R, shunt-C low-pass with this R")
+    p.set_defaults(fn=cmd_response, offline=True)
     p = sub.add_parser("cal-info", help="describe a saved dump-cal file, or compare two (no device needed)")
     p.add_argument("files", type=Path, nargs="+", metavar="FILE")
     p.set_defaults(fn=cmd_cal_info, offline=True)

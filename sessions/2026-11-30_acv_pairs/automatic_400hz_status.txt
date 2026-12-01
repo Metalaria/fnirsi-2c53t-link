@@ -1,0 +1,12 @@
+system mode  1 (multimeter)
+generator    Sine Wave (index 0), 400Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000090010000321e
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0101060009d3000000000000000000000000000003020001000000002d000000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   0Hz, period 0s, duty +0.00 % / -0.00 %, width +0s / -0s, Vmax 0V, Vmin 0V, Vpp 0V, Amp 0V, Vrms 0V, Avg 0V
+     words    0 0 0 0 0 0 0 0 0 0 0 0
+  CH2 shown   0Hz, period 0s, duty +0.00 % / -0.00 %, width +0s / -0s, Vmax 0V, Vmin 0V, Vpp 0V, Amp 0V, Vrms 0V, Avg 0V
+     words    0 0 0 0 0 0 0 0 0 0 0 0
+meter        menu 0 (Automatic), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 1.5050 V
+  buzzer     the meter chip's tone reaches the buzzer (stock's gate on menu and variant)
+  boxes      MAX empty (unit code 1: V), MEAN empty (unit code 0: mV), MIN empty (unit code 0: mV)
+     state    e306000000000101d7a3c03f040001010100ab0c0000000000000000000000000000c07f0000c07f0000c07f040204010000010000000000

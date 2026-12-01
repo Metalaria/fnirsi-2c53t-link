@@ -186,13 +186,13 @@ LOG = Path(__file__).resolve().parent.parent / "sessions" / "2026-11-30_brymen" 
 PACKET_LINE = re.compile(r"\s*([\d.]+) s  ((?:[0-9a-f]{2} ){23}[0-9a-f]{2})  (.*)")
 
 
-def log_runs() -> list:
-    """Each run of the log: a list of (step id, [(tick, packet, text printed then), ...])."""
+def log_runs(log: Path = None) -> list:
+    """Each run of a log: a list of (step id, [(tick, packet, text printed then), ...])."""
     runs = []
-    for run in re.split(r"(?m)^bu86x     ", LOG.read_text(encoding="utf-8")):
+    for run in re.split(r"(?m)^bu86x     ", (log or LOG).read_text(encoding="utf-8")):
         steps = []
         for line in run.split("\n"):
-            m = re.match(r"step\s+\d+/75\s+(\S+)", line)
+            m = re.match(r"step\s+\d+/\d+\s+(\S+)", line)
             if m:
                 steps.append((m.group(1), []))
                 continue
@@ -493,6 +493,108 @@ d = bu86x.decode_packet(pointed)["main"]
 check("a display with a point and no digit is not printed as a reading",
       bu86x.reading_text(pointed) == "no digits MOhm" and d["text"] == "." and d["value"] is None and not d["overload"]
       and bu86x.reading_text(step["C01"][0]) == ".0L MOhm")
+
+# The second log of the Brymen, 2026-11-30 (sessions/2026-11-30_brymen/bm869s_doubts.txt).
+doubt_runs = log_runs(LOG.parent / "bm869s_doubts.txt")
+doubt = {name: [p for _, p, _ in packets] for name, packets in doubt_runs[0]}
+doubt_ticks = {name: [t for t, _, _ in packets] for name, packets in doubt_runs[0]}
+
+
+def shown(name: str) -> dict:
+    return count(bu86x.reading_text(p) for p in doubt[name])
+
+
+check("second Brymen log: one run of sixteen steps, six packets at each, all with the published layout and printed as now",
+      len(doubt_runs) == 1 and len(doubt) == 16 and all(len(v) == 6 for v in doubt.values())
+      and all(bu86x.packet_valid(p) and bu86x.packet_text(p) == text for _, packets in doubt_runs[0] for _, p, text in packets))
+check("second Brymen log: DC volts alone on 0 V, 3.3259 V and 5.0672 to 5.0673 V",
+      all(abs(bu86x.decode_packet(p)["main"]["value"]) <= 0.00031 for p in doubt["D01"]) and shown("D02") == {"3.3259 V DC": 6}
+      and shown("D03") == {"5.0672 V DC": 1, "5.0673 V DC": 5})
+six = [bu86x.decode_packet(p)["main"] for p in doubt["D04"]]
+check("second Brymen log: the triangle held gives six digits, the sixth in byte 8 beside the V, and nothing else changes",
+      [d["text"] for d in six] == ["5.06888", "5.06921", "5.06921", "5.06921", "5.06920", "5.06919"]
+      and all(d["unit"] == "V" and d["dc"] for d in six) and all(p[8] & 0x01 and p[8] & 0xFE for p in doubt["D04"])
+      and all(p[8] == 0x01 for n in ("D01", "D02", "D03", "D05", "D07") for p in doubt[n])
+      and {p[:3] + p[9:] for p in doubt["D04"]} == {p[:3] + p[9:] for p in doubt["D03"]}
+      and round((doubt_ticks["D04"][-1] - doubt_ticks["D04"][0]) / 5, 2) == 0.19)
+check("second Brymen log: held again, five digits; in the first log the other display had AC volts and the button changed nothing",
+      all(len(bu86x.decode_packet(p)["main"]["text"]) == 6 for p in doubt["D05"])
+      and all(bu86x.reading_text(p).endswith("V AC") and len(bu86x.decode_packet(p)["main"]["text"]) == 6 for n in ("B10", "B11") for p in step[n]))
+check("second Brymen log: RANGE in temperature goes round four states, the same four as the first log beginning at the second",
+      [({p[2] for p in doubt[n]}, {bu86x.packet_text(p).endswith('second "----"') for p in doubt[n]}) for n in ("F01", "F02", "F03", "F04", "F05")]
+      == [({0x0E}, {True}), ({0x02}, {False}), ({0x08}, {False}), ({0x02}, {True}), ({0x0E}, {True})]
+      and len({bu86x.reading_text(p) for n in ("F01", "F05") for p in doubt[n]}) == 1)
+check("second Brymen log: byte 20 is zero at 0 V and 3.3 V, 0xEF on 5 V in DC volts alone, zero with AC on the other display",
+      {p[20] for n in ("D01", "D02", "D06") for p in doubt[n]} == {0} and {p[20] for n in ("D03", "D04", "D05", "D07") for p in doubt[n]} == {0xEF}
+      and min(bu86x.decode_packet(p)["main"]["value"] for n in ("D03", "D04", "D05", "D07") for p in doubt[n]) == 5.054
+      and max(bu86x.decode_packet(p)["main"]["value"] for n in ("D03", "D04", "D05", "D07") for p in doubt[n]) == 5.0694
+      and all(q.endswith("V AC") for p in doubt["D06"] for q in [bu86x.reading_text(p)]))
+check("second Brymen log: bit 0x20 of byte 2 in three of the six packets at 0 V and in no other of DC volts alone",
+      sum(1 for p in doubt["D01"] if p[2] & 0x20) == 3 and not any(p[2] & 0x20 for n in ("D02", "D03", "D04", "D05", "D07") for p in doubt[n]))
+check("second Brymen log: the steps written for resistance were taken in continuity: 0.L apart with byte 20 at 0xFF, 0.08 to 0.10 Ohm touching",
+      all(shown(n) == {"0.L Ohm [continuity]": 6} and {p[20] for p in doubt[n]} == {0xFF} and {p[1] for p in doubt[n]} == {0} for n in ("E01", "E02", "E03"))
+      and set(shown("E04")) == {"000.08 Ohm [continuity]", "000.09 Ohm [continuity]", "000.10 Ohm [continuity]"} and {p[20] for p in doubt["E04"]} == {0})
+
+# AC voltage on the two meters at once, 2026-11-30 (sessions/2026-11-30_acv_pairs).
+PAIRS = PAIRS.parent / "2026-11-30_acv_pairs"
+acv = {n: pair("pair_acv_%s.txt" % n) for n in ("20hz", "50hz", "400hz", "1khz")}
+
+
+def volts(frames) -> list:
+    return [float(t.split()[0]) for t, _, _, _ in frames]
+
+
+def hertz(frames) -> dict:
+    return count(int(t.split()[2][:-2]) for t, _, _, _ in frames)
+
+
+check("AC V pairs: 120 frames in AC V and 104 or 105 packets in each, every line as the tools read its bytes now",
+      [(len(f), len(p)) for f, p, _ in acv.values()] == [(120, 105), (120, 105), (120, 104), (120, 104)]
+      and all(fn == "AC V" and state[5:7] == b"\x01\x02" and fnlink.meter_text(fnlink.decode_meter_event(frame, state, 0x0D)) == text
+              for frames, _, _ in acv.values() for text, fn, frame, state in frames)
+      and all(bu86x.second_meter_line(p) == l for _, packets, _ in acv.values() for l, p in packets))
+check("AC V pairs: the 2C53T reads 1.0373-1.0375, 1.0513-1.0517, 1.0531 and 1.0468-1.0470 V, with 20 (19 twice), 50, 400 and 1000 Hz",
+      [(min(volts(f)), max(volts(f))) for f, _, _ in acv.values()] == [(1.0373, 1.0375), (1.0513, 1.0517), (1.0531, 1.0531), (1.0468, 1.047)]
+      and [hertz(f) for f, _, _ in acv.values()] == [{20: 118, 19: 2}, {50: 120}, {400: 120}, {1000: 120}])
+check("AC V pairs: the Brymen reads 1.0486-1.0487, 1.0517-1.0521, 1.0526-1.0527 and 1.0522-1.0523 V, its other display the frequency",
+      [sorted(set(mains(p)))[::len(set(mains(p))) - 1] for _, p, _ in acv.values()]
+      == [["1.0486 V AC", "1.0487 V AC"], ["1.0517 V AC", "1.0521 V AC"], ["1.0526 V AC", "1.0527 V AC"], ["1.0522 V AC", "1.0523 V AC"]]
+      and [set(seconds(p)) for _, p, _ in acv.values()] == [{"20.00 Hz"}, {"50.00 Hz"}, {"400.0 Hz"}, {"1.000 kHz"}])
+
+
+def against(name: str) -> tuple:
+    """Stock's reading against the Brymen's, in percent: the lowest and the highest any frame and packet of a log give."""
+    frames, packets, _ = acv[name]
+    brymen = [bu86x.decode_packet(p)["main"]["value"] for _, p in packets]
+    return round((min(volts(frames)) / max(brymen) - 1) * 100, 2), round((max(volts(frames)) / min(brymen) - 1) * 100, 2)
+
+
+check("AC V pairs: stock is 1.06 to 1.09 % lower at 20 Hz, 0 to 0.08 % lower at 50 Hz, 0.04 to 0.05 % higher at 400 Hz, 0.49 to 0.52 % lower at 1 kHz",
+      [against(n) for n in acv] == [(-1.09, -1.06), (-0.08, 0.0), (0.04, 0.05), (-0.52, -0.49)], str([against(n) for n in acv]))
+brymen = {n: [bu86x.decode_packet(p)["main"]["value"] for _, p in acv[n][1]] for n in acv}
+upper = [v for n in ("50hz", "400hz", "1khz") for v in brymen[n]]
+check("AC V pairs: the Brymen's readings from 50 Hz to 1 kHz are within 1 mV, at 20 Hz 3 to 4 mV lower; stock's move by 16 mV",
+      round((max(upper) - min(upper)) * 1e4) == 10 and round((min(upper) - max(brymen["20hz"])) * 1e4) == 30
+      and round((max(upper) - min(brymen["20hz"])) * 1e4) == 41
+      and round((max(v for f, _, _ in acv.values() for v in volts(f)) - min(v for f, _, _ in acv.values() for v in volts(f))) * 1e4) == 158)
+check("AC V pairs: status at 20 Hz and at 1 kHz says Sine Wave, 3.0 V and AC voltage",
+      all("generator    Sine Wave (index 0), %s, duty 50 %%, 3.0 V" % hz in (PAIRS / ("status_%s.txt" % n)).read_text()
+          and "meter        menu 1 (voltage), measuring 2 (AC Voltage)" in (PAIRS / ("status_%s.txt" % n)).read_text()
+          for n, hz in (("20hz", "20Hz"), ("1khz", "1kHz"))))
+frames, packets, _ = pair("automatic_400hz.txt")
+check("Automatic at 400 Hz: 120 frames of 1.5050 to 1.5052 V with the menu on Automatic, DC being measured and the word of AC V in the log",
+      len(frames) == 120 and {state[5:7] for _, _, _, state in frames} == {b"\x00\x01"} and {fn for _, fn, _, _ in frames} == {"AC V"}
+      and {t.split()[2] for t, _, _, _ in frames} == {"3243Hz"} and (min(volts(frames)), max(volts(frames))) == (1.505, 1.5052)
+      and {frame[10:12] for _, _, frame, _ in frames} == {b"\x01\x27"} and {state[18:20] for _, _, _, state in frames} == {b"\xab\x0c"}
+      and "menu 0 (Automatic), measuring 1 (DC Voltage)" in (PAIRS / "automatic_400hz_status.txt").read_text()
+      and set(mains(packets)) == {"1.0525 V AC", "1.0526 V AC", "1.0527 V AC"} and set(seconds(packets)) == {"400.0 Hz"})
+text, _, frame, state = frames[0]
+d = fnlink.decode_meter_event(frame, state, 0x0D)
+check("Automatic at 400 Hz: from the same bytes, no frequency and the name Auto; AC V keeps its frequency and its name",
+      d["frequency_hz"] is None and fnlink.meter_text(d) == "1.5051 V" and fnlink.meter_function_name(0x0D, state) == "Auto"
+      and fnlink.meter_function_name(0x0D, acv["400hz"][0][0][3]) == "AC V" and fnlink.meter_function_name(0x0D) == "AC V"
+      and fnlink.meter_function_name(0x55, acv["400hz"][0][0][3]) == "func 0x55"
+      and fnlink.decode_meter_event(acv["400hz"][0][0][2], acv["400hz"][0][0][3], 0x0D)["frequency_hz"] == 400)
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

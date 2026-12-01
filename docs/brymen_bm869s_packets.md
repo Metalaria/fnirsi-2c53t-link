@@ -73,7 +73,7 @@ with a bit that layout names; the others are from the log alone.
 | 1, `0x10` | the DC and AC+DC functions of volts, millivolts, milliamperes and microamperes | DC, published |
 | 1, `0x20`, `0x40`, `0x80` | all three after REC and after a second press of REC (B14, B15); `0x20` alone after the third (B16) and `0x40` alone after the fourth (B17); `0x20`, `0x40`, `0x20` after CREST and each further press (B19 to B21) | MAX, MIN, AVG, published |
 | 2, `0x01` | the AC and AC+DC functions | AC, published |
-| 2, `0x02`, `0x04`, `0x08` | the temperature position only: `0x02` at first; `0x08` after one press of RANGE; `0x02` with the secondary display showing `----` after two; all three, with the secondary display, after three | the app tests `0x0a` for "temperature" |
+| 2, `0x02`, `0x04`, `0x08` | the temperature position only: `0x02` at first; `0x08` after one press of RANGE; `0x02` with the secondary display showing `----` after two; all three, with the secondary display, after three; a fourth press goes back to the first (the second log, below) | the app tests `0x0a` for "temperature" |
 | 2, `0x10` | every packet of sixteen steps: AC V with Hz (VFD and V~), DC V alone, DC mV alone, AC mV with Hz, ohms and continuity, AC mA and AC µA with Hz, DC mA with %, DC µA alone | not established |
 | 2, `0x20` | only together with `0x10`, in the four DC steps of that list: all six packets of DC mV alone and of DC µA alone (both reading -000.02), the first packet of DC V alone, and four of the six of DC mA with %, where it changes from packet to packet with the reading at zero or one count from it | not established |
 | 2, `0x40` | every packet of the three steps at the VFD position, and no other | not in the app's decoder, whose notes say the frame has no such mark |
@@ -90,7 +90,9 @@ with a bit that layout names; the others are from the log alone.
 - **RANGE**, five presses: the AUTO bit goes and the main display reads `0.000x`, `00.000`,
   `000.xx`, `0000.0` and `0.000x` again, four ranges and round. Held, AUTO comes back.
 - **The triangle (Δ)**: its bit, and a reading near zero; again, the bit goes. Held for a second,
-  twice (the guide's "500000"): no bit changed and the main display kept five digits.
+  twice (the guide's "500000"): no bit changed and the main display kept five digits. The other
+  display had AC volts on it; with that display blank the same button gives six digits (the
+  second log, below).
 - **HOLD**: its bit, and the six packets of the step are the same, the secondary display too.
 - **REC**: bit `0x02` of byte 1 with MAX, MIN and AVG all set; after a second press the same;
   then MAX alone, then MIN alone, the six packets of each of those two steps being the same;
@@ -167,8 +169,38 @@ DC marks for one packet of each of the six kinds among them. What they add to th
   0.19 s in AC mA with Hz, and one every 0.94 s (mA) and 0.98 s (volts) in the two functions with
   DC and AC together, as in the log above.
 
-## Not in this log
+## A second log for what was left open
+
+[`sessions/2026-11-30_brymen/bm869s_doubts.txt`](../sessions/2026-11-30_brymen/README.md):
+sixteen steps the same afternoon, six packets at each, 96 in all, every one with the
+published layout.
+
+- **Six digits.** In DC volts alone on 5 V, the triangle button held for more than a second
+  (step D04): the main display has six digits, `5.06921`, where it had `5.0673`. The sixth
+  is the cell of byte 8, whose bit 0 goes on being the V of the unit. No other byte changed:
+  no bit marks the mode, and a reading in it is told from one out of it by the sixth cell
+  not being blank. The packets came 0.19 s apart, as before, three in a row with the same
+  reading. Held again (D05): five digits. In the first log the same button held changed
+  nothing; the other display had AC volts on it there (steps B10 and B11), and here it was
+  blank.
+- **RANGE in temperature goes round four states.** As the log began (F01): bits `0x02`,
+  `0x04` and `0x08` of byte 2, with the secondary display showing `----`. One press: `0x02`
+  alone, the secondary display blank. Two: `0x08` alone, blank. Three: `0x02` with the
+  secondary display. Four: as it began. The first log has the same four in the same order,
+  beginning at the second.
+- **Byte 20** in DC volts alone: zero with the leads touching (D01) and on 3.3259 V (D02);
+  `0xEF` in all 24 packets on 5.054 to 5.0694 V (D03, D04, D05, D07), in five digits and in
+  six. With AC on the other display on the same 5 V (D06): zero. In continuity: `0xFF` with
+  the leads apart (E01 to E03), zero with them touching. Still not established.
+- **Bit `0x20` of byte 2** in DC volts alone with the leads touching (D01): set in three of
+  six packets, the readings being `0.0001` to `0.0003` V of either sign. It is in no packet
+  of the other steps of DC volts alone, at 3.3 and 5 V. Still not established.
+- **Continuity with the leads apart** reads `0.L` in all eighteen packets, on Ω with no
+  prefix. The display with a point and no digit of the section above did not come again:
+  the steps meant for it (E01 to E03) were taken in continuity, not in resistance.
+
+## Not in these logs
 
 A thermocouple in the temperature position; the A input; any reading large enough to move a
-range; a low battery; the 500000-count mode; the fourth press of RANGE in temperature and of
-REC; what the display itself showed at each step.
+range; a low battery; the six digits in any function but DC volts; the fourth press of REC;
+what the display itself showed at each step.
