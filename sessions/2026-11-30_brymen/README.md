@@ -20,4 +20,14 @@ volts; block C, the leads apart and touching in resistance, continuity and diode
 on the 5 V pin of an Arduino. No note was typed at any step, so what the display itself showed
 is not in the log beyond what the packets say.
 
-`test/test_bu86x.py` holds what the write-up says against this file.
+## What the first log left open, the same afternoon
+
+`bm869s_doubts.txt` is a second log of the same command with a guide of sixteen steps, written
+for what the first left open: DC volts alone at 0 V, 3.3 V and 5 V and the triangle button held
+(block D), the leads apart and touching (block E) and RANGE in the temperature position (block
+F). Again no note was typed.
+
+Steps E01 to E04 say "ohmios"; their packets have the continuity mark (byte 10, bit 0) and no
+AUTO, so the meter was in continuity. Step D07 says leads apart; its packets read 5.069 V.
+
+`test/test_bu86x.py` holds what the write-up says against both files.

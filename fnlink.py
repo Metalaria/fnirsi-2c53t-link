@@ -161,6 +161,7 @@ FIRMWARE_UNITS = {1: ("V", ""), 2: ("Ohm", ""), 3: ("Ohm", "k"), 4: ("Ohm", "M")
                   9: ("degC", ""), 11: ("A", "m"), 12: ("A", "")}
 PREFIX_SCALE = {"": 1.0, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "M": 1e6}
 FUNCTION_AC_V = 0x0D
+MEASURING_AC_VOLTAGE = 2    # state[6], see METER_MEASURING
 DISPLAY_COUNTS = 19999      # the display holds 4 1/2 digits
 # state[13]: what stock's own screen is showing
 SCREEN_NUMBER, SCREEN_OVERLOAD = 0, 2
@@ -199,8 +200,11 @@ def decode_meter_event(frame: bytes, state: bytes, function: int | None = None) 
                       readings should not be trusted.
       "hold"          HOLD is on: the frame is the live reading, the instrument's screen is frozen
       "held"          what that frozen screen shows (see held_screen), or None
-      "frequency_hz"  in AC V (function 0x0D) the frequency stock shows above the reading; None
-                      in any other function, where the state's number is stale."""
+      "frequency_hz"  in AC V (function 0x0D, with the state's own byte for what is being
+                      measured at 2, AC voltage) the frequency stock shows above the reading;
+                      None otherwise, where the state's number is stale. The function word
+                      alone is not enough: on 2026-11-30, with the menu on Automatic and a DC
+                      voltage being measured, the word was 0x0D in 120 frames."""
     d = decode_meter_frame(frame)
     firmware = FIRMWARE_UNITS.get(state[16]) if len(state) > 16 else None
     d["firmware_unit_code"] = state[16] if len(state) > 16 else None
@@ -209,8 +213,17 @@ def decode_meter_event(frame: bytes, state: bytes, function: int | None = None) 
     d["si"] = d["value"] * PREFIX_SCALE[d["prefix"]] if d["value"] is not None and d["unit"] else None
     d["hold"] = len(state) > 20 and state[20] == 1
     d["held"] = held_screen(state) if d["hold"] else None
-    d["frequency_hz"] = (state[18] | state[19] << 8) if function == FUNCTION_AC_V and len(state) > 19 else None
+    d["frequency_hz"] = (state[18] | state[19] << 8) if (
+        function == FUNCTION_AC_V and len(state) > 19 and state[6] == MEASURING_AC_VOLTAGE) else None
     return d
+
+
+def meter_function_name(function: int, state: bytes = b"") -> str:
+    """The name `meter` prints for a frame: that of the function word, or "Auto" while stock's
+    own state has the function menu on Automatic, whatever the word is (see decode_meter_event)."""
+    if len(state) > 5 and state[5] == 0:
+        return METER_FUNCTIONS[0x14]
+    return METER_FUNCTIONS.get(function, "func 0x%02X" % function)
 
 
 # ---------------------------------------------------------------- stock's RAM, read on request
@@ -1486,7 +1499,7 @@ def cmd_meter(link: Link, args, second=None) -> int:
             if rs[2] == 1:
                 d = decode_meter_event(frame, rs[24:64], func)
                 print("%9.3f s  %-14s %-10s raw %s  state %s" % (
-                    tick / 1000.0, meter_text(d), METER_FUNCTIONS.get(func, "func 0x%02X" % func),
+                    tick / 1000.0, meter_text(d), meter_function_name(func, rs[24:64]),
                     frame.hex(" "), rs[24:64].hex()))
             else:
                 print("%9.3f s  echo    %-10s raw %s" % (

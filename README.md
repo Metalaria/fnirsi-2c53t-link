@@ -333,7 +333,8 @@ python fnlink.py scope captures/                 # one file per record: 56 state
 ```
 
 `meter` prints the reading with its unit (`9.827 kOhm`, `1.028 uF`), in AC V the frequency
-stock shows (`2.349 V 49Hz`) and, while HOLD is on, what the instrument's frozen screen shows
+stock shows (`2.349 V 49Hz`; only while stock's own state says AC voltage is what is being
+measured, and with `Auto` for the function while its menu is on Automatic) and, while HOLD is on, what the instrument's frozen screen shows
 next to the live reading (`0.0003 V HOLD:-0.0005V`). A `~` marks the frame or two around a
 change of function or of range, when the display and stock's own unit do not agree yet. `scope` saves
 each record raw and prints its settings and measurements
@@ -455,7 +456,9 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   sends in each of its functions, from a log of 75 steps. `fnlink.py meter --second-meter`
   logs it between the 2C53T's frames; the first four comparisons taken that way, a voltage
   and three currents, are in
-  [`sessions/2026-11-30_two_meters/`](sessions/2026-11-30_two_meters/README.md).
+  [`sessions/2026-11-30_two_meters/`](sessions/2026-11-30_two_meters/README.md), and AC
+  voltage at 20 Hz, 50 Hz, 400 Hz and 1 kHz in
+  [`sessions/2026-11-30_acv_pairs/`](sessions/2026-11-30_acv_pairs/README.md).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety

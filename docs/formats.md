@@ -73,6 +73,12 @@ order.
 The function word is the order stock has just sent, so it changes one frame ahead of the
 display.
 
+It is not always the function being measured. On 2026-11-30, with the menu on Automatic
+(state offset 5 at 0) and a DC voltage being measured (offset 6 at 1), the word was `0x0D`
+in all 120 frames of a capture
+([`sessions/2026-11-30_acv_pairs/`](../sessions/2026-11-30_acv_pairs/README.md)). Take the
+function from the state's offsets 5 and 6, and the frequency of AC V only while offset 6 is 2.
+
 ### Stock's own state (checked unless noted)
 
 Offsets are into the 40 state bytes (add `0x20001020` for the address).
@@ -86,7 +92,7 @@ Offsets are into the 40 state bytes (add `0x20001020` for the address).
 | 13 | what the screen shows: 0 a number, 1 "Auto" waiting, 2 overload, 3 blank |
 | 14 | the variant inside the menu entry of offset 5: 1 or 2 (DC / AC, diode / continuity), 0 in Auto. Read in all twelve functions on 2026-11-25 |
 | 16 | unit code: 1 V, 2 Ω, 3 kΩ, 4 MΩ, 5 nF, 6 µF, 9 °C, 11 mA, 12 A; `0xFF` none |
-| 18–19 | in AC V: the frequency in Hz, 16 bits, a frame behind the frame's byte 11. Stale in the other functions |
+| 18–19 | in AC V: the frequency in Hz, 16 bits, a frame behind the frame's byte 11. Stale in the other functions, and while offset 6 is not 2 whatever the function word says (below) |
 | 20 | 1 while HOLD is on |
 | 32–35, 36–39 | the MAX and MEAN boxes of the screen, as floats. MEAN is (MAX + MIN) / 2, not an average |
 

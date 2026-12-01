@@ -1233,6 +1233,44 @@ state are zero. The Brymen had its frequency on its other display in this functi
 that display read `0.000` Hz in all 207 packets of the two captures and in the fifteen
 taken alone, with the generator set to 50 Hz.
 
+## AC voltage with the two meters logged together, 2026-11-30
+
+The table of 2026-11-27 above has the Brymen's figure as the owner read it on its display,
+to four digits. Here both meters were logged at once with `fnlink.py meter --second-meter
+--count 120`, the generator's sine of 3.0 V going through the 1 kΩ resistor of the current
+pairs and both meters measuring between the resistor's other end and the generator's
+ground: [`sessions/2026-11-30_acv_pairs/`](../sessions/2026-11-30_acv_pairs/README.md).
+
+| Generator | Stock's reading, 120 frames | Frequency in stock's frames | Brymen, from its packets | Brymen's other display | Stock against the Brymen |
+|---|---|---|---|---|---|
+| 20 Hz | 1.0373 to 1.0375 V | 20 in 118, 19 in 2 | 1.0486 and 1.0487 V, 105 packets | 20.00 Hz | 1.06 to 1.09 % lower |
+| 50 Hz | 1.0513 to 1.0517 V | 50 | 1.0517 to 1.0521 V, 105 | 50.00 Hz | from the same to 0.08 % lower |
+| 400 Hz | 1.0531 V in all | 400 | 1.0526 and 1.0527 V, 104 | 400.0 Hz | 0.04 to 0.05 % higher |
+| 1 kHz | 1.0468 to 1.0470 V | 1000 | 1.0522 and 1.0523 V, 104 | 1.000 kHz | 0.49 to 0.52 % lower |
+
+The generator's frequency is `status`'s for 20 Hz and 1 kHz; no `status` was kept for the
+other two captures, where it is what both meters show. The Brymen's readings at 50 Hz, 400 Hz and 1 kHz are within 1 mV of each other, and at
+20 Hz 3 to 4 mV lower; stock's reading moves by 16 mV over the four. In voltage the Brymen's frequency display follows the generator; in
+AC current, the same morning, it read `0.000` Hz.
+
+### Automatic deciding for DC, and a word that said AC V
+
+A first capture at 400 Hz was taken with the function menu on Automatic:
+`automatic_400hz.txt` and the `status` read with it. Stock was measuring a DC voltage
+(state byte 5 at 0, Automatic; byte 6 at 1, DC voltage; `status` says the same) and showed
+1.5050 to 1.5052 V in all 120 frames, while the Brymen, in AC volts on the same two
+points, read 1.0525 to 1.0527 V at 400.0 Hz. 1.505 V is half of the 3.0 V the
+generator was set to.
+
+In those 120 frames the function word of the event, the last command stock sent to the
+meter chip, is `0x0D`, the word of AC V, and bytes 10 and 11 of the frame are `01 27` and
+bytes 18 and 19 of the state `AB 0C` (3243), the same in every frame. `fnlink.py meter`
+went by the word alone and printed them as `1.5051 V 3243Hz  AC V`. It now gives a
+frequency only when the state's byte 6 says AC voltage as well, and prints `Auto` for the
+function while the state's byte 5 is 0; `decode_meter_event` and `meter_function_name` are
+where. In every other log of this repository the word and the state's byte 6 agree. How
+the instrument came to have that word with the menu on Automatic was not looked into.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag
