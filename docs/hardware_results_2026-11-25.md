@@ -1455,6 +1455,35 @@ explain. (The first look at the pulses fitted a single-pole low-pass at 5.25 kHz
 the tones show the response is not that shape, falling to 5 % at 10 kHz where a single pole
 would leave 46 %.)
 
+## The meters' inputs, 2026-12-02
+
+How much each meter loads what it measures, from the meters themselves, with nothing but
+their leads and two crocodile leads:
+[`sessions/2026-12-02_inputs/`](../sessions/2026-12-02_inputs/README.md).
+
+**Stock in AC voltage is 11.1 MOhm.** The Brymen BM869s in ohms across stock's input reads
+11.0 to 11.3 MOhm in 86 of 102 readings, median 11.14 MOhm; stock shows 0.0000 V in 113 of
+its 117 frames meanwhile.
+A resistance read with a DC current: the input is not only a capacitor.
+
+**Stock in DC voltage is what the Brymen is, within 1.5 %.** In ohms the Brymen found no
+steady value on it (17.7 to 50.0 MOhm, and over range in 30 packets of 102). In series the
+two do: across the generator's DC output, 0.5 to 2.9 V in seven levels, each meter shows
+half, stock's mean over the Brymen's being 1.007, 1.004, 1.001, 1.008, 1.014, 0.991 and
+1.014, and the two together -1.03 to +0.47 % from what the generator gives. The Brymen's
+[manual](https://www.manualslib.com/manual/1367679/Brymen-Bm867s.html?page=19) gives its DC input as 10 MOhm. No reading in that log stays still,
+spanning 1.5 to 21.5 % of itself within a step: the point between two inputs of 10 MOhm picks up the mains, and
+with both meters turned to AC volts on the same circuit they show 0.6 to 3.2 V at 50 Hz.
+That is as far as this goes without a capacitor across one of them.
+
+**After a step neither meter lags.** The staircase of 2026-12-01 left both meters moving 1
+to 2 mV for 3 to 4 s after each step and could not say whose that was. The DC sweeps of
+this day step the generator alone, with no capacitor and no Arduino: from 1 s after a table
+is written neither meter is further than 0.1 mV from where it ends, in the middle step of
+the 55 of `dc.txt` (50 mV a step) and of the 68 of `dc_range.txt` (20 mV), and in each of
+the four of `dc_check.txt` (745 mV). The tail belonged to the staircase's source, its
+capacitor or the board, not to the meters.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag
