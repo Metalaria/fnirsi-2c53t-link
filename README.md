@@ -389,16 +389,22 @@ at a stretch, up and down. `sweep amplitude` stores a sine at a tenth, two tenth
 full scale. `sweep crest` stores a sine and then pulses of 50, 20, 10, 5, 3, 2 and 1 samples
 of the hundred whose height keeps the sine's RMS (0.296 V at 3.0 V of amplitude), crest
 factors of 1 to 9.95. It refuses to start unless the instrument is on its multimeter, in DC
-voltage for `dc` and AC voltage for the other two, and the generator on the entry of its
+voltage for `dc` and AC voltage for the others, and the generator on the entry of its
 list that plays what the link sends; it reads every table back. The log (`--out`) is
 `meter`'s, with a line before each step that says what the table holds. Each step lasts 6 s
 (`dc`) or 8 s and the readings of its last 2.5 s are the ones kept. What it prints at the
 end, and `sweep-read` from the log alone: each step on both meters and their difference;
 for `dc`, the line through the second meter's readings against the table (volts a count,
 the offset, the worst step) and where the 2C53T's display changes range, going up and coming
-down; for the other two, each meter's volts for a count of the table's RMS at every step
-against the sine's. `test/test_sweep.py` runs the three on a stand-in for the instrument
-(`test/meterbuild.py`). It has not been run on the instrument yet.
+down; for the others, each meter's volts for a count of the table's RMS at every step
+against the sine's. `sweep tones` stores a full-scale sine of 1, 2, 3, 4, 5, 7 and 10
+periods, that many times the frequency set on the generator, to see how each meter follows
+it upwards. A step in which a meter's kept readings do not stay still (a lead that lost
+its contact for a moment, a meter that had not arrived) is marked `~` and takes no part in
+what is concluded. `test/test_sweep.py` runs them on a stand-in for the instrument
+(`test/meterbuild.py`) and holds the figures of the sweeps taken on the unit on 2026-12-02
+([`sessions/2026-12-02_sweep/`](sessions/2026-12-02_sweep/README.md)); `tones` has not been
+run on it yet.
 
 `current-check` is for the moment before a multimeter goes into a circuit as an ammeter: put
 across a source instead of in series with its load, it is a short circuit through the meter. It
@@ -559,6 +565,14 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   BM869s on its range of three decimals and 0.01 to 0.11 % over it on its range of four,
   and it reads 1.87 V on one range coming down and on the other going up
   ([`sessions/2026-12-01_staircase/`](sessions/2026-12-01_staircase/README.md)).
+- The generator as a source set over the link (`fnlink.py sweep`), a Brymen BM869s beside
+  stock's meter: a flat table is a DC voltage, 0.8010 mV a count over 61 levels with none
+  further than 0.27 mV from the line; stock's DC display goes to three decimals past
+  1.983 V going up and back to four past 1.801 V coming down; a 50 Hz sine from 0.105 to
+  1.05 V is read by stock within 0.12 % of the table's RMS; pulses of the sine's RMS are
+  read 0.26 % low at a crest factor of 1 and 7.92 % low at 9.95, which is also what a
+  low-pass at 5.25 kHz would do to them
+  ([`sessions/2026-12-02_sweep/`](sessions/2026-12-02_sweep/README.md)).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety

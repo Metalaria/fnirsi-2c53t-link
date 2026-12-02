@@ -63,6 +63,11 @@ check("crest: a sine, pulses of 50, 20, 10, 5, 3, 2 and 1 samples and the sine a
 check("crest: the crest factors are 1.41, 1, 2, 3, 4.36, 5.69, 7 and 9.95",
       [round(shape(s)["crest"], 2) for _, s in crest[:8]] == [1.41, 1.0, 2.0, 3.0, 4.36, 5.69, 7.0, 9.95],
       str([round(shape(s)["crest"], 2) for _, s in crest]))
+tones = fnlink.sweep_tables("tones", 30)
+check("tones: a full-scale sine of 1, 2, 3, 4, 5, 7 and 10 periods and of 1 again, all of the RMS of the first within 0.01 %",
+      [label for label, _ in tones] == ["sine, 1 period"] + ["sine, %d periods" % n for n in (2, 3, 4, 5, 7, 10)] + ["sine, 1 period"]
+      and all(abs(shape(s)["rms"] / shape(tones[0][1])["rms"] - 1) < 1e-4 for _, s in tones) and tones[0][1] == amp[-1][1]
+      and sum(1 for a, b in zip(tones[6][1], tones[6][1][1:] + tones[6][1][:1]) if a < 2047 <= b) == 10, str([round(shape(s)["rms"], 2) for _, s in tones]))
 check("the tables are refused when they cannot be made: no amplitude, a level out of reach, one step, an unknown kind",
       "amplitude is 0 V" in refused(lambda: fnlink.sweep_tables("dc", 0)) and "from 0.016 to 2.993 V" in refused(lambda: fnlink.sweep_tables("dc", 30, high=3.2))
       and "two steps or more" in refused(lambda: fnlink.sweep_tables("dc", 30, points=1))
@@ -160,6 +165,23 @@ with tempfile.TemporaryDirectory() as tmp:
     check("without a second meter the steps have stock's readings alone and the output's line is by the 2C53T",
           rc == 0 and any("by the 2C53T, 0.79" in l for l in said) and not any(l.startswith("difference") for l in said)
           and all("none" in l for l in said if l[:6].strip().isdigit()), "\n".join(said))
+    rc, said, bench = run("tones", tmp / "tones.txt")
+    check("tones on the bench: eight steps, all against the first",
+          rc == 0 and bench.writes == 8 and any(l.startswith("2C53T        0.8000 mV for a count of rms at step 1;") for l in said), "\n".join(said[-3:]))
+    # ---- a lead that loses its contact for a moment
+    rc, said, bench = run("dc", tmp / "lost.txt", bench=Bench(lost=range(138, 141)), points=9)
+    rows = [l for l in said if l[:6].strip().isdigit()]
+    clean = run("dc", tmp / "clean.txt", points=9)[1]
+    check("three frames without contact in what is kept of step 4: the step is marked on the 2C53T's side and named, and has no difference",
+          rc == 0 and "%" not in rows[3] and ") ~" in rows[3].split(" V ")[1] and not any("~" in l for l in rows[:3] + rows[4:])
+          and any(l.startswith("moving       ~") and l.endswith("step 4: left out of what follows") for l in said), "\n".join(said[-16:]))
+    check("... and what follows from the steps is what the other eight say: the same output's line and range as without the loss",
+          [l for l in said if l.startswith(("the output", "range"))] == [l for l in clean if l.startswith(("the output", "range"))]
+          and any("over the 8 steps" in l for l in said) and any("over the 9 steps" in l for l in clean))
+    with redirect_stdout(io.StringIO()):
+        fnlink.main(["sweep-read", str(tmp / "lost.txt"), "--csv", str(tmp / "lost.csv")])
+    check("the file says which meter moved, step by step",
+          [r.split(",")[-1] for r in (tmp / "lost.csv").read_text().splitlines()] == ["moving", "", "", "", "2C53T", "", "", "", "", ""])
     errors = io.StringIO()
     old, sys.stderr = sys.stderr, errors
     try:
@@ -167,6 +189,69 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         sys.stderr = old
     check("sweep-read refuses a log that `sweep` did not write", rc == 2 and "has no step written by `sweep`" in errors.getvalue())
+
+# ---- the sweeps taken on the unit on 2026-12-02
+SWEPT = ROOT / "sessions" / "2026-12-02_sweep"
+
+
+def told(name: str) -> list:
+    return fnlink.sweep_lines(*fnlink.read_sweep_log(SWEPT / name))[0]
+
+
+def line(lines: list, start: str) -> str:
+    return next((l for l in lines if l.startswith(start)), "")
+
+
+said = told("dc_check.txt")
+check("the first sweep on the unit: a flat table is a steady voltage, five levels, 0.8015 mV a count by the second meter",
+      len([l for l in said if l[:6].strip().isdigit()]) == 5 and "0.8015 mV a count of the table and -0.67 mV at none; no step further than 0.16 mV" in line(said, "the output")
+      and " 0.0153 V (16)" in said[2] and " 2.997 V (16)" in said[6], "\n".join(said))
+said = told("dc_range.txt")
+check("1.5 to 2.2 V and back in steps of 20 mV: the display changes range past 1.9830 V going up and past 1.801 V coming down",
+      [l for l in said if l.startswith("range")] == ["range        4 decimals at 1.9830 V, 3 at 2.002 V, going up",
+                                                     "range        3 decimals at 1.801 V, 4 at 1.7831 V, going down"]
+      and line(said, "moving").endswith("steps 7, 58: left out of what follows")
+      and line(said, "difference") == "difference   -0.05 % to +0.07 % over the 69 steps above twenty counts with both meters"
+      and "0.8013 mV a count of the table and -0.63 mV at none; no step further than 0.30 mV" in line(said, "the output"), "\n".join(said[-5:]))
+kind, head, steps = fnlink.read_sweep_log(SWEPT / "dc_range.txt")
+low = [100 * (sum(r["si"] for r in s["stock"]) / len(s["stock"]) / (sum(r["si"] for r in s["second"]) / len(s["second"])) - 1)
+       for s in steps if s["n"] not in (7, 58) and fnlink._volts_decimals(s["stock"]) == 4]
+high = [100 * (sum(r["si"] for r in s["stock"]) / len(s["stock"]) / (sum(r["si"] for r in s["second"]) / len(s["second"])) - 1)
+        for s in steps if fnlink._volts_decimals(s["stock"]) == 3]
+check("... and on four decimals the 2C53T is +0.055 to +0.067 % over the second meter in 38 steps, on three -0.053 to +0.006 % in 31",
+      len(low) == 38 and round(min(low), 3) == 0.055 and round(max(low), 3) == 0.067 and len(high) == 31 and round(min(high), 3) == -0.053
+      and round(max(high), 3) == 0.006, "%d %.3f %.3f %d %.3f %.3f" % (len(low), min(low), max(low), len(high), min(high), max(high)))
+said = told("dc.txt")
+check("the whole reach in 61 levels: 0.8010 mV a count, no step 0.3 mV from the line; five steps with the 2C53T's lead loose are left out",
+      line(said, "moving").endswith("steps 1, 36, 38, 39, 40: left out of what follows")
+      and "0.8010 mV a count of the table and -0.73 mV at none; no step further than 0.27 mV" in line(said, "the output")
+      and line(said, "difference") == "difference   -0.05 % to +0.16 % over the 56 steps above twenty counts with both meters"
+      and not line(said, "range"), "\n".join(said[-4:]))
+said = told("amplitude_20s.txt")
+mine, other = line(said, "2C53T "), line(said, "second meter ")
+parts = [float(x.split(": ")[1].split(" %")[0]) for x in mine.split("against that, ")[1].split(", ")]
+check("a sine from a tenth of the full scale to all of it, 20 s a step: the 2C53T within -0.12 to +0.01 % of the table's RMS at all 16",
+      line(said, "moving").endswith("steps 17, 18: left out of what follows") and len(parts) == 16 and min(parts) == -0.12 and max(parts) == 0.01
+      and "0.7998 mV for a count of rms at step 10" in mine, mine)
+check("... the second meter 1.02 % under it at a tenth, going up and coming down alike, 0.60 % at two tenths, 0.26 % at four",
+      "0.8002 mV for a count of rms at step 10" in other and "1: -1.02 %, 2: -0.60 %, 3: -0.42 %, 4: -0.26 %" in other
+      and other.endswith("19: -1.02 %"), other)
+check("... and stock shows a frequency, 50 Hz, only at the full scale",
+      [l.split()[-2] for l in said if l[:6].strip().isdigit()] == ["0"] * 9 + ["50"] + ["0"] * 9)
+said = told("amplitude_8s.txt")
+check("at 8 s a step the second meter had not arrived at the two ends: both are marked",
+      line(said, "moving").endswith("steps 1, 19: left out of what follows") and "(13) ~" in said[2])
+said = told("crest.txt")
+check("pulses of one RMS: the 2C53T falls from the sine's reading by 0.26 % at a crest factor of 1 to 7.92 % at 9.95",
+      line(said, "2C53T ").endswith("2: -0.26 %, 3: -0.33 %, 4: -0.68 %, 5: -1.48 %, 6: -2.50 %, 7: -3.85 %, 8: -7.92 %, 9: +0.00 %")
+      and not line(said, "moving"), line(said, "2C53T "))
+check("... and the second meter stays within 0.32 % of it",
+      line(said, "second meter ").endswith("2: -0.05 %, 3: +0.21 %, 4: +0.30 %, 5: +0.27 %, 6: +0.20 %, 7: +0.10 %, 8: -0.32 %, 9: -0.03 %"),
+      line(said, "second meter "))
+said = told("crest_lead_lost.txt")
+check("the run before it, in which the 2C53T's lead lost its contact: six of the nine steps are marked, the last sine among them",
+      line(said, "moving").endswith("steps 2, 5, 6, 7, 8, 9: left out of what follows") and " 1.7453 V (15) ~" in said[10]
+      and line(said, "2C53T ").endswith("3: -0.33 %, 4: -0.68 %"), "\n".join(said[-4:]))
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

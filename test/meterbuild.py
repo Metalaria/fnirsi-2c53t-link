@@ -71,13 +71,13 @@ class Bench:
     it on the range of four decimals and STOCK_HIGH on that of three, goes to three decimals above 1.95 V and
     back to four below 1.75 V; in AC it loses STOCK_CREST of the reading for each unit of crest factor over a
     sine's and shows no frequency for a pulse narrower than five samples. Both meters arrive at a new level
-    with a time constant of 0.4 s."""
+    with a time constant of 0.4 s. At the frames in LOST stock's lead has no contact and it reads zero."""
     NAMES = ("Sinc", "Gauss", "Burst 10", "AM 80%", "USB Wave")
     NAMES_ADDR, TEXT_ADDR = 0x08030000, 0x08030100
 
     def __init__(self, measuring: int = 1, amplitude: int = 30, waveform: int = 17, mode: int = 1, features: int = 7,
                  offset: float = 0.0004, stock_low: float = 0.0006, stock_high: float = -0.0003, stock_crest: float = 0.004,
-                 frames_stop_after: int = 0):
+                 frames_stop_after: int = 0, lost=()):
         self.measuring, self.amplitude, self.waveform, self.mode, self.features = measuring, amplitude, waveform, mode, features
         self.offset, self.stock_low, self.stock_high, self.stock_crest = offset, stock_low, stock_high, stock_crest
         self.table = fnlink.wave_stored([2047] * 100, amplitude)
@@ -85,6 +85,7 @@ class Bench:
         self.shown = None                                   # what the meters have arrived at: (dc volts, ac volts)
         self.frames, self.frames_stop_after = 0, frames_stop_after
         self.writes = 0
+        self.lost = set(lost)                               # frames at which stock's lead is in the air: it reads nothing
 
     def output(self) -> tuple:
         s = fnlink.table_shape(self.table)
@@ -149,6 +150,8 @@ class Bench:
         self.frames += 1
         stock, self.second_volts, hz = self.readings()
         ac = self.measuring == 2
+        if self.frames in self.lost:
+            stock = 0.0
         f, st = frame(max(stock, 0.0), low=self.low if not ac else True, ac=ac, hz=50 if hz else 0)
         st = bytearray(st)
         st[6] = self.measuring

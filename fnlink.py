@@ -2384,10 +2384,12 @@ def cmd_pairs(args) -> int:
 # before each step that says what the table held, and `sweep-read` sums it up without the instrument.
 
 SWEEP_KEEP = 2.5            # seconds at the end of each step whose readings are kept
+SWEEP_STILL = (4, 0.002)    # ... and a meter is still in them if they span no more than 4 counts or 0.2 %
 SWEEP_COUNT_VOLTS = 0.0008  # a count of the table at the output (a Brymen BM869s on the sine, 2026-12-01)
-SWEEP_KINDS = ("dc", "amplitude", "crest")
+SWEEP_KINDS = ("dc", "amplitude", "crest", "tones")
 SWEEP_PULSES = (50, 20, 10, 5, 3, 2, 1)         # samples high out of 100
-SWEEP_HEAD = re.compile(r"^\s+sweep\s+(dc|amplitude|crest): (.*)$")
+SWEEP_TONES = (1, 2, 3, 4, 5, 7, 10)            # periods of a sine in the table
+SWEEP_HEAD = re.compile(r"^\s+sweep\s+(dc|amplitude|crest|tones): (.*)$")
 SWEEP_MARK = re.compile(r"^\s+sweep\s+step (\d+) of (\d+): (.*?); table (\d+) to (\d+), mean ([\d.]+), rms ([\d.]+)\s*$")
 
 
@@ -2398,7 +2400,9 @@ def sweep_tables(kind: str, amplitude: int, points: int = 0, low: float = None, 
     amplitude  a sine about mid scale at 1/POINTS, 2/POINTS ... of the full scale
     crest      a sine, then pulses of 50, 20, 10, 5, 3, 2 and 1 samples whose height keeps the sine's RMS,
                then the sine again
-    BACK adds the same steps in reverse after the last."""
+    tones      a full-scale sine of 1, 2, 3, 4, 5, 7 and 10 periods in the table, then of 1 again: that many
+               times the generator's frequency, all of one RMS
+    BACK adds the same steps in reverse after the last (dc and amplitude)."""
     if kind not in SWEEP_KINDS:
         raise LinkError("a sweep is one of: %s" % ", ".join(SWEEP_KINDS))
     amplitude = min(amplitude, WAVE_AMPLITUDE_MAX)
@@ -2424,6 +2428,11 @@ def sweep_tables(kind: str, amplitude: int, points: int = 0, low: float = None, 
         steps = [("sine at %d %%" % round(100 * k / points),
                   [int(round(half + half * k / points * math.sin(2 * math.pi * i / WAVE_POINTS))) for i in range(WAVE_POINTS)])
                  for k in range(1, points + 1)]
+    elif kind == "tones":
+        half = WAVE_FULL_SCALE / 2
+        steps = [("sine, %d period%s" % (n, "" if n == 1 else "s"),
+                  [int(round(half + half * math.sin(2 * math.pi * n * i / WAVE_POINTS))) for i in range(WAVE_POINTS)])
+                 for n in SWEEP_TONES + (1,)]
     else:
         rms = WAVE_FULL_SCALE * math.sqrt(0.01 * 0.99)             # of one sample at full scale
         a = rms * math.sqrt(2)
@@ -2434,7 +2443,7 @@ def sweep_tables(kind: str, amplitude: int, points: int = 0, low: float = None, 
             high_ = min(int(round(rms / math.sqrt(d * (1 - d)))), WAVE_FULL_SCALE)
             steps.append(("pulse of %d sample%s" % (wide, "" if wide == 1 else "s"), [high_] * wide + [0] * (WAVE_POINTS - wide)))
         steps.append(sine)
-    if back and kind != "crest":
+    if back and kind in ("dc", "amplitude"):
         steps += steps[-2::-1]
     return steps
 
@@ -2544,27 +2553,42 @@ def _volts_decimals(readings, default=None):
     return max(found, default=default)
 
 
+def _moving(readings) -> bool:
+    """These readings of one meter at one step do not stay still: a lead that lost its contact for a
+    moment, or a meter that had not arrived yet."""
+    if not readings:
+        return False
+    values = [r["si"] for r in readings]
+    count = 10.0 ** -_volts_decimals(readings)
+    return max(values) - min(values) > max(SWEEP_STILL[0] * count, SWEEP_STILL[1] * abs(sum(values) / len(values)))
+
+
 def sweep_lines(kind: str, head: str, steps: list) -> tuple:
     """(lines, rows) of what a sweep says: a line per step and what follows from them; a row per step for a
-    file, (n, label, low, high, mean, rms, stock, frames, second, packets)."""
+    file, (n, label, low, high, mean, rms, stock, frames, second, packets, moving). A step in which a meter's
+    kept readings do not stay still is marked with `~` after that meter and takes no part in what follows
+    from the steps; "moving" names the meter, or "both"."""
     lines = ["sweep        %s: %s" % (kind, head)]
-    rows, both = [], []
+    rows, both, still = [], [], []
     for st in steps:
         a = sum(r["si"] for r in st["stock"]) / len(st["stock"]) if st["stock"] else None
         b = sum(r["si"] for r in st["second"]) / len(st["second"]) if st["second"] else None
-        rows.append((st["n"], st["label"], st["low"], st["high"], st["mean"], st["rms"], a, len(st["stock"]), b, len(st["second"])))
+        moves = (_moving(st["stock"]), _moving(st["second"]))
+        rows.append((st["n"], st["label"], st["low"], st["high"], st["mean"], st["rms"], a, len(st["stock"]), b, len(st["second"]),
+                     {(True, True): "both", (True, False): "2C53T", (False, True): "second"}.get(moves, "")))
+        still.append(not any(moves))
     if kind == "dc":
         lines.append("%5s %6s  %-20s %-24s %s" % ("step", "table", "2C53T (frames)", "second meter (packets)", "2C53T against it"))
     else:
         lines.append("%5s %-20s %6s %8s  %-22s %-24s %-21s %s" % ("step", "table", "crest", "rms", "2C53T (frames)",
                                                                   "second meter (packets)", "2C53T against it", "shown"))
-    for st, row in zip(steps, rows):
-        n, label, low, high, mean, rms, a, na, b, nb = row
+    for st, row, quiet in zip(steps, rows, still):
+        n, label, low, high, mean, rms, a, na, b, nb, moving = row
         decimals = _volts_decimals(st["stock"], 4)
-        mine = "none" if a is None else "%.*f V (%d)" % (decimals, a, na)
-        other = "none" if b is None else "%.*f V (%d)" % (decimals + 1, b, nb)
+        mine = "none" if a is None else "%.*f V (%d)%s" % (decimals, a, na, " ~" if moving in ("2C53T", "both") else "")
+        other = "none" if b is None else "%.*f V (%d)%s" % (decimals + 1, b, nb, " ~" if moving in ("second", "both") else "")
         apart = ""
-        if a is not None and b is not None:
+        if a is not None and b is not None and quiet:
             apart = "%+.*f V" % (decimals + 1, a - b)
             if abs(b) > 20 * 10 ** -decimals:
                 apart += ", %+.2f %%" % (100 * (a / b - 1))
@@ -2576,10 +2600,16 @@ def sweep_lines(kind: str, head: str, steps: list) -> tuple:
             shown = Counter(r["extra"] for r in st["stock"] if r["extra"]).most_common(1)
             lines.append(("%5d %-20s %6.2f %8.2f  %-22s %-24s %-21s %s" % (n, label, crest, rms, mine, other, apart,
                                                                           shown[0][0] if shown else "")).rstrip())
+    if not all(still):
+        lines.append("moving       ~ a meter's readings did not stay still in what is kept of step%s %s: left out of what follows"
+                     % ("" if still.count(False) == 1 else "s", ", ".join(str(row[0]) for row, quiet in zip(rows, still) if not quiet)))
     if both:
         offs = [o for _, o in both]
         lines.append("difference   %+.2f %% to %+.2f %% over the %d step%s above twenty counts with both meters"
                      % (min(offs), max(offs), len(offs), "" if len(offs) == 1 else "s"))
+    every = rows
+    steps = [st for st, quiet in zip(steps, still) if quiet]
+    rows = [row for row, quiet in zip(rows, still) if quiet]
     if kind == "dc":
         pts = [(row[4], row[8]) for row in rows if row[8] is not None]
         name = "second meter"
@@ -2596,13 +2626,14 @@ def sweep_lines(kind: str, head: str, steps: list) -> tuple:
                              "%.2f mV from that line" % (name, 1000 * slope, 1000 * (my - slope * mx), 1000 * worst))
         for (s0, r0), (s1, r1) in zip(zip(steps, rows), zip(steps[1:], rows[1:])):
             d0, d1 = _volts_decimals(s0["stock"]), _volts_decimals(s1["stock"])
-            if None not in (d0, d1, r0[6], r1[6]) and d0 != d1:
+            if None not in (d0, d1, r0[6], r1[6]) and d0 != d1 and r1[0] == r0[0] + 1:
                 lines.append("range        %d decimals at %.*f V, %d at %.*f V, going %s"
                              % (d0, d0, r0[6], d1, d1, r1[6], "up" if r1[4] > r0[4] else "down"))
     else:
         sines = [(row, st) for st, row in zip(steps, rows) if row[1].startswith("sine") and row[5] > 0]
         if sines:
-            ref = max(sines, key=lambda x: x[0][5])[0]
+            most = max(row[5] for row, _ in sines)
+            ref = next(row for row, _ in sines if row[5] >= 0.999 * most)       # the first of the largest
             for name, col in (("2C53T", 6), ("second meter", 8)):
                 if ref[col] is None:
                     continue
@@ -2611,7 +2642,7 @@ def sweep_lines(kind: str, head: str, steps: list) -> tuple:
                          for row in rows if row[col] is not None and row[5] > 0 and row is not ref]
                 lines.append("%-12s %.4f mV for a count of rms at step %d; the others against that, %s"
                              % (name, 1000 * per, ref[0], ", ".join(parts)))
-    return lines, rows
+    return lines, every
 
 
 def cmd_sweep_read(args) -> int:
@@ -2621,10 +2652,10 @@ def cmd_sweep_read(args) -> int:
     print("\n".join(lines))
     if args.csv:
         with open(args.csv, "w", newline="") as f:
-            f.write("step,table,low,high,mean,rms,stock_volts,stock_frames,second_volts,second_packets\n")
-            for n, label, low, high, mean, rms, a, na, b, nb in rows:
-                f.write("%d,%s,%d,%d,%.2f,%.2f,%s,%d,%s,%d\n" % (n, label, low, high, mean, rms, "" if a is None else repr(a), na,
-                                                               "" if b is None else repr(b), nb))
+            f.write("step,table,low,high,mean,rms,stock_volts,stock_frames,second_volts,second_packets,moving\n")
+            for n, label, low, high, mean, rms, a, na, b, nb, moving in rows:
+                f.write("%d,%s,%d,%d,%.2f,%.2f,%s,%d,%s,%d,%s\n" % (n, label, low, high, mean, rms, "" if a is None else repr(a), na,
+                                                                  "" if b is None else repr(b), nb, moving))
         print("csv          %d steps written to %s" % (len(rows), args.csv))
     return 0
 
@@ -2783,7 +2814,7 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("log", type=Path, metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: seconds, unit, both meters' means in SI")
     p.set_defaults(fn=cmd_steps, offline=True)
-    p = sub.add_parser("sweep", help="step the generator's own output (a DC level, a sine's amplitude, pulses of one RMS) while "
+    p = sub.add_parser("sweep", help="step the generator's own output (a DC level, a sine's amplitude, pulses of one RMS, tones) while "
                                      "the multimeter and a second one are logged (patch 4)")
     p.add_argument("kind", choices=SWEEP_KINDS)
     p.add_argument("--out", type=Path, required=True, help="the log: `meter`'s lines and one before each step")
