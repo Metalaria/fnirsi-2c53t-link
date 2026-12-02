@@ -28,47 +28,8 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 
 TWO = ROOT / "sessions" / "2026-11-30_two_meters"
-REAL = next(l for l in (TWO / "pair_dcv_5v.txt").read_text().splitlines() if fnlink.METER_LOG_FRAME.match(l))
-M = fnlink.METER_LOG_FRAME.match(REAL)
-FRAME, STATE = bytes.fromhex(M.group(3)), bytes.fromhex(M.group(4))
-GLYPH = {ch: mask for mask, ch in fnlink.SEGMENT_FONT.items()}
-
-
-def frame(volts: float) -> tuple:
-    """(frame, state) of a DC voltage as stock displays it: x.xxxx below 2 V, x.xxx above."""
-    f, st = bytearray(FRAME), bytearray(STATE)
-    f[2] &= 0x07                                            # the digits' nibbles and the leading 1 out,
-    f[3] = f[4] = f[5] = 0                                  # the annunciators kept
-    f[6] &= 0xF0
-    low = abs(volts) < 1.99995
-    text = "%.4f" % volts if low else "%.3f" % volts
-    digits = text.replace(".", "")[1:] if low else text.replace(".", "")
-    masks = [GLYPH[d] for d in digits]
-    if low:
-        f[8] |= 0x80
-        if text[0] == "1":
-            f[2] |= 0x08
-    else:
-        f[8] &= 0x7F
-        masks[1] |= fnlink.SEG_EXTRA                        # the point before the second digit
-    for k, mask in enumerate(masks):
-        f[2 + k] |= mask & 0xF0
-        f[3 + k] |= mask & 0x0F
-    st[8:12] = struct.pack("<f", float(text))
-    st[12] = 4 if low else 3
-    return bytes(f), bytes(st)
-
-
-CELL = {ch: sum(0x80 >> bu86x.SEGMENT_ORDER.index(seg) for seg in lit) for lit, ch in bu86x.CHARACTERS.items()}
-BRYMEN = bytes.fromhex("00 11 10 7c bf 7e a8 f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00")      # 5.0673 V DC, alone
-
-
-def packet(volts: float) -> bytes:
-    p = bytearray(BRYMEN)
-    for k, ch in enumerate(("%.4f" % volts).replace(".", "")):
-        p[3 + k] = CELL[ch] | (1 if k == 1 else 0)
-    return bytes(p)
-
+sys.path.insert(0, str(ROOT / "test"))
+from meterbuild import DC_FRAME as FRAME, frame, packet  # noqa: E402
 
 f, st = frame(5.054)
 check("the frame builder gives back the real frame it starts from, and the packet builder a Brymen reading",

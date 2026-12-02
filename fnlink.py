@@ -30,6 +30,7 @@ import struct
 import sys
 import time
 import zlib
+from collections import Counter
 from pathlib import Path
 
 VID, PID = 0x1209, 0x0001
@@ -2374,6 +2375,302 @@ def cmd_pairs(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- the generator as a source that is told what to give
+#
+# The generator's table is the one thing the link writes, so the instrument can step its own output while
+# its multimeter and a second one are logged: `sweep` stores a table, waits, and stores the next. A flat
+# table is a DC voltage; a sine at a part of the full scale is an AC voltage of that part; a pulse of a
+# few samples has a known RMS and a high crest factor. The log is the one `meter` writes, with a line
+# before each step that says what the table held, and `sweep-read` sums it up without the instrument.
+
+SWEEP_KEEP = 2.5            # seconds at the end of each step whose readings are kept
+SWEEP_COUNT_VOLTS = 0.0008  # a count of the table at the output (a Brymen BM869s on the sine, 2026-12-01)
+SWEEP_KINDS = ("dc", "amplitude", "crest")
+SWEEP_PULSES = (50, 20, 10, 5, 3, 2, 1)         # samples high out of 100
+SWEEP_HEAD = re.compile(r"^\s+sweep\s+(dc|amplitude|crest): (.*)$")
+SWEEP_MARK = re.compile(r"^\s+sweep\s+step (\d+) of (\d+): (.*?); table (\d+) to (\d+), mean ([\d.]+), rms ([\d.]+)\s*$")
+
+
+def sweep_tables(kind: str, amplitude: int, points: int = 0, low: float = None, high: float = None, back: bool = False) -> list:
+    """The steps of a sweep as (label, samples): what `Link.wave` takes, 100 samples from 0 to 4094.
+
+    dc         flat tables from LOW to HIGH volts (by SWEEP_COUNT_VOLTS a count; default the whole reach)
+    amplitude  a sine about mid scale at 1/POINTS, 2/POINTS ... of the full scale
+    crest      a sine, then pulses of 50, 20, 10, 5, 3, 2 and 1 samples whose height keeps the sine's RMS,
+               then the sine again
+    BACK adds the same steps in reverse after the last."""
+    if kind not in SWEEP_KINDS:
+        raise LinkError("a sweep is one of: %s" % ", ".join(SWEEP_KINDS))
+    amplitude = min(amplitude, WAVE_AMPLITUDE_MAX)
+    if amplitude <= 0:
+        raise LinkError("the generator's amplitude is 0 V: raise it on the instrument")
+    if kind == "dc":
+        points = points or 61
+        reach = (20 * SWEEP_COUNT_VOLTS, (WAVE_FULL_SCALE * amplitude // 33 + 20) * SWEEP_COUNT_VOLTS)
+        low = reach[0] if low is None else low
+        high = reach[1] if high is None else high
+        if points < 2 or not reach[0] - 1e-9 <= low < high <= reach[1] + 1e-9:
+            raise LinkError("a DC sweep goes from %.3f to %.3f V at this amplitude, in two steps or more" % reach)
+        steps = []
+        for k in range(points):
+            volts = low + (high - low) * k / (points - 1)
+            sample = int(round((volts / SWEEP_COUNT_VOLTS - 20) * 33 / amplitude))
+            steps.append(("flat", [min(max(sample, 0), WAVE_FULL_SCALE)] * WAVE_POINTS))
+    elif kind == "amplitude":
+        points = points or 10
+        if points < 2:
+            raise LinkError("an amplitude sweep takes two steps or more")
+        half = WAVE_FULL_SCALE / 2
+        steps = [("sine at %d %%" % round(100 * k / points),
+                  [int(round(half + half * k / points * math.sin(2 * math.pi * i / WAVE_POINTS))) for i in range(WAVE_POINTS)])
+                 for k in range(1, points + 1)]
+    else:
+        rms = WAVE_FULL_SCALE * math.sqrt(0.01 * 0.99)             # of one sample at full scale
+        a = rms * math.sqrt(2)
+        sine = ("sine", [int(round(a + a * math.sin(2 * math.pi * i / WAVE_POINTS))) for i in range(WAVE_POINTS)])
+        steps = [sine]
+        for wide in SWEEP_PULSES:
+            d = wide / WAVE_POINTS
+            high_ = min(int(round(rms / math.sqrt(d * (1 - d)))), WAVE_FULL_SCALE)
+            steps.append(("pulse of %d sample%s" % (wide, "" if wide == 1 else "s"), [high_] * wide + [0] * (WAVE_POINTS - wide)))
+        steps.append(sine)
+    if back and kind != "crest":
+        steps += steps[-2::-1]
+    return steps
+
+
+def run_sweep(link: Link, kind: str, tables: list, amplitude: int, dwell: float, write, second=None, timeout_ms: int = 3000,
+              say=print) -> int:
+    """Play TABLES one after another at the generator's AMPLITUDE (tenths of a volt), DWELL seconds each by
+    the instrument's clock, writing through WRITE the lines `meter` would and one before each step. Returns
+    the number of frames written."""
+    wanted = MEASURING_AC_VOLTAGE if kind != "dc" else 1
+    seen = {"tick": None, "frames": 0, "measuring": None, "text": ""}
+
+    def handle(rs) -> None:
+        if rs[0] != EVT_METER or rs[2] != 1:
+            return
+        if second is not None:
+            for line in second_meter_lines(second):
+                write(line)
+        frame, func, state = rs[8:20], rs[20], rs[24:64]
+        d = decode_meter_event(frame, state, func)
+        seen["tick"] = struct.unpack_from("<I", rs, 4)[0]
+        seen["frames"] += 1
+        seen["measuring"] = state[6]
+        seen["text"] = meter_text(d)
+        write("%9.3f s  %-14s %-10s raw %s  state %s" % (seen["tick"] / 1000.0, seen["text"], meter_function_name(func, state),
+                                                         frame.hex(" "), state.hex()))
+
+    def frames_for(seconds: float) -> None:
+        began, had = seen["tick"], seen["frames"]
+        for rs in link.events(timeout_ms):
+            handle(rs)
+            if seen["frames"] > had and (began is None or (seen["tick"] - began) % 2 ** 32 >= seconds * 1000):
+                return
+        raise LinkError("the multimeter's frames stopped: is the instrument on its multimeter?")
+
+    link.on_event = handle
+    link.stream(STREAM_METER)
+    try:
+        frames_for(0)
+        if seen["measuring"] != wanted:
+            raise LinkError("the 2C53T's multimeter is measuring %s: this sweep takes %s"
+                            % (METER_MEASURING.get(seen["measuring"], "something else"), METER_MEASURING[wanted]))
+        for n, (label, samples) in enumerate(tables, 1):
+            # the line goes before the table: a frame that arrives while it is being stored is the new step's
+            want = wave_stored(samples, amplitude)
+            shape = table_shape(want)
+            write("%12s sweep     step %d of %d: %s; table %d to %d, mean %.2f, rms %.2f"
+                  % ("", n, len(tables), label, shape["low"], shape["high"], shape["mean"], shape["rms"]))
+            r = link.wave(samples)
+            got = list(struct.unpack("<%dH" % WAVE_POINTS, link.read(WAVE_ADDR, 2 * WAVE_POINTS)))
+            if r["amplitude"] != amplitude or got != want:
+                raise LinkError("step %d: the table read back is not the one sent. The generator has to stay on the entry "
+                                "of its list that plays what the link sends, at the same amplitude, and be left alone "
+                                "meanwhile" % n)
+            frames_for(dwell)
+            say("step %3d of %d  %-20s table %4d to %4d   2C53T %s" % (n, len(tables), label, shape["low"], shape["high"], seen["text"]))
+    finally:
+        link.on_event = None
+        link.stream(0)
+    return seen["frames"]
+
+
+def read_sweep_log(path) -> tuple:
+    """(kind, head, steps) of a log written by `sweep`. A step is {"n", "of", "label", "low", "high", "mean",
+    "rms" (of the table, in its counts), "seconds" (it lasted), "stock" and "second" (the live readings of
+    its last SWEEP_KEEP seconds, as read_meter_log gives them)}."""
+    kind = head = None
+    marks, frames = [], 0
+    for line in Path(path).read_text().splitlines():
+        if METER_LOG_FRAME.match(line):
+            frames += 1
+            continue
+        m = SWEEP_HEAD.match(line)
+        if m:
+            kind, head = m.group(1), m.group(2)
+            continue
+        m = SWEEP_MARK.match(line)
+        if m:
+            marks.append({"n": int(m.group(1)), "of": int(m.group(2)), "label": m.group(3), "low": int(m.group(4)),
+                          "high": int(m.group(5)), "mean": float(m.group(6)), "rms": float(m.group(7)), "at": frames})
+    if kind is None or not marks:
+        raise LinkError("%s has no step written by `sweep`" % path)
+    readings, _, _, _ = read_meter_log(path)
+    nature = "DC" if kind == "dc" else "AC"
+    at, times, placed = 0, [], []
+    for r in readings:                                      # each reading with the count of frames before it
+        placed.append((at, r))
+        if r["meter"] == "2C53T":
+            times.append(r["seconds"])
+            at += 1
+    for k, mark in enumerate(marks):
+        last = marks[k + 1]["at"] if k + 1 < len(marks) else frames
+        if last <= mark["at"]:
+            mark.update(seconds=0.0, stock=[], second=[])
+            continue
+        begins, ends = times[mark["at"]], times[last - 1]
+        kept = [r for where, r in placed if mark["at"] <= where < last and r["seconds"] > ends - SWEEP_KEEP
+                and r["value"] is not None and r["base"] == "V" and r["nature"] == nature]
+        mark.update(seconds=ends - begins, stock=[r for r in kept if r["meter"] == "2C53T"],
+                    second=[r for r in kept if r["meter"] == "second"])
+    return kind, head, marks
+
+
+def _volts_decimals(readings, default=None):
+    """The decimals of these readings' display once it is put in volts: 105.27 mV has five."""
+    found = [r["decimals"] - int(round(math.log10(PREFIX_SCALE.get(r["unit"][:len(r["unit"]) - len(r["base"])], 1.0)))) for r in readings]
+    return max(found, default=default)
+
+
+def sweep_lines(kind: str, head: str, steps: list) -> tuple:
+    """(lines, rows) of what a sweep says: a line per step and what follows from them; a row per step for a
+    file, (n, label, low, high, mean, rms, stock, frames, second, packets)."""
+    lines = ["sweep        %s: %s" % (kind, head)]
+    rows, both = [], []
+    for st in steps:
+        a = sum(r["si"] for r in st["stock"]) / len(st["stock"]) if st["stock"] else None
+        b = sum(r["si"] for r in st["second"]) / len(st["second"]) if st["second"] else None
+        rows.append((st["n"], st["label"], st["low"], st["high"], st["mean"], st["rms"], a, len(st["stock"]), b, len(st["second"])))
+    if kind == "dc":
+        lines.append("%5s %6s  %-20s %-24s %s" % ("step", "table", "2C53T (frames)", "second meter (packets)", "2C53T against it"))
+    else:
+        lines.append("%5s %-20s %6s %8s  %-22s %-24s %-21s %s" % ("step", "table", "crest", "rms", "2C53T (frames)",
+                                                                  "second meter (packets)", "2C53T against it", "shown"))
+    for st, row in zip(steps, rows):
+        n, label, low, high, mean, rms, a, na, b, nb = row
+        decimals = _volts_decimals(st["stock"], 4)
+        mine = "none" if a is None else "%.*f V (%d)" % (decimals, a, na)
+        other = "none" if b is None else "%.*f V (%d)" % (decimals + 1, b, nb)
+        apart = ""
+        if a is not None and b is not None:
+            apart = "%+.*f V" % (decimals + 1, a - b)
+            if abs(b) > 20 * 10 ** -decimals:
+                apart += ", %+.2f %%" % (100 * (a / b - 1))
+                both.append((st, 100 * (a / b - 1)))
+        if kind == "dc":
+            lines.append(("%5d %6.0f  %-20s %-24s %s" % (n, mean, mine, other, apart)).rstrip())
+        else:
+            crest = max(high - mean, mean - low) / rms if rms else 0.0
+            shown = Counter(r["extra"] for r in st["stock"] if r["extra"]).most_common(1)
+            lines.append(("%5d %-20s %6.2f %8.2f  %-22s %-24s %-21s %s" % (n, label, crest, rms, mine, other, apart,
+                                                                          shown[0][0] if shown else "")).rstrip())
+    if both:
+        offs = [o for _, o in both]
+        lines.append("difference   %+.2f %% to %+.2f %% over the %d step%s above twenty counts with both meters"
+                     % (min(offs), max(offs), len(offs), "" if len(offs) == 1 else "s"))
+    if kind == "dc":
+        pts = [(row[4], row[8]) for row in rows if row[8] is not None]
+        name = "second meter"
+        if len(pts) < 3:
+            pts, name = [(row[4], row[6]) for row in rows if row[6] is not None], "2C53T"
+        if len(pts) >= 3:
+            n = len(pts)
+            mx, my = sum(x for x, _ in pts) / n, sum(y for _, y in pts) / n
+            sxx = sum((x - mx) ** 2 for x, _ in pts)
+            if sxx > 0:
+                slope = sum((x - mx) * (y - my) for x, y in pts) / sxx
+                worst = max(abs(y - (my + slope * (x - mx))) for x, y in pts)
+                lines.append("the output   by the %s, %.4f mV a count of the table and %+.2f mV at none; no step further than "
+                             "%.2f mV from that line" % (name, 1000 * slope, 1000 * (my - slope * mx), 1000 * worst))
+        for (s0, r0), (s1, r1) in zip(zip(steps, rows), zip(steps[1:], rows[1:])):
+            d0, d1 = _volts_decimals(s0["stock"]), _volts_decimals(s1["stock"])
+            if None not in (d0, d1, r0[6], r1[6]) and d0 != d1:
+                lines.append("range        %d decimals at %.*f V, %d at %.*f V, going %s"
+                             % (d0, d0, r0[6], d1, d1, r1[6], "up" if r1[4] > r0[4] else "down"))
+    else:
+        sines = [(row, st) for st, row in zip(steps, rows) if row[1].startswith("sine") and row[5] > 0]
+        if sines:
+            ref = max(sines, key=lambda x: x[0][5])[0]
+            for name, col in (("2C53T", 6), ("second meter", 8)):
+                if ref[col] is None:
+                    continue
+                per = ref[col] / ref[5]
+                parts = ["%d: %+.2f %%" % (row[0], 100 * (row[col] / row[5] / per - 1))
+                         for row in rows if row[col] is not None and row[5] > 0 and row is not ref]
+                lines.append("%-12s %.4f mV for a count of rms at step %d; the others against that, %s"
+                             % (name, 1000 * per, ref[0], ", ".join(parts)))
+    return lines, rows
+
+
+def cmd_sweep_read(args) -> int:
+    """What a log of `sweep` says, without the instrument."""
+    kind, head, steps = read_sweep_log(args.log)
+    lines, rows = sweep_lines(kind, head, steps)
+    print("\n".join(lines))
+    if args.csv:
+        with open(args.csv, "w", newline="") as f:
+            f.write("step,table,low,high,mean,rms,stock_volts,stock_frames,second_volts,second_packets\n")
+            for n, label, low, high, mean, rms, a, na, b, nb in rows:
+                f.write("%d,%s,%d,%d,%.2f,%.2f,%s,%d,%s,%d\n" % (n, label, low, high, mean, rms, "" if a is None else repr(a), na,
+                                                               "" if b is None else repr(b), nb))
+        print("csv          %d steps written to %s" % (len(rows), args.csv))
+    return 0
+
+
+def cmd_sweep(link: Link, args, second=None) -> int:
+    """Step the generator's output through a set of tables while the multimeter, and a second one, are logged."""
+    info = link.info()
+    if not info["features"] & FEATURE_WAVE:
+        raise LinkError("this patch (%d) cannot write the generator's table: it takes patch 4" % info["patch"])
+    if info["mode"] != 1:
+        raise LinkError("the instrument is on its %s: put it on its multimeter" % MODES.get(info["mode"], "mode %d" % info["mode"]))
+    g = decode_generator(link.read(GENERATOR_ADDR, GENERATOR_LEN))
+    added = link.menu_names(info)
+    usb = info.get("menu_usb_index", 0)
+    playing = g["waveform"] or added.get(g["waveform_index"]) or "waveform %d" % g["waveform_index"]
+    if usb and info["patch"] >= 6 and g["waveform_index"] != usb:
+        raise LinkError("the generator is on %s: select \"%s\" on it, the entry that plays what the link sends"
+                        % (playing, added.get(usb, "entry %d" % (usb + 1))))
+    amplitude = min(int(round(g["amplitude_v"] * 10)), WAVE_AMPLITUDE_MAX)
+    tables = sweep_tables(args.kind, amplitude, args.points, args.low, args.high, args.back)
+    dwell = args.dwell or (6.0 if args.kind == "dc" else 8.0)
+    if dwell < SWEEP_KEEP + 1:
+        raise LinkError("a step takes %.1f s at least: the last %.1f s of each are the ones kept" % (SWEEP_KEEP + 1, SWEEP_KEEP))
+    if second is None and args.second_meter:
+        second = second_meter()
+    print("sweep        %s: %d steps of %g s, about %d min; the log goes to %s" % (args.kind, len(tables), dwell,
+                                                                                math.ceil(len(tables) * dwell / 60), args.out))
+    try:
+        with open(args.out, "w") as f:
+            def write(line: str) -> None:
+                f.write(line + "\n")
+                f.flush()
+            write("%12s sweep     %s: %d steps of %g s; generator on %s, %d Hz, %.1f V"
+                  % ("", args.kind, len(tables), dwell, playing, g["frequency_hz"], g["amplitude_v"]))
+            run_sweep(link, args.kind, tables, amplitude, dwell, write, second, args.timeout)
+    except KeyboardInterrupt:
+        print("stopped      the log has the steps played so far")
+    finally:
+        if second is not None:
+            second.stop()
+    print("left         the last table stays in the generator until another is sent or the instrument is switched off")
+    kind, head, steps = read_sweep_log(args.out)
+    print("\n".join(sweep_lines(kind, head, steps)[0]))
+    return 0
+
+
 def cmd_scope(link: Link, args) -> int:
     """Save oscilloscope records as raw files: 56 bytes of scope state, then 1024 samples."""
     args.outdir.mkdir(parents=True, exist_ok=True)
@@ -2486,6 +2783,22 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("log", type=Path, metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: seconds, unit, both meters' means in SI")
     p.set_defaults(fn=cmd_steps, offline=True)
+    p = sub.add_parser("sweep", help="step the generator's own output (a DC level, a sine's amplitude, pulses of one RMS) while "
+                                     "the multimeter and a second one are logged (patch 4)")
+    p.add_argument("kind", choices=SWEEP_KINDS)
+    p.add_argument("--out", type=Path, required=True, help="the log: `meter`'s lines and one before each step")
+    p.add_argument("--second-meter", action="store_true", help="also log a Brymen BM869s read through its BU-86X cable")
+    p.add_argument("--points", type=int, default=0, help="dc: levels (default 61); amplitude: steps up to the full scale (default 10)")
+    p.add_argument("--from", dest="low", type=float, metavar="VOLTS", help="dc: the first level (default the lowest, 0.016 V)")
+    p.add_argument("--to", dest="high", type=float, metavar="VOLTS", help="dc: the last level (default the highest at the amplitude set)")
+    p.add_argument("--back", action="store_true", help="dc and amplitude: come back down through the same steps")
+    p.add_argument("--dwell", type=float, default=0, help="seconds at each step (default 6 for dc, 8 for the others)")
+    p.add_argument("--timeout", type=int, default=3000, help="give up after this many ms without a frame")
+    p.set_defaults(fn=cmd_sweep)
+    p = sub.add_parser("sweep-read", help="what a log of `sweep` says: each step on both meters, the output's line, the ranges (no device needed)")
+    p.add_argument("log", type=Path, metavar="LOG")
+    p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per step")
+    p.set_defaults(fn=cmd_sweep_read, offline=True)
     p = sub.add_parser("pairs", help="sum up logs written by `meter`: each meter's readings and their difference (no device needed)")
     p.add_argument("logs", type=Path, nargs="+", metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write every live reading of the log as a row: seconds, meter, kind, value, unit, SI value")
