@@ -2486,6 +2486,10 @@ def run_sweep(link: Link, kind: str, tables: list, amplitude: int, dwell: float,
         if seen["measuring"] != wanted:
             raise LinkError("the 2C53T's multimeter is measuring %s: this sweep takes %s"
                             % (METER_MEASURING.get(seen["measuring"], "something else"), METER_MEASURING[wanted]))
+        # the first table is played once before it counts, so that step 1 is come to from itself and not
+        # from whatever the generator held: a meter still arriving would be taken for its reading
+        link.wave(tables[0][1])
+        frames_for(dwell)
         for n, (label, samples) in enumerate(tables, 1):
             # the line goes before the table: a frame that arrives while it is being stored is the new step's
             want = wave_stored(samples, amplitude)
@@ -2681,8 +2685,8 @@ def cmd_sweep(link: Link, args, second=None) -> int:
         raise LinkError("a step takes %.1f s at least: the last %.1f s of each are the ones kept" % (SWEEP_KEEP + 1, SWEEP_KEEP))
     if second is None and args.second_meter:
         second = second_meter()
-    print("sweep        %s: %d steps of %g s, about %d min; the log goes to %s" % (args.kind, len(tables), dwell,
-                                                                                math.ceil(len(tables) * dwell / 60), args.out))
+    print("sweep        %s: %d steps of %g s after one to settle, about %d min; the log goes to %s"
+          % (args.kind, len(tables), dwell, math.ceil((len(tables) + 1) * dwell / 60), args.out))
     try:
         with open(args.out, "w") as f:
             def write(line: str) -> None:
