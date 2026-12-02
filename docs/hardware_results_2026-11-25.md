@@ -1368,6 +1368,64 @@ At zero, the 36 s between rounds: stock 0.0007 V, the Brymen 0.65 mV.
 The run before, with the meters on the board's supply by mistake, is a steady voltage for
 270 s: stock 4.972 V, the Brymen 4.9732 V, -0.02 %.
 
+## The generator as a source: DC levels, amplitudes and pulses, 2026-12-02
+
+The generator's table is the one thing the link writes. `fnlink.py sweep` stores a table,
+logs stock's multimeter and a Brymen BM869s on the generator's clips for a few seconds, and
+stores the next; nobody touches anything meanwhile. Logs and what went wrong in each:
+[`sessions/2026-12-02_sweep/`](../sessions/2026-12-02_sweep/README.md). Generator on "USB
+Wave", 50 Hz, 3.0 V.
+
+**A flat table is a DC voltage.** 61 levels over the whole reach, by the Brymen in DC volts:
+0.8010 mV for each count of the table and -0.73 mV at none, with no level further than
+0.27 mV from that line (0.0151 V at the lowest table value, 20, and 2.9948 V at the highest,
+3740). The sine at full scale gives less for a count of its RMS: 0.8002 mV by the Brymen in
+AC volts, 0.7998 mV by stock.
+
+**Where stock's DC display changes range.** From 1.5 to 2.2 V and back in steps of 20 mV:
+going up, four decimals at 1.9830 V and three at 2.002 V; coming down, three at 1.801 V and
+four at 1.7831 V. Between those the same voltage is read on either range, depending on
+where it came from, and the two ranges differ as they did on the staircase of 2026-12-01:
++0.055 to +0.067 % over the Brymen on four decimals (38 steps), -0.053 to +0.006 % on three
+(31 steps, one count of that display being 0.05 % there).
+
+**AC voltage from a tenth of the full scale to all of it** (a 50 Hz sine of 0.105 to 1.052 V,
+20 s a step, up and back). Stock stays within -0.12 to +0.01 % of the table's RMS at the 16
+steps in which its lead held. The Brymen, on its 5 V range throughout, reads under the
+table's RMS as the sine gets smaller:
+
+| Sine | 1.05 V | 0.84 V | 0.63 V | 0.42 V | 0.32 V | 0.21 V | 0.105 V |
+|---|---|---|---|---|---|---|---|
+| stock, against the table | (reference) | -0.00 % | -0.03 % | -0.03 % | -0.05 % | -0.08 % | -0.12 % |
+| Brymen, against the table | (reference) | -0.04 % | -0.12 % | -0.26 % | -0.42 % | -0.60 % | -1.02 % |
+
+going up and coming down alike at 20 s a step (0.10420 V both times at the lowest); at 8 s a
+step it had not arrived at the lowest one. The two lowest steps are under 5 % of its 5 V
+range, and its [manual](https://www.manualslib.com/manual/1367679/Brymen-Bm867s.html?page=18) gives its true-RMS accuracy from 5 % of range up. There
+the table, whose levels the DC sweep ties to a line within 0.3 mV, is what says what the
+output is, and stock agrees with it.
+
+**What stock shows as frequency** in those steps: 0 Hz for the sine at 10 to 90 % of the
+full scale and 50 Hz only at 100 %. The Brymen's own counter shows 50.00 Hz from 30 % up.
+
+**Pulses of one RMS** (`sweep crest`: a sine of 0.296 V, then a pulse of 50, 20, 10, 5, 3, 2
+and 1 samples of the hundred with the height that keeps that RMS, then the sine again;
+200 us a sample at 50 Hz):
+
+| Table | sine | 50 | 20 | 10 | 5 | 3 | 2 | 1 | sine |
+|---|---|---|---|---|---|---|---|---|---|
+| crest factor | 1.41 | 1.00 | 2.00 | 3.00 | 4.36 | 5.69 | 7.00 | 9.95 | 1.41 |
+| stock, against its sine | (reference) | -0.26 % | -0.33 % | -0.68 % | -1.48 % | -2.50 % | -3.85 % | -7.92 % | +0.00 % |
+| Brymen, against its sine | (reference) | -0.05 % | +0.21 % | +0.30 % | +0.27 % | +0.20 % | +0.10 % | -0.32 % | -0.03 % |
+
+Stock showed 0 Hz at all nine. The Brymen holds the RMS to a crest factor of ten at this
+level, 6 % of its range. Stock's fall is not shown to be a matter of crest factor: the
+seven figures are what a single-pole low-pass at 5.25 kHz would take from each pulse (-0.29,
+-0.45, -0.82, -1.58, -2.60, -3.89 and -7.87 %), and a narrower pulse is also a wider
+spectrum. That low-pass does not fit everything either: it would take 1.8 % from a 1 kHz
+sine, and on 2026-11-30 stock read 0.51 % under the Brymen at 1 kHz. `sweep tones` (a sine
+of 1 to 10 periods in the table) is there to tell the two apart and has not been run.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag
