@@ -110,6 +110,20 @@ corrects what CH2 reads against CH1 with the same voltage on both: CH2's own une
 at the part's voltage stays in the result. The differences between halves above, up to
 11 mV, are of that size.
 
+## A day later, against a multimeter along the whole curve
+
+On 2026-12-02 the same kind of circuit was stepped in DC with a Brymen BM869s across the
+part ([`junction.md`](junction.md)), which reads the part's voltage to 0.1 mV at a hundred
+currents, and a 1N4148 and a BC547B wired as a diode were captured for `curve` the same
+day. From 500 µA up `curve` is within 15 mV of the multimeter; at 100 µA it is 27 to 39 mV
+away. The three points above, 0.66 to 1.78 mA, are in the part of the curve where it does
+well. For the slope of a junction, use `junction`.
+
+`curve` now refuses a `--base` that is not one signal on both channels (more than 0.1 V rms
+left of CH2 after its line on CH1, where a true one leaves about 35 mV): that morning a
+folder with two captures in it, one of them with CH2 already on the diode, was taken as
+the reference and gave 0.873 V at 1 mA for a 1N4148 without a word.
+
 ## What it does not do
 
 It does not set the generator or the oscilloscope. It does not tell a part's going up from

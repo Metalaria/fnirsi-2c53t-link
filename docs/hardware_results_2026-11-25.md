@@ -1484,6 +1484,17 @@ the 55 of `dc.txt` (50 mV a step) and of the 68 of `dc_range.txt` (20 mV), and i
 the four of `dc_check.txt` (745 mV). The tail belonged to the staircase's source, its
 capacitor or the board, not to the meters.
 
+## Junctions, read by a multimeter while the generator steps: 2026-12-02
+
+With `sweep dc` stepping the generator through a resistor and a part, and a Brymen BM869s
+across the part, `fnlink.py junction` gets the part's curve to a tenth of a millivolt and
+fits the junction to it: [`docs/junction.md`](junction.md),
+[`sessions/2026-12-02_junctions/`](../sessions/2026-12-02_junctions/README.md). A BD139
+with its base joined to its collector gives 59.4 mV for each tenfold of current from 30 µA
+to 2.25 mA, 0.06 mV rms away from the textbook junction; a BC547B wired the same 61.7 mV, a
+1N4148 108.4 mV with 3.1 Ω in series, a red LED 90.1 mV with 6.4 Ω. The same sweeps give
+the generator's output resistance once more: 51.7 to 53.0 Ω from 0.34 mA up.
+
 ## Not answered
 
 - What needs a write to the instrument's memory (the 20M limit; the per-channel "FFT" flag

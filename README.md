@@ -290,7 +290,8 @@ python3 test/test_decode.py
 generator on the scope)
 and compares them with what the instrument showed. `test/test_bu86x.py`,
 `test/test_response.py`, `test/test_pairs.py`, `test/test_steps.py`, `test/test_sweep.py`,
-`test/test_inputs.py`, `test/test_curve.py` and `test/test_current_check.py` are of the same kind, for the second
+`test/test_inputs.py`, `test/test_curve.py`, `test/test_junction.py` and `test/test_current_check.py`
+are of the same kind, for the second
 multimeter's packets and its logs beside the 2C53T's, for `response` and its captures, and
 for `pairs`, `steps`, `sweep`, `curve` and `current-check`.
 
@@ -343,6 +344,7 @@ python fnlink.py sweep-read dc.txt --csv dc.csv  # what such a log says, again (
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
 python fnlink.py curve captures/ --ohms 995.9    # current against voltage of a part behind a resistor, from both channels (no device)
+python fnlink.py junction part.txt --ohms 995.9  # the same from a `sweep dc` log with a second meter on the part, and the junction that fits (no device)
 python fnlink.py current-check                   # before measuring a current: the meter's own readings say whether it is safe to
 ```
 
@@ -560,6 +562,12 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   ([`sessions/2026-12-01_curve/`](sessions/2026-12-01_curve/README.md)). The same readings
   give the generator's output on its "Direct current" entry: 2.499 V for 2.5 V set, falling
   as through 52 Ω.
+- A junction's curve to a tenth of a millivolt, with the generator stepped over the link
+  and a Brymen BM869s across the part: [`docs/junction.md`](docs/junction.md). A BD139
+  wired as a diode gives 59.4 mV for each tenfold of current, the textbook figure, with
+  0.06 mV rms left; a 1N4148 108.4 mV, a red LED 90.1 mV. The oscilloscope's curve of the
+  same parts is within 15 mV of it from 500 µA up and does not measure the slope
+  ([`sessions/2026-12-02_junctions/`](sessions/2026-12-02_junctions/README.md)).
 - DC volts from 0 to 5 V in 17 steps played by an Arduino, both meters logged along them
   ([`bench/`](bench/README.md), `fnlink.py steps`): the 2C53T is 0.00 to 0.05 % under a Brymen
   BM869s on its range of three decimals and 0.01 to 0.11 % over it on its range of four,

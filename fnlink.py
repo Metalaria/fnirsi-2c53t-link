@@ -930,9 +930,16 @@ def curve_plot(points, columns: int = 64, rows: int = 14) -> list:
     return out
 
 
+CURVE_REFERENCE_LEFT = 0.1          # volts rms: more than this left over and --base is not one signal on both channels
+
+
 def cmd_curve(args) -> int:
     """The current through a part against the voltage across it, from records of both channels."""
     match = channel_match(args.base) if args.base else None
+    if match and match["left"] > CURVE_REFERENCE_LEFT:
+        raise LinkError("%s is not the same signal on both channels: CH2 is %s rms away from its line on CH1, where the two "
+                        "channels on one point leave about 35 mV. Records of two captures in one folder?"
+                        % (args.base, _eng(match["left"], "V")))
     points, pairs, period = curve_points(args.folder, args.ohms, match)
     print("records      %d pairs in %s, %s a sample, %s between the probes" % (pairs, args.folder, _eng(period, "s"), _eng(args.ohms, "ohm")))
     still = curve_pairs(args.folder)[1]
@@ -2649,6 +2656,116 @@ def sweep_lines(kind: str, head: str, steps: list) -> tuple:
     return lines, every
 
 
+# ---- a junction from a DC sweep: the second meter across the part, the generator through a resistor
+#
+# `curve` reads the part's voltage with the oscilloscope, 40 mV a count at 1 V a division. A multimeter on
+# the part while `sweep dc` steps the generator reads it to 0.1 mV, and the current follows from what the
+# generator gives at each table, the resistor and the generator's own output resistance.
+
+JUNCTION_COUNT_VOLTS = 0.0008010    # the generator's open output for a count of the table (Brymen BM869s, 2026-12-02)
+JUNCTION_OFFSET_VOLTS = -0.00073    # ... and at none, when the sweep's own first step does not give it
+JUNCTION_SOURCE_OHMS = 52.0         # the generator's output resistance (2026-12-01 and 2026-12-02)
+JUNCTION_METER_OHMS = 10e6          # the second meter across the part
+JUNCTION_KT_Q = 0.025693            # volts at 25 degC
+JUNCTION_CURRENTS = (1e-4, 5e-4, 1e-3, 2e-3)
+JUNCTION_LEFT = 0.003               # volts rms: a fit that leaves more is not a junction
+
+
+def junction_points(steps: list, ohms: float, source_ohms: float = JUNCTION_SOURCE_OHMS, meter_ohms: float = JUNCTION_METER_OHMS) -> tuple:
+    """(points, offset) of a `sweep dc` log with the second meter across the part: (amperes, volts, table) per
+    step, and the generator's open output at no count, in volts.
+
+    The part's voltage is the mean of the second meter's last three readings of each step: on small steps
+    that meter is still arriving at the end of a short one. The offset is taken from the first step when
+    its table is under 0.1 V, where no junction conducts and the meter reads the open output itself."""
+    seen = [(st["mean"], [r["si"] for r in st["second"]][-3:]) for st in steps]
+    seen = [(count, sum(v) / len(v)) for count, v in seen if v]
+    if len(seen) < 5:
+        raise LinkError("a junction takes a `sweep dc` log with the second meter in DC volts across the part")
+    offset = JUNCTION_OFFSET_VOLTS
+    if seen[0][0] * JUNCTION_COUNT_VOLTS < 0.1:
+        offset = seen[0][1] - seen[0][0] * JUNCTION_COUNT_VOLTS
+    points = []
+    for count, volts in seen:
+        given = count * JUNCTION_COUNT_VOLTS + offset
+        points.append(((given - volts) / (ohms + source_ohms) - volts / meter_ohms, volts, count))
+    return points, offset
+
+
+def _solve(rows: list, values: list) -> list:
+    """The least-squares coefficients of VALUES on the columns of ROWS (normal equations, by elimination)."""
+    n = len(rows[0])
+    a = [[sum(r[i] * r[j] for r in rows) for j in range(n)] + [sum(r[i] * v for r, v in zip(rows, values))] for i in range(n)]
+    for i in range(n):
+        pivot = max(range(i, n), key=lambda k: abs(a[k][i]))
+        a[i], a[pivot] = a[pivot], a[i]
+        for k in range(i + 1, n):
+            f = a[k][i] / a[i][i]
+            a[k] = [x - f * y for x, y in zip(a[k], a[i])]
+    out = [0.0] * n
+    for i in reversed(range(n)):
+        out[i] = (a[i][n] - sum(a[i][j] * out[j] for j in range(i + 1, n))) / a[i][i]
+    return out
+
+
+def junction_fit(points: list, low: float, high: float) -> dict:
+    """V = slope x ln(I) + level + ohms x I through the points with LOW <= I <= HIGH: a junction with a
+    resistance in series. {"points", "low", "high" (amperes, of those used), "decade" (volts for a tenfold of
+    current), "n" (at 25 degC), "saturation" (amperes), "ohms", "left", "worst" (volts)}."""
+    used = [(i, v) for i, v, _ in points if low <= i <= high]
+    if len(used) < 6 or max(i for i, _ in used) < 3 * min(i for i, _ in used):
+        raise LinkError("no junction to fit: %d points between %s and %s" % (len(used), _eng(low, "A"), _eng(high, "A")))
+    rows = [[math.log(i), 1.0, i] for i, _ in used]
+    slope, level, ohms = _solve(rows, [v for _, v in used])
+    if slope <= 0:
+        raise LinkError("the voltage does not rise with the current: is the second meter across the part?")
+    away = [v - (slope * math.log(i) + level + ohms * i) for i, v in used]
+    return {"points": len(used), "low": min(i for i, _ in used), "high": max(i for i, _ in used), "decade": slope * math.log(10),
+            "n": slope / JUNCTION_KT_Q, "saturation": math.exp(-level / slope), "ohms": ohms,
+            "left": math.sqrt(sum(x * x for x in away) / len(away)), "worst": max(abs(x) for x in away)}
+
+
+def junction_voltage_at(points: list, amperes: float):
+    """The part's voltage at a current, between the two points around it on a logarithmic axis; None outside them."""
+    live = sorted((i, v) for i, v, _ in points if i > 0)
+    for (i0, v0), (i1, v1) in zip(live, live[1:]):
+        if i0 <= amperes <= i1:
+            return v0 + (v1 - v0) * (math.log(amperes) - math.log(i0)) / (math.log(i1) - math.log(i0))
+    return None
+
+
+def cmd_junction(args) -> int:
+    """A part's current against its voltage from a DC sweep with the second meter across it, and the junction that fits."""
+    kind, head, steps = read_sweep_log(args.log)
+    if kind != "dc":
+        raise LinkError("%s is a %s sweep: a junction takes `sweep dc`" % (args.log, kind))
+    points, offset = junction_points(steps, args.ohms, args.source_ohms, args.meter_ohms)
+    top = max(points, key=lambda p: p[0])
+    print("sweep        %s: %d steps; %s in series, %s in the generator, %s across the part"
+          % (args.log, len(points), _eng(args.ohms, "ohm"), _eng(args.source_ohms, "ohm"), _eng(args.meter_ohms, "ohm")))
+    print("the source   %.4f mV a count of the table and %+.2f mV at none" % (1000 * JUNCTION_COUNT_VOLTS, 1000 * offset))
+    print("reached      %.4f V across the part and %s through it" % (top[1], _eng(top[0], "A")))
+    for amperes in JUNCTION_CURRENTS:
+        volts = junction_voltage_at(points, amperes)
+        if volts is not None:
+            print("%-12s %.4f V" % ("at " + _eng(amperes, "A"), volts))
+    fit = junction_fit(points, args.low, args.high)
+    if fit["left"] > JUNCTION_LEFT:
+        raise LinkError("this is not a junction with a resistance in series: the best one leaves %.1f mV rms. Is the second "
+                        "meter across the part?" % (1000 * fit["left"]))
+    print("junction     %.1f mV for each tenfold of current: n = %.2f at 25 degC, %s of saturation current, %.1f ohm in series"
+          % (1000 * fit["decade"], fit["n"], _eng(fit["saturation"], "A"), fit["ohms"]))
+    print("fit          %d points from %s to %s; %.2f mV rms left, none over %.2f mV"
+          % (fit["points"], _eng(fit["low"], "A"), _eng(fit["high"], "A"), 1000 * fit["left"], 1000 * fit["worst"]))
+    if args.csv:
+        with open(args.csv, "w", newline="") as f:
+            f.write("table,volts,amperes\n")
+            for amperes, volts, count in points:
+                f.write("%.2f,%r,%r\n" % (count, volts, amperes))
+        print("csv          %d points written to %s" % (len(points), args.csv))
+    return 0
+
+
 def cmd_sweep_read(args) -> int:
     """What a log of `sweep` says, without the instrument."""
     kind, head, steps = read_sweep_log(args.log)
@@ -2830,6 +2947,16 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("--dwell", type=float, default=0, help="seconds at each step (default 6 for dc, 8 for the others)")
     p.add_argument("--timeout", type=int, default=3000, help="give up after this many ms without a frame")
     p.set_defaults(fn=cmd_sweep)
+    p = sub.add_parser("junction", help="a part's current against its voltage from a `sweep dc` log with the second meter across it, "
+                                        "and the junction that fits: volts a decade, n, series resistance (no device needed)")
+    p.add_argument("log", type=Path, metavar="LOG")
+    p.add_argument("--ohms", type=float, required=True, help="the resistor between the generator and the part")
+    p.add_argument("--source-ohms", type=float, default=JUNCTION_SOURCE_OHMS, help="the generator's output resistance (default 52)")
+    p.add_argument("--meter-ohms", type=float, default=JUNCTION_METER_OHMS, help="the second meter's input resistance (default 10e6)")
+    p.add_argument("--from", dest="low", type=float, default=20e-6, metavar="AMPERES", help="fit from this current (default 20e-6)")
+    p.add_argument("--to", dest="high", type=float, default=1.0, metavar="AMPERES", help="fit up to this current (default all there is)")
+    p.add_argument("--csv", type=Path, metavar="OUT", help="also write the points: table, volts, amperes")
+    p.set_defaults(fn=cmd_junction, offline=True)
     p = sub.add_parser("sweep-read", help="what a log of `sweep` says: each step on both meters, the output's line, the ranges (no device needed)")
     p.add_argument("log", type=Path, metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per step")
