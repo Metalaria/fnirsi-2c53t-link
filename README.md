@@ -289,10 +289,10 @@ python3 test/test_decode.py
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own
 generator on the scope)
 and compares them with what the instrument showed. `test/test_bu86x.py`,
-`test/test_response.py`, `test/test_pairs.py`, `test/test_steps.py`, `test/test_curve.py` and
-`test/test_current_check.py` are of the same kind, for the second multimeter's packets and
-its logs beside the 2C53T's, for `response` and its captures, and for `pairs`, `steps`, `curve`
-and `current-check`.
+`test/test_response.py`, `test/test_pairs.py`, `test/test_steps.py`, `test/test_sweep.py`,
+`test/test_curve.py` and `test/test_current_check.py` are of the same kind, for the second
+multimeter's packets and its logs beside the 2C53T's, for `response` and its captures, and
+for `pairs`, `steps`, `sweep`, `curve` and `current-check`.
 
 `test/usbemu.py` runs the image's real code in Unicorn against register-level models of the
 USB device peripheral, USART2 and SPI3, with a minimal USB host:
@@ -338,6 +338,8 @@ python fnlink.py meter --second-meter           # the same, with a Brymen BM869s
 python fnlink.py meter --seconds 600 > log.txt   # ten minutes by the instrument's clock, then stop
 python fnlink.py pairs log.txt --csv log.csv     # what each meter read in a log and by how much they differ (no device)
 python fnlink.py steps log.txt --csv steps.csv   # the levels a stepped source stayed on in a log, and both meters at each (no device)
+python fnlink.py sweep dc --second-meter --out dc.txt   # patch 4: the generator steps its own output while both meters are logged
+python fnlink.py sweep-read dc.txt --csv dc.csv  # what such a log says, again (no device)
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
 python fnlink.py curve captures/ --ohms 995.9    # current against voltage of a part behind a resistor, from both channels (no device)
@@ -377,6 +379,26 @@ step at the same moment. `test/test_steps.py` runs the command over a log built 
 source would give it, from real frames and packets with their digits changed, and over the
 logs taken with the sketch on 2026-12-01
 ([`sessions/2026-12-01_staircase/`](sessions/2026-12-01_staircase/README.md)).
+
+`sweep` makes the instrument its own source. The generator's table is the one thing the link
+writes, so the tool can store a table, let both meters read what comes out, and store the
+next, with nobody at the bench: the generator's clips on the 2C53T's own leads and on the
+second meter's. `sweep dc` stores flat tables, which the generator plays as a steady voltage:
+61 levels from 0.016 V to 2.99 V, or `--from 1.5 --to 2.2 --points 36 --back` for a closer look
+at a stretch, up and down. `sweep amplitude` stores a sine at a tenth, two tenths ... of the
+full scale. `sweep crest` stores a sine and then pulses of 50, 20, 10, 5, 3, 2 and 1 samples
+of the hundred whose height keeps the sine's RMS (0.296 V at 3.0 V of amplitude), crest
+factors of 1 to 9.95. It refuses to start unless the instrument is on its multimeter, in DC
+voltage for `dc` and AC voltage for the other two, and the generator on the entry of its
+list that plays what the link sends; it reads every table back. The log (`--out`) is
+`meter`'s, with a line before each step that says what the table holds. Each step lasts 6 s
+(`dc`) or 8 s and the readings of its last 2.5 s are the ones kept. What it prints at the
+end, and `sweep-read` from the log alone: each step on both meters and their difference;
+for `dc`, the line through the second meter's readings against the table (volts a count,
+the offset, the worst step) and where the 2C53T's display changes range, going up and coming
+down; for the other two, each meter's volts for a count of the table's RMS at every step
+against the sine's. `test/test_sweep.py` runs the three on a stand-in for the instrument
+(`test/meterbuild.py`). It has not been run on the instrument yet.
 
 `current-check` is for the moment before a multimeter goes into a circuit as an ammeter: put
 across a source instead of in series with its load, it is a short circuit through the meter. It
