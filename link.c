@@ -18,10 +18,15 @@
  *   and stock has left the bus disconnected for LINK_SETTLE_TICKS, it points the core at the
  *   HID class below and connects. As soon as the mode is anything else it disconnects and puts
  *   stock's pointers back, so USB Sharing behaves exactly as before.
+ *   (From patch 7 a host can ask the link to hold the bus on the screen where the mode is
+ *   chosen, mode 0, and with a menu or a panel up, mode 5, with a bit of STREAM's mask: see
+ *   link_mode() below. Stock's only connect is in mode 7 and the only way there is through
+ *   mode 4, where the link has already let go. A host that does not ask sees what it saw.)
  *
  *   The HID class carries 64-byte reports:
  *     requests   INFO, READ (MCU flash / SRAM, read-only, range checked), STREAM (subscribe),
- *                WAVE (patch 4: the generator's table of samples, and nothing else);
+ *                WAVE (patch 4: the generator's table of samples, and nothing else),
+ *                FREQ (patch 7: the generator's frequency, 1 to 50000 Hz);
  *     events     meter frames, oscilloscope records and status blocks, only after the host
  *                subscribed to each.
  *
@@ -49,6 +54,13 @@
  *   one set on the instrument), so the output stays inside the range stock itself uses. The
  *   host gives a position inside the table, never an address.
  *
+ *   Frequency (patch 7): stock keeps the generator's frequency as 32 bits of hertz and, when
+ *   a key changes it, programs TMR7 from it (0x08029D40) so that the timer's updates, which
+ *   clock the DAC's DMA, come a hundred to the period. FREQ stores a frequency in the same
+ *   word and, if the output is on, programs the timer with the same two numbers stock would,
+ *   worked out in integers. One case differs on purpose: at 1 Hz stock's divider does not fit
+ *   the timer's 16 bits and the output is 2.2 Hz; here the period is doubled until it fits.
+ *
  *   Menu (patch 5, only in an image built with --menu-wave / --menu-usb-wave): entries added to
  *   the generator's own list of waveforms, after stock's thirteen. Stock already copes with a
  *   longer list everywhere but in five kinds of places, and each is patched or hooked by the
@@ -64,7 +76,9 @@
  *   - the two core pointers named above, and the endpoint bookkeeping fields the stock class
  *     itself writes when it arms an endpoint;
  *   - USB device registers (connect/disconnect, endpoint status);
- *   - on a WAVE request, the 200 bytes of the generator's table (state[0xE62..0xF29]).
+ *   - on a WAVE request, the 200 bytes of the generator's table (state[0xE62..0xF29]);
+ *   - on a FREQ request, the four bytes of the generator's frequency (state[0xE5C]) and, with
+ *     the output on, four registers of TMR7 (enable, period, divider, update), as stock does.
  *   Nothing else in stock's SRAM, and never the flash.
  *
  * No .data/.bss, no libc, integer registers only (the linker script and -mgeneral-regs-only
@@ -101,7 +115,10 @@
 #define SCOPE_MEASURED_LEN   48u                           /* twelve words per channel        */
 #define GENERATOR_STATE      ((const volatile uint8_t *)0x20000F50u)  /* state[0xE58]            */
 #define GENERATOR_STATE_LEN  10u                           /* wave, frequency, duty, amplitude */
+#define GENERATOR_ON         (*(volatile uint8_t *)0x20000F50u)   /* state[0xE58]: output on   */
 #define GENERATOR_WAVEFORM   (*(volatile uint8_t *)0x20000F51u)   /* state[0xE59]: 0..12       */
+#define GENERATOR_FREQUENCY  (*(volatile uint32_t *)0x20000F54u)  /* state[0xE5C]: hertz       */
+#define GENERATOR_FREQ_MAX   50000u                        /* stock's up key stops here (0x0800A45A) */
 #define GENERATOR_AMPLITUDE  (*(volatile uint8_t *)0x20000F59u)   /* state[0xE61]: tenths of V */
 #define GENERATOR_TABLE      ((volatile uint16_t *)0x20000F5Au)   /* state[0xE62]: what the DMA plays */
 #define GENERATOR_POINTS     100u
@@ -116,6 +133,13 @@
 #define LANGUAGE             (*(volatile uint8_t *)0x20001058u)   /* state[0xF60]: 1..8        */
 #define FPGA_OP_READ_CH1     4u
 #define FPGA_OP_READ_CH2     5u
+
+/* TMR7 clocks the DMA that plays the generator's table. Stock programs it at 0x08029D40. */
+#define TMR7_CTRL1           (*(volatile uint32_t *)0x40001400u)
+#define TMR7_SWEVT           (*(volatile uint32_t *)0x40001414u)
+#define TMR7_DIV             (*(volatile uint32_t *)0x40001428u)
+#define TMR7_PR              (*(volatile uint32_t *)0x4000142Cu)
+#define TMR7_DIV_LIMIT       65536u                        /* the divider register is 16 bits  */
 
 #define USB_EPR(n)           (*(volatile uint32_t *)(0x40005C00u + 4u * (n)))
 #define USB_CTRL             (*(volatile uint32_t *)0x40005C40u)
@@ -132,6 +156,10 @@ typedef void (*ept_send_fn)(void *udev, uint32_t ept_addr, const uint8_t *buf, u
 #define stock_ept_close      ((ept_close_fn)0x08040875u)
 #define stock_ept_send       ((ept_send_fn)0x08040EB5u)
 #define STOCK_SERIAL_STRING  0x08036DB5u                   /* desc handler: serial from UID   */
+typedef void (*clocks_fn)(uint32_t *five_words);
+#define stock_clocks_get     ((clocks_fn)0x08031431u)      /* the system clock in the first:
+                                                              reads CRM registers, integers
+                                                              only, called by 0x08029D40      */
 #define EPT_TYPE_INT         2u                            /* this build: 0 ctl 1 bulk 2 int  */
 
 /* usbd_core_type offsets (ept_in[] at 0x0C, ept_out[] at 0x10C, 0x20 bytes per endpoint) */
@@ -157,14 +185,16 @@ typedef void (*ept_send_fn)(void *udev, uint32_t ept_addr, const uint8_t *buf, u
 #define LINK_RAM_LIMIT       0x20037FE0u                   /* factory IAP keeps a magic here   */
 #define LINK_MAGIC           0x4B4E4C33u                   /* "3LNK"                           */
 #define LINK_PROTO_VERSION   1u                            /* v1 requests and events unchanged */
-#define LINK_PATCH_VERSION   6u
+#define LINK_PATCH_VERSION   7u
 #ifdef LINK_MENU
 #include "menu_waves.h"                                    /* written by build_link_image.py   */
-#define LINK_FEATURES        0x07u                         /* ... bit 2 = entries added to the
+#define LINK_FEATURES        0x1Fu                         /* ... bit 2 = entries added to the
                                                               generator's menu                 */
 #else
-#define LINK_FEATURES        0x03u                         /* INFO: bit 0 = the status stream,
-                                                              bit 1 = the WAVE request         */
+#define LINK_FEATURES        0x1Bu                         /* INFO: bit 0 = the status stream,
+                                                              bit 1 = the WAVE request,
+                                                              bit 3 = the FREQ request,
+                                                              bit 4 = STREAM's bit 3 (hold)    */
 #define MENU_EXTRA           0u
 #define MENU_USB_INDEX       0u
 #endif
@@ -181,6 +211,7 @@ typedef void (*ept_send_fn)(void *udev, uint32_t ept_addr, const uint8_t *buf, u
 #define CMD_READ             0x02u
 #define CMD_STREAM           0x03u
 #define CMD_WAVE             0x04u
+#define CMD_FREQ             0x05u
 #define WAVE_MAX_SAMPLES     (PAYLOAD_MAX / 2u)            /* 28 samples of 16 bits a request  */
 #define EVT_METER            0x90u
 #define EVT_SCOPE_HEADER     0xA0u
@@ -194,7 +225,9 @@ typedef void (*ept_send_fn)(void *udev, uint32_t ept_addr, const uint8_t *buf, u
 #define STREAM_METER         0x01u
 #define STREAM_SCOPE         0x02u
 #define STREAM_STATUS        0x04u
-#define STREAM_ALL           (STREAM_METER | STREAM_SCOPE | STREAM_STATUS)
+#define STREAM_HOLD          0x08u                         /* not a stream: keep the link in
+                                                              modes 0 and 5 (patch 7)          */
+#define STREAM_ALL           (STREAM_METER | STREAM_SCOPE | STREAM_STATUS | STREAM_HOLD)
 #define STATUS_PERIOD_TICKS  100u                          /* one status block every 100 ms    */
 #define STATUS_GENERATOR     1u                            /* 10 bytes of GENERATOR_STATE      */
 #define STATUS_SCOPE_CH1     2u                            /* 48 bytes of measurements + run   */
@@ -483,6 +516,38 @@ static uint32_t wave_amplitude(void) {
     return ampl > GENERATOR_AMPL_MAX ? GENERATOR_AMPL_MAX : ampl;
 }
 
+/* The two numbers stock's 0x08029D40 gives TMR7 for a frequency: the updates come at a hundred
+ * times it, one for each sample of the table. Stock divides the clock by 200 x hertz with
+ * the period register at 1, or by 2000 x hertz with it at 19 under 20 Hz, in single
+ * precision, takes one off and truncates; for whole hertz up to 50000 that is this integer
+ * division (the quotient is never within a rounding of a whole number without being one).
+ * At 1 Hz the quotient is 120000 and stock stores 119999 in a register of 16 bits, which
+ * keeps 54463: 2.2 Hz. Here the divider is halved and the period doubled until it fits.
+ * Returns 0, storing nothing, if the clock reads as too slow for the frequency. */
+static uint32_t generator_timer(uint32_t hertz, uint32_t *divider, uint32_t *period) {
+    uint32_t clocks[5];
+    uint32_t per = 200u * hertz;
+    uint32_t pr = 1u;
+    uint32_t div;
+
+    stock_clocks_get(clocks);
+    if (per < 4000u) {
+        per = per * 10u;
+        pr = 19u;
+    }
+    div = clocks[0] / per;
+    while (div > TMR7_DIV_LIMIT) {
+        div = div >> 1;
+        pr = 2u * (pr + 1u) - 1u;
+    }
+    if (div == 0u) {
+        return 0u;
+    }
+    *divider = div - 1u;
+    *period = pr;
+    return 1u;
+}
+
 static void handle_request(uint32_t rx_len) {
     const uint8_t *rq = S->rx;
     uint8_t *rs = S->resp;
@@ -581,6 +646,31 @@ static void handle_request(uint32_t rx_len) {
             rs[8] = (uint8_t)ampl;                  /* the amplitude the samples were scaled by */
             rs[9] = GENERATOR_WAVEFORM;             /* the waveform stock will go back to       */
             n = 2u;
+        }
+    } else if (rq[0] == CMD_FREQ) {
+        /* addr is the frequency in hertz. Stock's own keys keep it between 0 and 50000 and
+         * stop the output at 0; here 0 is refused, so the request cannot switch anything off.
+         * The word is the one stock saves with its settings at power-off, as after a key.
+         * With the output off only the word is stored: stock programs the timer from it when
+         * the output is switched on. The screen keeps the number it drew last. */
+        uint32_t divider = 0u, period = 0u, on = GENERATOR_ON;
+        if (addr < 1u || addr > GENERATOR_FREQ_MAX) {
+            status = ST_BAD_RANGE;
+        } else if (!generator_timer(addr, &divider, &period)) {
+            status = ST_BAD_RANGE;
+        } else {
+            GENERATOR_FREQUENCY = addr;
+            if (on) {                               /* the order of stock's own five writes */
+                TMR7_CTRL1 = TMR7_CTRL1 & ~1u;
+                TMR7_PR = period;
+                TMR7_DIV = divider;
+                TMR7_SWEVT = TMR7_SWEVT | 1u;
+                TMR7_CTRL1 = TMR7_CTRL1 | 1u;
+            }
+            put32(rs + 8, divider);
+            rs[12] = (uint8_t)period;
+            rs[13] = (uint8_t)(on ? 1u : 0u);
+            n = 6u;
         }
     } else {
         status = ST_BAD_CMD;
@@ -1005,6 +1095,28 @@ static void usb_connect(void) {                     /* same two writes as stock 
     USB_CFG = USB_CFG & ~USB_CFG_PUO;
 }
 
+/* The modes in which the link holds the bus: 1 to 3, the multimeter, the oscilloscope and the
+ * generator, and, for a host that asked with STREAM's bit 3, 0 and 5.
+ * 0 is the screen where a mode is chosen: its OK key stores the row plus one as the mode
+ * (0x0800BD90). 5 is what a key of the oscilloscope makes of mode 2 (0x0800E638), and the
+ * routines that enter modes 1 to 3 come back from 5 by clearing a panel's state; on the unit
+ * a link that held the bus in 1 to 3 only was lost on the screen of the modes and while a
+ * menu or a panel was up.
+ * Stock connects the bus in one place, in mode 7 (0x080106B6), and disconnects it on entering
+ * mode 4, on entering 1 to 3 from 7, and before it writes its settings at power-off. The one
+ * store of 7 is the fifth row of the settings screen (0x0800C56C), in mode 4. So in 0 and 5
+ * the bus is as free as in 1 to 3. Every other value keeps the old rule: 4 (settings), 6, 7
+ * (USB Sharing), 8 (first start), 9, 11, 12, and any mode with bit 7 set (0x08009EA6).
+ * It is something a host asks for because a host written for patch 6 learns the mode when
+ * the device enumerates, which every change of mode used to make it do. The bit goes with
+ * the rest of the mask: a new session starts without it. */
+static uint32_t link_mode(uint32_t mode) {
+    if (mode >= 1u && mode <= 3u) {
+        return 1u;
+    }
+    return (mode == 0u || mode == 5u) && S->magic == LINK_MAGIC && (S->stream & STREAM_HOLD);
+}
+
 void link_tick(void) {
     uint32_t mode = SYSTEM_MODE;
     uint32_t ours = (UDEV_CLASS == (uint32_t)link_class_table);
@@ -1012,8 +1124,8 @@ void link_tick(void) {
 
     state_check();
 
-    if (mode < 1u || mode > 3u) {
-        /* Not measuring: USB belongs to stock. Hand it back within one tick, well before
+    if (!link_mode(mode)) {
+        /* Not one of the link's modes: USB belongs to stock. Hand it back within one tick, well before
          * stock's own connect in USB Sharing (which first decodes a full-screen JPEG). */
         S->settle = 0u;
         if (ours) {

@@ -109,6 +109,11 @@ is not what it says. A table of 100 steps at 1 Hz takes a step every 10 ms; a co
 12 MHz kept in 16 bits would turn 120000 into 54464 and give 2.2033 Hz. That is arithmetic
 that fits, not something read in stock's code.
 
+(2026-12-02: it has been read there since. Stock's routine stores a divider of 119999 in a
+register of 16 bits, with the timer's clock at 240 MHz and its period at 20:
+[`stock_v120_notes.md`](stock_v120_notes.md), "Signal generator". Patch 7's `FREQ` and
+`--generator-1hz` are for it.)
+
 ## Which tones
 
 The first line of tones was 1, 2, 3, 5, 8, 13 and 21, each the sum of the two before it.

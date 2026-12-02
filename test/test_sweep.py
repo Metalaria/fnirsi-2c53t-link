@@ -336,5 +336,98 @@ check("in 69 settled readings of AC volts stock shows 0 Hz whenever it reads 0.9
       len(settled) == 69 and len(none) == 50 and len(some) == 19 and round(max(none), 4) == 0.9473 and round(min(some), 4) == 1.0085,
       "%d %d %d %.4f %.4f" % (len(settled), len(none), len(some), max(none), min(some)))
 
+# ---- the chip's own frame says the frequency, and says none under about 1 V
+frames = []             # (the two bytes of the frame, the word stock keeps, the reading) of every AC frame of five sweeps
+for name in ("amplitude_20s.txt", "amplitude_8s.txt", "crest.txt", "tones_50hz.txt", "tones_1khz.txt"):
+    for text in (SWEPT / name).read_text().splitlines():
+        m = fnlink.METER_LOG_FRAME.match(text)
+        if m:
+            raw, state = bytes.fromhex(m.group(3)), bytes.fromhex(m.group(4))
+            if fnlink.MEASURING_NATURE.get(state[6], "") == "AC":
+                frames.append((int.from_bytes(raw[10:12], "big"), state[18] | state[19] << 8,
+                               fnlink.decode_meter_event(raw, state, None)["si"]))
+with_one = [v for hz, _, v in frames if hz and v is not None]
+without = [v for hz, _, v in frames if not hz and v is not None]
+check("the frequency stock shows is bytes 10 and 11 of the meter chip's own frame: in 4294 AC frames of five sweeps they are zero in "
+      "3606, every one with a reading of 0.9505 V or less, and not in 688, every one at 1.0108 V or more; stock's word is the "
+      "frame's but in 40 frames, one behind",
+      len(frames) == 4294 and sum(1 for hz, _, _ in frames if not hz) == 3606 and round(max(without), 4) == 0.9505
+      and round(min(with_one), 4) == 1.0108 and sum(1 for hz, word, _ in frames if hz != word) == 40,
+      "%d %d %.4f %.4f %d" % (len(frames), sum(1 for hz, _, _ in frames if not hz), max(without), min(with_one),
+                              sum(1 for hz, word, _ in frames if hz != word)))
+
+# ---- patch 7: the generator's frequency, and a sweep of it
+swept = fnlink.sweep_tables("frequency", 30)
+check("frequency: by default one full-scale sine at 15 frequencies from 20 Hz to 10 kHz, evenly apart on a logarithmic axis, and "
+      "at 20 Hz again",
+      len(swept) == 16 and [t[2] for t in swept][:4] == [20, 31, 49, 76] and swept[14][2] == 10000 and swept[15][2] == 20
+      and all(t[1] == tones[0][1] for t in swept) and [t[0] for t in swept][:2] == ["sine at 20 Hz", "sine at 31 Hz"]
+      and all(abs(math.log(b[2] / a[2]) - math.log(500) / 14) < 0.03 for a, b in zip(swept[:14], swept[1:15])), str([t[2] for t in swept]))
+check("frequency: whole hertz between 1 and 50000; steps that round to the same hertz are one",
+      [t[2] for t in fnlink.sweep_tables("frequency", 30, 4, 1, 3)] == [1, 2, 3, 1]
+      and "whole hertz" in refused(lambda: fnlink.sweep_tables("frequency", 30, 5, 0, 100))
+      and "whole hertz" in refused(lambda: fnlink.sweep_tables("frequency", 30, 5, 10, 50001))
+      and "whole hertz" in refused(lambda: fnlink.sweep_tables("frequency", 30, 5, 10.5, 100))
+      and "whole hertz" in refused(lambda: fnlink.sweep_tables("frequency", 30, 1, 10, 100)))
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    rc, said, bench = run("frequency", tmp / "f.txt", bench=Bench(measuring=2, stock_corner=4000.0))
+    log = (tmp / "f.txt").read_text().splitlines()
+    marks = [fnlink.SWEEP_MARK.match(l).group(3) for l in log if fnlink.SWEEP_MARK.match(l)]
+    check("frequency on the bench: the first frequency is set before step 1, then each step's, and the 50 Hz it had is put back",
+          rc == 0 and bench.asked == [20] + [t[2] for t in swept] + [50] and bench.hertz == 50
+          and marks == [t[0] for t in swept] and line(said, "frequency ") == "frequency    back at the 50 Hz the generator had", str(bench.asked))
+    kind, head, steps = fnlink.read_sweep_log(tmp / "f.txt")
+    lines, rows = fnlink.sweep_lines(kind, head, steps)
+    ratio = {int(row[1].split()[2]): row[6] / row[8] for row in rows[:15]}
+    check("frequency on the bench: a 2C53T with one pole at 4 kHz reads what that pole leaves at each frequency within 0.1 %, and "
+          "shows the frequency set",
+          kind == "frequency" and all(abs(r / ratio[20] * math.sqrt(1 + (f / 4000.0) ** 2) - 1) < 1e-3 for f, r in ratio.items())
+          and [l.split()[-2] for l in lines if l[:6].strip().isdigit()][:15] == [str(t[2]) for t in swept[:15]],
+          str({f: round(r, 4) for f, r in ratio.items()}))
+    half = line(lines, "half power ")
+    check("frequency on the bench: the response against the first step, and 70.7 % crossed between 2640 and 4116 Hz, at 3.9 to 4.1 kHz",
+          line(lines, "response ").startswith("response     the 2C53T over the second meter, against that at 20 Hz: 31 Hz ")
+          and "between 2640 and 4116 Hz" in half and 3900 <= int(half.split(": ")[1].split()[0]) <= 4100, half)
+    rc, said, bench = run("frequency", tmp / "f2.txt", bench=Bench(measuring=2, features=7, patch=6))
+    check("frequency: refused on a patch without FREQ, with nothing sent to the generator",
+          isinstance(rc, str) and "takes patch 7" in rc and bench.writes == 0 and bench.asked == [], str(rc))
+    rc, said, bench = run("frequency", tmp / "f3.txt", bench=Bench(measuring=2, output_on=0), points=3)
+    check("frequency: stops at the first step if the generator's output is off, and still puts the frequency back",
+          isinstance(rc, str) and "output is off" in rc and bench.hertz == 50, str(rc))
+    rc, said, bench = run("frequency", tmp / "f4.txt", bench=Bench(measuring=1))
+    check("frequency: refused with the multimeter in DC volts", isinstance(rc, str) and "AC" in rc and bench.hertz == 50, str(rc))
+
+
+def freq_said(bench: Bench, hertz) -> tuple:
+    said = io.StringIO()
+    with redirect_stdout(said):
+        try:
+            rc = fnlink.cmd_freq(fnlink.Link(bench), argparse.Namespace(hertz=hertz))
+        except fnlink.LinkError as e:
+            rc = str(e)
+    return rc, said.getvalue().splitlines()
+
+
+bench = Bench(measuring=2)
+rc, said = freq_said(bench, 1000)
+check("freq 1000: set, read back, and said with the divider, the period and what they make",
+      rc == 0 and bench.hertz == 1000 and said[0] == "generator    1000 Hz (it had 50): divider 1199, period 1, which a clock of 240 MHz makes 1000 Hz", str(said))
+rc, said = freq_said(bench, 1)
+check("freq 1: a divider of 59999 and a period of 39, 1 Hz", rc == 0 and "divider 59999, period 39" in said[0] and said[0].endswith("makes 1 Hz"), str(said))
+rc, said = freq_said(bench, 35000)
+check("freq 35000: what the timer can do nearest under stock's arithmetic is said, 35294.1 Hz", rc == 0 and said[0].endswith("makes 35294.1 Hz"), str(said))
+rc, said = freq_said(bench, None)
+check("freq alone: shows the frequency and whether the output is on, and sets nothing", rc == 0 and said == ["generator    35000 Hz, output on"]
+      and bench.asked == [1000, 1, 35000])
+check("freq: 0, 50001 and a negative number are refused before anything is sent",
+      all("1 to 50000" in freq_said(bench, hz)[0] for hz in (0, 50001, -5)) and bench.asked == [1000, 1, 35000])
+old_bench = Bench(measuring=2, features=7, patch=6)
+check("freq on a patch without FREQ: refused, and showing still works",
+      "takes patch 7" in freq_said(old_bench, 100)[0] and freq_said(old_bench, None)[0] == 0 and old_bench.asked == [])
+off = Bench(measuring=2, output_on=0)
+rc, said = freq_said(off, 440)
+check("freq with the output off: stored, and said that the timer was not touched", rc == 0 and off.hertz == 440 and any(l.startswith("output       off") for l in said))
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

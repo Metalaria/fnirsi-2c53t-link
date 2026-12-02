@@ -17,6 +17,9 @@ that can stream what it measures.
 | Texts (`--texts`): Spanish texts that stock cuts or mistranslates | yes: the eighteen of `texts/es.txt` and the eighteen of `texts/es-english-rows.txt` |
 | Names of the added menu entries in a language (`--menu-names`) | yes: four of the five Spanish names of the example below are in a photograph of the unit's list; the fifth, "Onda USB", is below what it shows |
 | Menu (patch 5, `--menu-wave`): waveforms added to the generator's own list, chosen on the instrument | yes |
+| The link kept on the screen where the mode is chosen and with a menu or a panel up, for a host that asks (patch 7) | in emulation; not on the unit yet |
+| Generator's frequency (patch 7): `FREQ`, 1 to 50000 Hz, with the timer programmed as stock's own keys do | in emulation; not on the unit yet |
+| The generator at 1 Hz (`--generator-1hz`): stock plays 2.2 Hz there | in emulation; not on the unit yet |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -81,6 +84,21 @@ tag `v1.6.0` describes. On 2026-11-27 two labels of the generator were shortened
 (`48446457…006f`). That one is on the unit now, its seventeenth update: the flash reads back
 as built and the calibration table is unchanged.
 
+**Patch 7 has not been on the unit.** It comes from reading stock's code for three things the
+bench had shown (2026-12-02). The link used to leave the bus whenever the mode was not 1, 2
+or 3, which is why it was lost on the screen of the modes and under a menu or a panel: stock
+itself disconnects only on entering Settings, on entering a measurement mode from USB
+Sharing, and at power-off, so from patch 7 the link stays in modes 0 and 5 as well for a
+host that asks it to (one that does not sees what it saw: the app of 2026-11 learns the mode
+when the device enumerates). A new
+request, `FREQ`, sets the generator's frequency the way stock's keys do, which makes a sweep
+of frequency one command (`fnlink.py sweep frequency`). And the generator set to 1 Hz plays
+2.2 Hz because stock's divider for the timer, 119999, does not fit the register's 16 bits:
+`FREQ` avoids it, and `--generator-1hz` puts a stub of 14 instructions at the end of stock's
+own routine so that the keys do too. All of it passes in emulation, where stock's routine
+gives the 2.2033 Hz the unit measured as 2.2035; none of it has been flashed.
+[`docs/stock_v120_notes.md`](docs/stock_v120_notes.md) has the code read for it.
+
 > **One unit is not a guarantee.** The board revision of that unit is unknown and nothing
 > has been tried on another. If you flash this, read [Safety](#safety) first and keep the
 > official `APP_2C53T_V1.2.0_251015.bin` at hand: the factory bootloader is untouched, so the
@@ -90,10 +108,11 @@ as built and the calibration table is unchanged.
 
 | | |
 |---|---|
-| Stock bytes changed | 10: 6 at `0x0802A994` (SysTick handler) and 4 at `0x0803E49A` (tail of the `fpga` task loop), each a `b.w` into the cave. With `--languages`, 4 more at `0x0800BECA` (a `bl` into the cave). With `--language-menu` instead, 5: 4 at `0x0801CF7E` (a `b.w`) and one byte of data at `0x0800B1D8`. With `--texts`, the pointer of each text replaced (data; 2 bytes differ in each of the thirteen of `texts/es.txt`). With menu entries, 49 more: see below |
-| Code added | ~2.9 KB at `0x080BE700`, after the stock image; ~4.2 KB with five menu entries, ~4.7 KB with the list of languages too |
+| Stock bytes changed | 10: 6 at `0x0802A994` (SysTick handler) and 4 at `0x0803E49A` (tail of the `fpga` task loop), each a `b.w` into the cave. With `--generator-1hz`, 6 more at `0x08029DB6` (a `b.w` and a `nop`, in the routine that programs the generator's timer). With `--languages`, 4 more at `0x0800BECA` (a `bl` into the cave). With `--language-menu` instead, 5: 4 at `0x0801CF7E` (a `b.w`) and one byte of data at `0x0800B1D8`. With `--texts`, the pointer of each text replaced (data; 2 bytes differ in each of the thirteen of `texts/es.txt`). With menu entries, 49 more: see below |
+| Code added | ~3.2 KB at `0x080BE700`, after the stock image; ~4.4 KB with five menu entries, ~4.9 KB with the list of languages too, 5.6 KB with the Spanish texts and `--generator-1hz` as well |
 | SRAM used | `0x20037000`–`0x20037A53`, above stock's stack top and below the factory IAP's RAM magic |
-| Stock SRAM written | the USB core's class and descriptor pointers (`0x20002B28`, `0x20002B2C`) and the endpoint bookkeeping the stock class itself writes. From patch 4, on a `WAVE` request only: the generator's table of samples, `0x20000F5A`–`0x20001021` |
+| Stock SRAM written | the USB core's class and descriptor pointers (`0x20002B28`, `0x20002B2C`) and the endpoint bookkeeping the stock class itself writes. From patch 4, on a `WAVE` request only: the generator's table of samples, `0x20000F5A`–`0x20001021`. From patch 7, on a `FREQ` request only: the generator's frequency, `0x20000F54`–`0x20000F57` |
+| Peripheral registers written | the USB device's. From patch 7, on a `FREQ` request with the generator's output on: TMR7's enable, period, divider and update (`0x40001400`, `+0x2C`, `+0x28`, `+0x14`), the five writes stock's own routine makes |
 | Flash written at run time | none |
 
 Stock keeps the USB peripheral initialised but disconnected, and its Artery usbd core
@@ -102,9 +121,38 @@ has left the bus idle for one second, the cave points the core at its HID class 
 connects. In any other mode it disconnects and restores stock's pointers within one tick,
 so USB Sharing is unchanged.
 
-Stock disconnects USB on every mode change and before it rewrites its settings page; the
-link honours that and only returns after the bus has been idle for a second. The host
-therefore sees the device re-enumerate when the mode changes, and must subscribe again.
+Stock disconnects USB on entering Settings, on entering a measurement mode from USB Sharing
+and before it rewrites its settings page at power-off; the link honours that and only
+returns after the bus has been idle for a second.
+
+Up to patch 6 the link also let go of the bus by itself whenever the mode was not 1, 2 or 3,
+so the host saw the device re-enumerate at every change of mode (the screen where the mode
+is chosen is mode 0) and lost it while a menu or a panel of the oscilloscope was up (mode
+5). From patch 7 a host can ask it to hold the bus in modes 0 and 5 too, with bit 3 of
+`STREAM`'s mask: stock's only connect is in mode 7, and the only store of 7 is in the
+settings screen, mode 4, where the link has already let go. It is asked for, and not what
+the link does by itself, because a host written for patch 6 reads the mode once, when the
+device enumerates, and every change of mode used to make it enumerate. `INFO` and the meter
+event carry the mode, so a host that holds the link can follow it and tell a panel is up.
+`fnlink.py watch` and `keys` ask for it.
+
+**Generator's frequency (patch 7).** Stock keeps the frequency as 32 bits of hertz at
+`0x20000F54` and, when a key changes it, programs TMR7 so that its updates, which clock the
+DMA that plays the table, come a hundred to the period: the clock over `200 × hertz` less
+one in the divider with a period of 1, or over `2000 × hertz` with a period of 19 under
+20 Hz. `FREQ` stores a frequency in that word and, if the output is on, gives the timer
+those two numbers, worked out in integers (they are stock's at every whole frequency from 2
+to 50000 Hz: `test/test_link_emu.py` goes through them all). At 1 Hz stock's divider is
+119999 and the register keeps 54463 of it, 2.2 Hz; `FREQ` halves the divider and doubles
+the period instead. The instrument's screen keeps the number it drew last, and the word is
+the one stock saves with its settings at power-off, as after a key.
+
+**The generator at 1 Hz (`--generator-1hz`, optional).** The same fix in stock's own
+routine, for the keys: the two instructions that store the period and take one off the
+divider are replaced by a branch to a stub that first halves the one and doubles the other
+while the divider does not fit. For every frequency whose divider fits it does what stock
+did; in emulation the routine writes the same registers with the same values at thirteen
+other frequencies and differs at 1 Hz in those two alone.
 
 **Meter.** No stock code is hooked. The class's start-of-frame callback (1 kHz while a host
 is attached) watches the receive index of stock's USART2 handler and copies the 12 bytes
@@ -233,6 +281,7 @@ sudo apt install gcc-arm-none-eabi
 python3 build_link_image.py --stock APP_2C53T_V1.2.0_251015.bin --out APP_2C53T_V1.2.0_link.bin
 ```
 
+`--generator-1hz` makes the generator's own keys give 1 Hz at 1 Hz (above).
 `--languages` adds the language call described above, `--language-menu` the list of
 languages (one or the other), `--texts texts/es.txt` the Spanish texts (and
 `--texts texts/es-english-rows.txt` after it, if the unit is to stay in Spanish), and the menu entries
@@ -274,6 +323,9 @@ and `*_patch6*.json` for patch 6: without options, with the example above, with 
 `--languages`, with it and `--language-menu`, with those two, `--texts texts/es.txt` and the `--menu-names` line above (`*_es.json`),
 with all of that and `--texts texts/es-english-rows.txt` (`*_es_english_rows.json`), and
 with `--language-menu` alone.
+For patch 7: `*_patch7.json` without options, `*_patch7_generator_1hz.json` with that
+option alone, and `*_patch7_menu_langmenu_es_english_rows_generator_1hz.json` with everything
+the image on the unit has and `--generator-1hz`.
 
 No patched image is distributed: it contains FNIRSI's firmware.
 
@@ -340,6 +392,8 @@ python fnlink.py meter --seconds 600 > log.txt   # ten minutes by the instrument
 python fnlink.py pairs log.txt --csv log.csv     # what each meter read in a log and by how much they differ (no device)
 python fnlink.py steps log.txt --csv steps.csv   # the levels a stepped source stayed on in a log, and both meters at each (no device)
 python fnlink.py sweep dc --second-meter --out dc.txt   # patch 4: the generator steps its own output while both meters are logged
+python fnlink.py freq 1000                       # patch 7: the generator's frequency, 1 to 50000 Hz; alone, it shows it
+python fnlink.py sweep frequency --second-meter --out f.txt   # patch 7: one sine at 15 frequencies from 20 Hz to 10 kHz
 python fnlink.py sweep-read dc.txt --csv dc.csv  # what such a log says, again (no device)
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
@@ -401,7 +455,12 @@ the offset, the worst step) and where the 2C53T's display changes range, going u
 down; for the others, each meter's volts for a count of the table's RMS at every step
 against the sine's. `sweep tones` stores a full-scale sine of 1, 2, 3, 4, 5, 7 and 10
 periods, that many times the frequency set on the generator, to see how each meter follows
-it upwards. A step in which a meter's kept readings do not stay still (a lead that lost
+it upwards. `sweep frequency` (patch 7) does the same without touching the instrument: one
+full-scale sine in the table and the generator's frequency set for each step with `FREQ`,
+15 of them from 20 Hz to 10 kHz by default (`--from`, `--to`, `--points`), evenly apart on
+a logarithmic axis, then the first again; it ends by putting back the frequency the
+generator had, and says where the 2C53T's reading over the second meter's crosses 70.7 % of
+what it is at the first. A step in which a meter's kept readings do not stay still (a lead that lost
 its contact for a moment, a meter that had not arrived) is marked `~` and takes no part in
 what is concluded. `test/test_sweep.py` runs them on a stand-in for the instrument
 (`test/meterbuild.py`) and holds the figures of the sweeps taken on the unit on 2026-12-02
@@ -447,7 +506,8 @@ the waveform; changing the waveform, the duty or the amplitude brings stock's ow
 
 Version 1. Patch 3 adds to it without changing anything a patch 2 host relies on: one more
 subscription bit, one more event type, and four more bytes at the end of INFO. Patch 4 adds
-one request and one feature bit, patch 5 one feature bit and four more bytes of INFO.
+one request and one feature bit, patch 5 one feature bit and four more bytes of INFO, patch
+7 one request, one more bit of the subscription mask and two feature bits.
 
 One 64-byte report each way, no report id.
 
@@ -463,19 +523,26 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   count, request count, meter frames seen, scope records captured, scope records skipped.
   From patch 3, a feature byte follows (payload byte 36): bit 0 = the link has the status
   stream, bit 1 (patch 4) = it has `WAVE`, bit 2 (patch 5) = the image added entries to the
-  generator's menu. A shorter INFO means no features. From patch 5, three more fields follow:
+  generator's menu, bit 3 (patch 7) = it has `FREQ`, bit 4 (patch 7) = `STREAM` takes bit 3. A shorter INFO means no features. From patch 5, three more fields follow:
   the number of added entries (payload byte 37), the index of the one that plays what `WAVE`
   sent, or 0 (byte 38), and the address of an array of pointers to their names (bytes 40–43),
   which `READ` can follow.
 - `0x02` READ: up to 56 bytes from `0x08000000`–`0x080FFFFF` or `0x20000000`–`0x20037FFF`.
 - `0x03` STREAM: byte 2 is the subscription mask (1 meter, 2 scope, 4 status from patch 3;
   a link that does not know a bit answers status 3). Every session starts unsubscribed.
+  From patch 7, bit 3 (8) is not a stream: while it is set the link stays on the bus in
+  system modes 0 and 5 as well as 1 to 3. It is cleared like the rest: by a mask without it,
+  by a new session, and when stock itself disconnects.
 - `0x04` WAVE (patch 4): byte 2 is the number of samples (1 to 28), bytes 4–7 the position of
   the first one in the generator's table (0 to 99), and the samples follow from byte 8 as
   16-bit little-endian values from 0 to 4094 (anything above counts as 4094). The response
   carries two bytes: the amplitude the samples were scaled by, in tenths of a volt, and the
   index of the waveform stock will go back to. A whole table is four requests. Status 2 if
   position + count goes past 100, status 3 for a count of 0 or above 28.
+- `0x05` FREQ (patch 7): bytes 4–7 are the frequency in hertz, 1 to 50000. The response
+  carries six bytes: the divider given to the timer (32 bits), its period, and 1 if the
+  generator's output is on, 0 if it is off, in which case the frequency is stored and the
+  timer left alone. Status 2 for 0 or above 50000. A link without it answers status 1.
 - Status: 0 ok, 1 unknown command, 2 range refused, 3 bad length.
 - `0x90` meter event: kind 1 (12-byte `5A A5` frame) or 2 (10-byte `AA 55` echo); payload =
   frame (12), last function word sent to the meter chip, system mode, 2 spare, 40 bytes of
@@ -497,8 +564,14 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
 
 - V1.2.0 only.
 - The link is connected in every measurement mode, cable or not.
-- The link leaves the bus at every mode change and is back one to two seconds later: stock
-  disconnects USB whenever it enters a mode. A host has to reopen the device.
+- The link leaves the bus at every mode change and is back one to two seconds later, and is
+  lost while a menu or a panel is up: the host has to reopen the device. From patch 7 a host
+  that sets bit 3 of `STREAM`'s mask keeps it through those; it still leaves on entering
+  Settings and USB Sharing.
+- `FREQ` and stock's own keys write the same word and the same timer. A key that changes the
+  frequency in the very millisecond a `FREQ` arrives can leave the timer with one's period
+  and the other's divider until the next change of frequency.
+- After `FREQ` the generator's screen shows the frequency it drew last, not the one set.
 - A scope record is 20 reports. Measured: about 33 records per second with one channel on,
   10 pairs per second with both at 2 ms per division; acquisitions that do not fit are
   skipped whole.

@@ -38,12 +38,22 @@ One byte at `0x20001060` (state base `0x200000F8` + `0xF68`). (code)
 
 | Value | Meaning |
 |---|---|
+| 0 | The screen where the mode is chosen. Its OK key stores the row plus one as the mode (`0x0800BD90`: `ldrb r0, [ms, #0xf69]; adds r1, r0, #1; strb r1, [ms, #0xf68]`), and the unit's four rows are Multimeter, Oscilloscope, Signal generator, Settings. (code; the rows, unit) |
 | 1 | Multimeter (enables USART2). Seen on the unit: meter frames flow in mode 1. |
 | 2 | Oscilloscope. Seen on the unit: scope records flow in mode 2. |
-| 3 | Signal generator (per OpenScope-2C53T's notes; not checked here). |
-| 4 | Settings (per OpenScope-2C53T's notes). |
-| 7 | USB Sharing: full-screen image `3:/System file/87.jpg`, mass storage, no measuring. |
+| 3 | Signal generator: the third row of the screen of the modes, by the row plus one above. The routine that draws the generator's list of waveforms returns unless the mode is 3 (`0x080107D2`). (code) |
+| 4 | Settings. Stock disconnects USB on storing it (`0x0800BF08`). |
+| 5 | Stored over mode 2 by a routine that does nothing in any other mode (`0x0800E638`: `cmp #2; bxne lr; movs r1, #5; strb`), and from where the routines that enter modes 1, 2 and 3 come back by clearing `ms[0xE12]` to `ms[0xE1C]`. Up to patch 6 the link left the bus in every mode but 1, 2 and 3, and on the unit it was lost while a menu or a panel of the oscilloscope was up and came back when MENU closed it (2026-11-26). The byte itself has not been read on the unit with a panel up: patch 7 keeps the link there for a host that asks, which will show it. |
+| 6 | Stored at `0x0800C38C`, in the OK key's routine, when `ms[0xE1B]` is not 0. Not characterised. |
+| 7 | USB Sharing: full-screen image `3:/System file/87.jpg`, mass storage, no measuring. Stored in one place: the fifth row of the settings screen's OK key (`0x0800C56C`, case 4 of the `tbh` at `0x0800BEB8`). |
 | 8 | Set at power-on when the settings page does not start with `0x55` (code, `0x0802CD9A`): a first start. Its up and down keys step the language byte. Not seen on the unit. |
+| 9 | Stored over mode 2 at `0x0800A01E`, in a routine that switches on the mode (`tbb` at `0x08009FFC`). Not characterised. |
+| 11, 12 | Stored at `0x0800C340` and `0x0800C1DC`, each after a call to `0x08012908` made with the mode at 5 for its duration. Not characterised. |
+| bit 7 | Set over whatever the mode is at `0x08009EA6` and taken off at `0x08009DA2`. Not characterised. |
+
+The OK key's routine dispatches on this byte with a table of ten entries (`tbh` at
+`0x0800BD78`; its case 4 is the settings screen, where `--languages` hooks the Language
+row), and two more routines do the same (`0x0800B20E`, `0x0800B7E2`). (code)
 
 USB Sharing is modal. On the unit, the drive exists only while that image is shown, and
 with USB Sharing off the host sees no device. (unit)
@@ -61,8 +71,21 @@ Stock uses Artery's usbd core. (code, emu)
   `usbd_ept_close` `0x08040874`, `usbd_ept_send(udev, addr, buf, len)` `0x08040EB4`.
 - The peripheral is initialised at boot (`0x0802CB86` onwards) and then left
   disconnected. Stock connects only at `0x080106B6`, when the mode is 7.
-- Stock disconnects on entering modes 1, 2, 3 and 4 (`0x0800E336`, `0x0800E49C`,
-  `0x0800E5BA`, `0x0800BF0E`) and at the start of the settings-save function `0x080293BC`.
+- Stock disconnects in five places and connects in the one above: seven places load the
+  address of the USB control register, the seventh being the initialisation. The five:
+  on storing mode 4 (`0x0800BF0E`), always; in the routines that enter modes 1, 2 and 3
+  (`0x0800E336`, `0x0800E49C`, `0x0800E5BA`), each of which switches on the mode it comes
+  from with a `tbb` and reaches its disconnect from mode 7 only (the tables at
+  `0x0800E30C`, `0x0800E3FC` and `0x0800E50C`); and at the start of `0x080293BC`.
+- `0x080293BC` is the routine that writes the settings page (the flash keys at
+  `0x08029A4E`). It does not return: it ends by writing bit 9 to GPIOC's clear register
+  (`0x08029D2E`; PC9 is the power hold in OpenScope-2C53T's pinout) and calling
+  `0x0803B070`. Four places call it: with `0x55` from `0x08009F8C` and `0x08009FE2`, and from
+  `0x0804072E` after a count passes 900, 1800 or 3600; and with 0 from `0x0800CB4A`, where
+  the seventh row of the settings screen leads when `ms[0xF6B]` is 0.
+- A change of mode among 1, 2 and 3 goes through mode 0 and none of those places. The link
+  re-enumerated at every such change up to patch 6 because it left the bus itself in mode 0,
+  and still does for a host that does not set bit 3 of `STREAM`'s mask.
 
 The unpatched image enumerates in the harness as `2e3c:5720` "AT32 Mass Storage", which is
 what Windows reports for the real unit (`VID_2E3C&PID_5720`, `REV_0200`). (emu, unit)
@@ -120,6 +143,14 @@ Meter chip on USART2, 9600 8N1. (code, emu)
 - Data frame: 12 bytes starting `5A A5`. Echo of a command: 10 bytes starting `AA 55`.
 - Transmit buffer `0x20000005` (function word at `0x20000008`), meter mode `0x20001025`,
   value `0x20001028`, semaphore `0x20002D7C`, task entry `0x0803DAC0`.
+
+The AC frequency stock shows is the meter chip's: the task copies bytes 10 and 11 of the
+frame, big-endian, into `ms[0xF3A]` when `ms[0xF36]` is 2 (`0x0803E37C`: `ldrh r0, [r6, #0xa];
+rev r0, r0; lsrs r0, r0, #0x10; strh.w r0, [r7, #0xf3a]`). In the 4294 AC frames of five
+sweeps of 2026-12-02 those two bytes are zero in 3606, every one a reading of 0.9505 V or
+less, and not zero in 688, every one 1.0108 V or more (`test/test_sweep.py`). So the 0 Hz
+that stock shows under about 1 V is what the chip sends, and nothing in this firmware
+decides it. (code, unit)
 
 Meter state, from `0x20001020` (unit; details in `formats.md`): menu entry `+5`, function
 `+6`, variant inside the entry `+14`, screen status `+13`, unit code `+16`, AC frequency `+18`,
@@ -327,6 +358,37 @@ photographs of the generator screen):
 
 The sample table follows the waveform and the amplitude: 20 to 3742 for a 3.0 V square,
 1880 to 3742 for a 3.0 V full wave, 1260 to 2501 at 2.0 V.
+
+The timer (code, and the routine run in emulation: `test/test_link_emu.py`). `0x08029D40`
+reads the frequency and the first byte; if either is 0 it stops TMR7 and DAC channel 2.
+Otherwise it calls `0x08031430`, which works the clocks out from CRM's registers in
+integers and returns the system clock first, and in single precision divides that clock by
+`200 × hertz`, or by `2000 × hertz` when `200 × hertz` is under 4000, takes one off and
+stores the result truncated in the divider, with 1, or 19 in the second case, in the
+period: the timer's updates come at a hundred times the frequency. With a clock of
+240 MHz:
+
+| Set | Divider stored | Period | Updates a second | Frequency |
+|---|---|---|---|---|
+| 1 Hz | 119999, of which the register's 16 bits keep 54463 | 19 | 220.33 | 2.2033 Hz |
+| 2 Hz | 59999 | 19 | 200 | 2 Hz |
+| 19 Hz | 6314 | 19 | 1900.2 | 19.002 Hz |
+| 20 Hz | 59999 | 1 | 2000 | 20 Hz |
+| 1 kHz | 1199 | 1 | 100000 | 1 kHz |
+| 35 kHz | 33 | 1 | 3529412 | 35.294 kHz |
+| 50 kHz | 23 | 1 | 5000000 | 50 kHz |
+
+The unit set to 1 Hz played 2.2035 Hz (2.2020 to 2.2045 in 24 records, 2026-12-01), and
+1.9999, 2.9998 and 5.0001 Hz when set to 2, 3 and 5 Hz
+([`response.md`](response.md)): 1 Hz is the one whole frequency whose divider does not fit.
+The 240 MHz is what makes the first row's 2.2033 Hz; the registers of CRM have not been
+read on the unit. The other rows are arithmetic, not measurements: the 35.294 kHz in
+particular has not been measured. The up key stops at 50000 (`0x0800A45A`); the down key
+subtracts and can reach 0, which stops the output.
+
+Patch 7's `FREQ` request stores the frequency in the same word and gives the timer the same
+two numbers, in integers, except at 1 Hz, where it halves the divider and doubles the
+period (59999 and 39). `--generator-1hz` does the same at the end of stock's routine.
 
 Who rewrites the table (code): the builder `0x08029E14` is called from five places and no
 other: at start-up (`0x0802E284`), and from the two key handlers after a change of waveform

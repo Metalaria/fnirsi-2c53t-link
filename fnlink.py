@@ -36,13 +36,16 @@ from pathlib import Path
 VID, PID = 0x1209, 0x0001
 REPORT_LEN = 64
 PAYLOAD_MAX = 56
-CMD_INFO, CMD_READ, CMD_STREAM, CMD_WAVE = 0x01, 0x02, 0x03, 0x04
+CMD_INFO, CMD_READ, CMD_STREAM, CMD_WAVE, CMD_FREQ = 0x01, 0x02, 0x03, 0x04, 0x05
 EVT_METER, EVT_SCOPE_HEADER, EVT_SCOPE_DATA, EVT_STATUS = 0x90, 0xA0, 0xA1, 0xB0
 EVENTS = (EVT_METER, EVT_SCOPE_HEADER, EVT_SCOPE_DATA, EVT_STATUS)
 STREAM_METER, STREAM_SCOPE, STREAM_STATUS = 0x01, 0x02, 0x04
+STREAM_HOLD = 0x08                      # not a stream: keep the link on the screen of the modes and under a menu (patch 7)
 FEATURE_STATUS = 0x01                   # INFO feature bit: the link has the status stream (patch 3)
 FEATURE_WAVE = 0x02                     # INFO feature bit: the link can store the generator's table (patch 4)
 FEATURE_MENU = 0x04                     # INFO feature bit: entries were added to the generator's menu (patch 5)
+FEATURE_FREQ = 0x08                     # INFO feature bit: the link can set the generator's frequency (patch 7)
+FEATURE_HOLD = 0x10                     # INFO feature bit: STREAM takes STREAM_HOLD (patch 7)
 STOCK_WAVEFORMS = 13                    # entries 0..12 of the generator's list are stock's
 # Sub-kinds of a status event: which block of stock's SRAM it carries.
 STATUS_GENERATOR, STATUS_SCOPE_CH1, STATUS_SCOPE_CH2, STATUS_METER = 1, 2, 3, 4
@@ -60,7 +63,16 @@ WAVE_AMPLITUDE_MAX = 30                 # tenths of a volt: stock's menu stops a
 APP_BASE = 0x08007000
 CAL_ADDR, CAL_LEN = 0x08006000, 0x1000
 SCOPE_RECORD_LEN = 1024
-MODES = {1: "multimeter", 2: "oscilloscope", 3: "signal generator", 7: "USB Sharing"}
+# 0 and 5 by the code (docs/stock_v120_notes.md, "System mode"); from patch 7 the link stays up in them.
+MODES = {0: "screen of the modes", 1: "multimeter", 2: "oscilloscope", 3: "signal generator", 4: "settings",
+         5: "a menu or a panel", 7: "USB Sharing"}
+
+# The generator's frequency (patch 7). Stock keeps whole hertz and its own keys stop at 50000; its routine
+# at 0x08029D40 gives TMR7 a divider and a period so that the updates, one for each of the 100 samples,
+# come at a hundred times the frequency. GENERATOR_CLOCK is the clock that arithmetic gives the 2.2033 Hz
+# the unit plays when set to 1 Hz (measured: 2.2035 Hz); it is used here only to say what a setting gives.
+FREQ_MIN, FREQ_MAX = 1, 50000
+GENERATOR_CLOCK = 240_000_000
 
 # Command word stock last sent to the meter chip (docs/board_revisions.md in OpenScope).
 METER_FUNCTIONS = {
@@ -1173,6 +1185,7 @@ class Link:
     def __init__(self, transport, on_event=None):
         self.t = transport
         self.seq = 0
+        self.held = 0
         self.on_event = on_event
 
     def _request(self, cmd: int, length: int = 0, addr: int = 0, timeout_ms: int = 1000, data: bytes = b"") -> bytes:
@@ -1249,8 +1262,22 @@ class Link:
         return a
 
     def stream(self, mask: int) -> int:
-        p = self._request(CMD_STREAM, mask)
+        """Subscribe to these streams and to no others; 0 ends every subscription. What `hold` asked for is
+        kept while a stream is subscribed and ends with the last."""
+        p = self._request(CMD_STREAM, (mask | self.held) if mask else 0)
+        if not mask:
+            self.held = 0
         return p[0]
+
+    def hold(self) -> bool:
+        """Ask the link to stay on the bus on the screen where the mode is chosen and while a menu or a panel
+        is up (patch 7). Up to patch 6, and for a host that does not ask, it leaves the bus there. False if
+        this link cannot. It lasts until `stream(0)` or the end of the session."""
+        if not self.info().get("features", 0) & FEATURE_HOLD:
+            return False
+        self.held = STREAM_HOLD
+        self._request(CMD_STREAM, STREAM_HOLD)
+        return True
 
     def wave(self, samples) -> dict:
         """Store one period (100 samples, 0..4094) in the generator's table. Returns the amplitude
@@ -1270,6 +1297,19 @@ class Link:
                             "being written: write it again")
         amplitude, waveform = seen.pop()
         return {"amplitude": amplitude, "waveform_index": waveform}
+
+    def freq(self, hertz: int) -> dict:
+        """Set the generator's frequency in whole hertz (patch 7). Returns the divider and the period the
+        timer was given (or would be: "on" says whether the output is on) and the frequency they make."""
+        hertz = int(hertz)
+        if not FREQ_MIN <= hertz <= FREQ_MAX:
+            raise LinkError("the generator takes %d to %d Hz" % (FREQ_MIN, FREQ_MAX))
+        p = self._request(CMD_FREQ, 0, hertz)
+        if len(p) != 6:
+            raise LinkError("unexpected answer to a frequency request")
+        divider, period = struct.unpack_from("<I", p, 0)[0], p[4]
+        return {"divider": divider, "period": period, "on": bool(p[5]),
+                "hertz": GENERATOR_CLOCK / ((divider + 1) * (period + 1)) / WAVE_POINTS}
 
     def events(self, timeout_ms: int = 500):
         """Yield event reports until the transport stays silent for timeout_ms."""
@@ -1329,6 +1369,8 @@ def cmd_info(link: Link, args) -> int:
                                else "not streamed by this patch: read on request"))
     print("waveforms    %s" % ("the generator's table can be written (wave)" if i["features"] & FEATURE_WAVE
                                else "not with this patch: the link is read-only"))
+    print("frequency    %s" % ("the generator's frequency can be set (freq)" if i["features"] & FEATURE_FREQ
+                               else "not with this patch: it takes patch 7"))
     for index, label in link.menu_names(i).items():
         print("menu         entry %d of the generator's list: %s%s" % (
             index + 1, label, " (plays what `wave` sent last)" if index == i["menu_usb_index"] else ""))
@@ -1584,6 +1626,7 @@ def cmd_watch(link: Link, args) -> int:
         raise LinkError("watch follows at most %d bytes (one report)" % PAYLOAD_MAX)
     _shareable(addr, length, args.allow_calibration)
     lines, samples, reads = [], [], 0
+    held = link.hold()                                      # patch 7: also through the screen of the modes and the menus
     start = time.monotonic()
     last = None
     try:
@@ -1601,6 +1644,11 @@ def cmd_watch(link: Link, args) -> int:
                 break
     except KeyboardInterrupt:
         pass
+    if held:
+        try:
+            link.stream(0)
+        except (LinkError, OSError, ValueError):
+            pass
     summary = ["watch     0x%08X:%d" % (addr, length)] + watch_summary(samples, reads, time.monotonic() - start, length)
     if args.out:
         with args.out.open("a") as f:
@@ -1705,6 +1753,8 @@ def cmd_keys(link: Link, args) -> int:
         return {name: link.read(addr, length) for name, addr, length, _, _ in KEYS_BLOCKS}
 
     say("keys      %s  %s" % (time.strftime("%Y-%m-%dT%H:%M:%S"), args.label))
+    if link.hold():
+        say("            the link is asked to stay on the screen of the modes and under a menu or a panel (patch 7)")
     last = read_all()
     for name, addr, length, _, _ in KEYS_BLOCKS:
         say("%08X  %3d  %s" % (addr, length, last[name].hex()))
@@ -1747,6 +1797,7 @@ def cmd_keys(link: Link, args) -> int:
                         except (OSError, ValueError):
                             pass
                         link.t = HidTransport()
+                        link.hold()
                         now_blocks = read_all()
                     except (LinkError, OSError, ValueError):
                         now_blocks = None
@@ -2393,10 +2444,12 @@ def cmd_pairs(args) -> int:
 SWEEP_KEEP = 2.5            # seconds at the end of each step whose readings are kept
 SWEEP_STILL = (4, 0.002)    # ... and a meter is still in them if they span no more than 4 counts or 0.2 %
 SWEEP_COUNT_VOLTS = 0.0008  # a count of the table at the output (a Brymen BM869s on the sine, 2026-12-01)
-SWEEP_KINDS = ("dc", "amplitude", "crest", "tones")
+SWEEP_KINDS = ("dc", "amplitude", "crest", "tones", "frequency")
+SWEEP_HERTZ = (20, 10000)               # a frequency sweep by default: where the meters were compared tone by tone
 SWEEP_PULSES = (50, 20, 10, 5, 3, 2, 1)         # samples high out of 100
 SWEEP_TONES = (1, 2, 3, 4, 5, 7, 10)            # periods of a sine in the table
-SWEEP_HEAD = re.compile(r"^\s+sweep\s+(dc|amplitude|crest|tones): (.*)$")
+SWEEP_HEAD = re.compile(r"^\s+sweep\s+(dc|amplitude|crest|tones|frequency): (.*)$")
+SWEEP_AT_HERTZ = re.compile(r"^sine at (\d+) Hz$")
 SWEEP_MARK = re.compile(r"^\s+sweep\s+step (\d+) of (\d+): (.*?); table (\d+) to (\d+), mean ([\d.]+), rms ([\d.]+)\s*$")
 
 
@@ -2409,6 +2462,9 @@ def sweep_tables(kind: str, amplitude: int, points: int = 0, low: float = None, 
                then the sine again
     tones      a full-scale sine of 1, 2, 3, 4, 5, 7 and 10 periods in the table, then of 1 again: that many
                times the generator's frequency, all of one RMS
+    frequency  one full-scale sine in the table, played at POINTS frequencies from LOW to HIGH hertz, evenly
+               apart on a logarithmic axis, and at the first again; each step is (label, samples, hertz) and
+               takes patch 7's FREQ request
     BACK adds the same steps in reverse after the last (dc and amplitude)."""
     if kind not in SWEEP_KINDS:
         raise LinkError("a sweep is one of: %s" % ", ".join(SWEEP_KINDS))
@@ -2435,6 +2491,20 @@ def sweep_tables(kind: str, amplitude: int, points: int = 0, low: float = None, 
         steps = [("sine at %d %%" % round(100 * k / points),
                   [int(round(half + half * k / points * math.sin(2 * math.pi * i / WAVE_POINTS))) for i in range(WAVE_POINTS)])
                  for k in range(1, points + 1)]
+    elif kind == "frequency":
+        points = points or 15
+        low = SWEEP_HERTZ[0] if low is None else low
+        high = SWEEP_HERTZ[1] if high is None else high
+        if points < 2 or low != int(low) or high != int(high) or not FREQ_MIN <= low < high <= FREQ_MAX:
+            raise LinkError("a frequency sweep goes between whole hertz from %d to %d, in two steps or more" % (FREQ_MIN, FREQ_MAX))
+        hertz = []
+        for k in range(points):
+            f = int(round(low * (high / low) ** (k / (points - 1))))
+            if not hertz or f != hertz[-1]:
+                hertz.append(f)
+        half = WAVE_FULL_SCALE / 2
+        sine = [int(round(half + half * math.sin(2 * math.pi * i / WAVE_POINTS))) for i in range(WAVE_POINTS)]
+        steps = [("sine at %d Hz" % f, sine, f) for f in hertz + hertz[:1]]
     elif kind == "tones":
         half = WAVE_FULL_SCALE / 2
         steps = [("sine, %d period%s" % (n, "" if n == 1 else "s"),
@@ -2496,8 +2566,11 @@ def run_sweep(link: Link, kind: str, tables: list, amplitude: int, dwell: float,
         # the first table is played once before it counts, so that step 1 is come to from itself and not
         # from whatever the generator held: a meter still arriving would be taken for its reading
         link.wave(tables[0][1])
+        if len(tables[0]) > 2:
+            link.freq(tables[0][2])
         frames_for(dwell)
-        for n, (label, samples) in enumerate(tables, 1):
+        for n, step in enumerate(tables, 1):
+            label, samples = step[0], step[1]
             # the line goes before the table: a frame that arrives while it is being stored is the new step's
             want = wave_stored(samples, amplitude)
             shape = table_shape(want)
@@ -2509,6 +2582,10 @@ def run_sweep(link: Link, kind: str, tables: list, amplitude: int, dwell: float,
                 raise LinkError("step %d: the table read back is not the one sent. The generator has to stay on the entry "
                                 "of its list that plays what the link sends, at the same amplitude, and be left alone "
                                 "meanwhile" % n)
+            if len(step) > 2:                               # a step with a frequency of its own (patch 7)
+                made = link.freq(step[2])
+                if not made["on"]:
+                    raise LinkError("step %d: the generator's output is off: switch it on at the instrument" % n)
             frames_for(dwell)
             say("step %3d of %d  %-20s table %4d to %4d   2C53T %s" % (n, len(tables), label, shape["low"], shape["high"], seen["text"]))
     finally:
@@ -2660,6 +2737,21 @@ def sweep_lines(kind: str, head: str, steps: list) -> tuple:
                          for row in rows if row[col] is not None and row[5] > 0 and row is not ref]
                 lines.append("%-12s %.4f mV for a count of rms at step %d; the others against that, %s"
                              % (name, 1000 * per, ref[0], ", ".join(parts)))
+        if kind == "frequency":
+            # the 2C53T over the second meter at each frequency, against that at the first; where it goes under 70.7 %
+            at = [(int(SWEEP_AT_HERTZ.match(row[1]).group(1)), row[6] / row[8]) for row in rows
+                  if SWEEP_AT_HERTZ.match(row[1]) and row[6] and row[8]]
+            if len(at) >= 2:
+                first = at[0][1]
+                lines.append("response     the 2C53T over the second meter, against that at %d Hz: %s"
+                             % (at[0][0], ", ".join("%d Hz %+.2f %%" % (f, 100 * (r / first - 1)) for f, r in at[1:])))
+                half = first / math.sqrt(2)
+                for (f0, r0), (f1, r1) in zip(at, at[1:]):
+                    if f1 > f0 and r0 >= half > r1:
+                        x = math.log(f0) + (math.log(half) - math.log(r0)) * (math.log(f1) - math.log(f0)) / (math.log(r1) - math.log(r0))
+                        lines.append("half power   70.7 %% of that is crossed between %d and %d Hz: %.0f Hz on a straight line in "
+                                     "logarithmic axes" % (f0, f1, math.exp(x)))
+                        break
     return lines, every
 
 
@@ -2789,6 +2881,27 @@ def cmd_junction(args) -> int:
     return 0
 
 
+def cmd_freq(link: Link, args) -> int:
+    """Set the generator's frequency, or show it."""
+    info = link.info()
+    g = decode_generator(link.read(GENERATOR_ADDR, GENERATOR_LEN))
+    if args.hertz is None:
+        print("generator    %d Hz, output %s" % (g["frequency_hz"], "on" if g["flag0"] else "off"))
+        return 0
+    if not info["features"] & FEATURE_FREQ:
+        raise LinkError("this patch (%d) cannot set the generator's frequency: it takes patch 7" % info["patch"])
+    r = link.freq(args.hertz)
+    now = decode_generator(link.read(GENERATOR_ADDR, GENERATOR_LEN))
+    if now["frequency_hz"] != args.hertz:
+        raise LinkError("the instrument has %d Hz after the request" % now["frequency_hz"])
+    print("generator    %d Hz (it had %d): divider %d, period %d, which a clock of %d MHz makes %.6g Hz"
+          % (args.hertz, g["frequency_hz"], r["divider"], r["period"], GENERATOR_CLOCK // 1000000, r["hertz"]))
+    if not r["on"]:
+        print("output       off: the timer was not touched; stock programs it from this frequency when the output is switched on")
+    print("screen       the instrument's own screen keeps the number it drew last until it draws the generator again")
+    return 0
+
+
 def cmd_sweep_read(args) -> int:
     """What a log of `sweep` says, without the instrument."""
     kind, head, steps = read_sweep_log(args.log)
@@ -2819,6 +2932,9 @@ def cmd_sweep(link: Link, args, second=None) -> int:
         raise LinkError("the generator is on %s: select \"%s\" on it, the entry that plays what the link sends"
                         % (playing, added.get(usb, "entry %d" % (usb + 1))))
     amplitude = min(int(round(g["amplitude_v"] * 10)), WAVE_AMPLITUDE_MAX)
+    if args.kind == "frequency" and not info["features"] & FEATURE_FREQ:
+        raise LinkError("this patch (%d) cannot set the generator's frequency: a frequency sweep takes patch 7; `sweep tones` "
+                        "goes with the frequency set on the instrument" % info["patch"])
     tables = sweep_tables(args.kind, amplitude, args.points, args.low, args.high, args.back)
     dwell = args.dwell or (6.0 if args.kind == "dc" else 8.0)
     if dwell < SWEEP_KEEP + 1:
@@ -2840,6 +2956,12 @@ def cmd_sweep(link: Link, args, second=None) -> int:
     finally:
         if second is not None:
             second.stop()
+        if args.kind == "frequency":                        # the frequency is the owner's setting: put it back
+            try:
+                link.freq(g["frequency_hz"])
+                print("frequency    back at the %d Hz the generator had" % g["frequency_hz"])
+            except LinkError as e:
+                print("frequency    NOT put back to the %d Hz the generator had: %s" % (g["frequency_hz"], e))
     print("left         the last table stays in the generator until another is sent or the instrument is switched off")
     kind, head, steps = read_sweep_log(args.out)
     print("\n".join(sweep_lines(kind, head, steps)[0]))
@@ -2958,14 +3080,20 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("log", type=Path, metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: seconds, unit, both meters' means in SI")
     p.set_defaults(fn=cmd_steps, offline=True)
-    p = sub.add_parser("sweep", help="step the generator's own output (a DC level, a sine's amplitude, pulses of one RMS, tones) while "
-                                     "the multimeter and a second one are logged (patch 4)")
+    p = sub.add_parser("freq", help="set the signal generator's frequency in whole hertz, 1 to 50000 (patch 7), or show it")
+    p.add_argument("hertz", nargs="?", type=int)
+    p.set_defaults(fn=cmd_freq)
+    p = sub.add_parser("sweep", help="step the generator's own output (a DC level, a sine's amplitude, pulses of one RMS, tones, "
+                                     "or a sine's frequency with patch 7) while the multimeter and a second one are logged (patch 4)")
     p.add_argument("kind", choices=SWEEP_KINDS)
     p.add_argument("--out", type=Path, required=True, help="the log: `meter`'s lines and one before each step")
     p.add_argument("--second-meter", action="store_true", help="also log a Brymen BM869s read through its BU-86X cable")
-    p.add_argument("--points", type=int, default=0, help="dc: levels (default 61); amplitude: steps up to the full scale (default 10)")
-    p.add_argument("--from", dest="low", type=float, metavar="VOLTS", help="dc: the first level (default the lowest, 0.016 V)")
-    p.add_argument("--to", dest="high", type=float, metavar="VOLTS", help="dc: the last level (default the highest at the amplitude set)")
+    p.add_argument("--points", type=int, default=0, help="dc: levels (default 61); amplitude: steps up to the full scale (default 10); "
+                                                         "frequency: frequencies (default 15)")
+    p.add_argument("--from", dest="low", type=float, metavar="VOLTS", help="dc: the first level (default the lowest, 0.016 V); "
+                                                                           "frequency: the first, in hertz (default 20)")
+    p.add_argument("--to", dest="high", type=float, metavar="VOLTS", help="dc: the last level (default the highest at the amplitude set); "
+                                                                          "frequency: the last, in hertz (default 10000)")
     p.add_argument("--back", action="store_true", help="dc and amplitude: come back down through the same steps")
     p.add_argument("--dwell", type=float, default=0, help="seconds at each step (default 6 for dc, 8 for the others)")
     p.add_argument("--timeout", type=int, default=3000, help="give up after this many ms without a frame")
