@@ -183,6 +183,10 @@ with tempfile.TemporaryDirectory() as tmp:
         fnlink.main(["sweep-read", str(tmp / "lost.txt"), "--csv", str(tmp / "lost.csv")])
     check("the file says which meter moved, step by step",
           [r.split(",")[-1] for r in (tmp / "lost.csv").read_text().splitlines()] == ["moving", "", "", "", "2C53T", "", "", "", "", ""])
+    rc, said, bench = run("dc", tmp / "many.txt", bench=Bench(lost=range(40, 2000, 7)), points=20)
+    check("when most steps moved they are counted, not listed, and it says which meter",
+          rc == 0 and any(l.startswith("moving       ~ a meter's readings did not stay still in what is kept of 20 of the 20 steps "
+                                       "(the 2C53T in 20, the second meter in 0)") for l in said), "\n".join(l for l in said if l.startswith("moving")))
     errors = io.StringIO()
     old, sys.stderr = sys.stderr, errors
     try:

@@ -108,7 +108,15 @@ with tempfile.TemporaryDirectory() as tmp:
           rc == 0 and "junction     59.4 mV for each tenfold of current: n = 1.00 at 25 degC, 4.38e-14A of saturation current, -0.2 ohm in series" in said
           and "fit          82 points from 30uA to 2.25mA; 0.06 mV rms left, none over 0.20 mV" in said
           and "the source   0.8010 mV a count of the table and -0.72 mV at none" in said and "at 1mA       0.6156 V" in said
-          and rows[0] == "table,volts,amperes" and len(rows) == 101, "\n".join(said))
+          and rows[0] == "table,volts,amperes,way" and len(rows) == 101 and rows[1].endswith(",up"), "\n".join(said))
+    rc, said, err = run("junction", SWEEPS / "bc547b_up_and_back.txt", "--ohms", 995.9, "--csv", tmp / "back.csv")
+    rows = (tmp / "back.csv").read_text().splitlines()
+    check("the BC547B left alone for three minutes and swept up and back: 60.5 mV a tenfold going up, 60.7 coming down, and at the same table "
+          "0.47 mV less coming down",
+          rc == 0 and "junction     60.5 mV for each tenfold of current: n = 1.02 at 25 degC, 2.19e-14A of saturation current, -0.1 ohm in series" in said
+          and "coming down  60.7 mV for each tenfold of current: n = 1.03, 0.2 ohm in series; 0.07 mV rms left" in said
+          and "the two      at the same table the part has -0.47 mV coming down against going up (the middle one of 81; -0.97 to +0.10)" in said
+          and len(rows) == 201 and rows[-1].endswith(",down") and rows[100].endswith(",up"), "\n".join(said))
     rc, said, err = run("junction", SWEEPS / "resistor.txt", "--ohms", 995.9)
     check("a sweep with the meter across the resistor is refused: it is not a junction", rc == 2 and "this is not a junction with a resistance in series" in err, err)
     rc, said, err = run("junction", ROOT / "sessions" / "2026-12-02_sweep" / "crest.txt", "--ohms", 995.9)
@@ -141,6 +149,24 @@ with tempfile.TemporaryDirectory() as tmp:
     rc, said, err = run("curve", SCOPE / "6a6", "--ohms", 995.9, "--base", mixed)
     check("a reference folder with a second capture in it, CH2 on the part, is refused and not taken for one signal on both channels",
           rc == 2 and "is not the same signal on both channels" in err and "Records of two captures in one folder?" in err, err)
+
+# ---- the same transistor held between two fingers
+held = [(r["seconds"], r["si"]) for r in fnlink.read_meter_log(ROOT / "sessions" / "2026-12-02_junctions" / "bc547b_held.txt")[0]
+        if r["meter"] == "second" and r["si"] is not None]
+began = held[0][0]
+
+
+def during(first: float, last: float) -> list:
+    return [v for t, v in held if first <= t - began < last]
+
+
+check("held: 0.6648 to 0.6650 V in the first 10 s, 0.6614 to 0.6619 V from 20 to 30 s, over 2.5 V from 32 to 52 s, 0.6616 to 0.6621 V "
+      "from 56 to 65 s, and 0.6632 to 0.6635 V by 95 to 105 s",
+      (min(during(0, 10)), max(during(0, 10))) == (0.6648, 0.6650) and (min(during(20, 30)), max(during(20, 30))) == (0.6614, 0.6619)
+      and min(during(32, 52)) > 2.5 and (min(during(56, 65)), max(during(56, 65))) == (0.6616, 0.6621)
+      and (min(during(95, 105)), max(during(95, 105))) == (0.6632, 0.6635),
+      "%s %s %s %s %s" % ((min(during(0, 10)), max(during(0, 10))), (min(during(20, 30)), max(during(20, 30))), min(during(32, 52)),
+                         (min(during(56, 65)), max(during(56, 65))), (min(during(95, 105)), max(during(95, 105)))))
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

@@ -30,7 +30,8 @@ Through the points from 20 µA up it then fits V = a ln I + b + r I, which is a 
 ideality n = a / (kT/q) with a resistance r in series, by least squares, and prints a as
 millivolts for a tenfold of current, n taking 25 °C, the saturation current, r, and what
 the fit leaves. A fit that leaves more than 3 mV rms is refused: the meter was not across
-a junction.
+a junction. For a sweep taken with `--back` it does this for the way up, then for the way
+down, and says how far apart the part's voltage is at the same table both ways.
 
 ## Five parts, 2026-12-02
 
@@ -68,6 +69,18 @@ out at 51.7 to 53.0 Ω from 0.34 mA up, median 52.4.
   put in by hand when its sweep began. The BC547B's 61.7 mV against the BD139's 59.4 may
   be that and not the part: nothing here tells them apart. A sweep that also comes back
   down (`--back`) would.
+  That was then done for the BC547B, left alone for three minutes first
+  (`bc547b_up_and_back.txt`): 60.5 mV for a tenfold going up and 60.7 coming down, n = 1.02
+  and 1.03, 0.06 and 0.07 mV rms left. So about 1 mV of the 61.7 was the hand, and the rest
+  of its distance from the BD139's 59.4 is not: the BD139 has not been swept this way. At
+  the same table the transistor shows 0.47 mV less coming down than going up (the middle of
+  81 tables; -0.97 to +0.10 mV), nothing at the top where the sweep turns and most at the
+  low end: it is warmer on the way down, after minutes at up to 1.5 mW.
+- **Held between two fingers** (`bc547b_held.txt`, the same transistor at 2.2 mA, 120 s of
+  the Brymen): 0.6648 to 0.6650 V untouched; 0.6614 to 0.6619 V once the hand was on it,
+  3.3 mV less; 0.6616 V on being let go, and back to 0.6632 to 0.6635 V forty seconds
+  later, half of the way. While it was being held the meter read 2.5 to 2.6 V instead: a
+  leg had left its hole, and the log cannot say more about those twenty seconds.
 - **The meter on small steps.** On steps of a few millivolts the Brymen does not jump to
   its reading: it moves towards it about half a millivolt a second, and at 3.5 s a step it
   is sometimes still moving at the end (0.6042 to 0.6052 V through the kept part of one

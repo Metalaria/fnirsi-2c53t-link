@@ -48,6 +48,12 @@ air.
 | `bc547b.txt` | the BC547B, base joined to collector |
 | `bd139.txt` | a BD139, base joined to collector, turned round from how it was for the oscilloscope |
 | `led.txt` | a red LED |
+| `bc547b_up_and_back.txt` | the BC547B again two hours later, untouched for three minutes before the sweep, taken with `--back`: 199 steps |
+
+`bc547b_held.txt`, beside the two folders, is not a sweep: `fnlink.py meter --second-meter
+--seconds 120` with the generator left at 2.99 V and that BC547B in place, nothing touched
+for the first 20 s, the transistor taken between two fingers for the next 30 s, and let go.
+From 32 to 52 s the Brymen reads 2.5 to 2.6 V: a leg had left its hole.
 
     python fnlink.py junction sweep/bd139.txt --ohms 995.9
 
