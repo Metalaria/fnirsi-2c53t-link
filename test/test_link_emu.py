@@ -100,6 +100,16 @@ def request(e, cmd, seq=0, length=0, addr=0, events=None, data=b""):
     raise RuntimeError("no response")
 
 
+def io_capture(fn) -> tuple:
+    """(what fn returned, what it printed)."""
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = fn()
+    return rc, buf.getvalue()
+
+
 def drain(e, limit=200):
     """Collect event reports until the device has nothing more to send."""
     out, idle = [], 0
@@ -345,7 +355,7 @@ def main() -> int:
     # INFO
     rs = request(e, 0x01, seq=0x5A)
     check("INFO: header", rs[0] == 0x81 and rs[1] == 0x5A and rs[2] == 0 and rs[3] == 44, rs[:8].hex())
-    check("INFO: tag 2C53LINK, proto 1, patch 6", rs[8:16] == b"2C53LINK" and rs[16] == 1 and rs[17] == 6)
+    check("INFO: tag 2C53LINK, proto 1, patch 7", rs[8:16] == b"2C53LINK" and rs[16] == 1 and rs[17] == 7)
     check("INFO: reports system mode, not subscribed", rs[18] == 2 and rs[19] == 0)
     check("INFO: reports tick count", struct.unpack_from("<I", rs, 20)[0] == e.r32(X_TICK_COUNT))
 
@@ -481,6 +491,138 @@ def main() -> int:
     check("WAVE: stock's builder rewrites the table when a setting changes (square: 20 and 3742)",
           isinstance(rebuilt, list) and set(rebuilt) == {20, 3742} and rebuilt != fnlink.wave_stored(ramp, 30), str(rebuilt)[:80])
 
+    # ---- FREQ (patch 7): the generator's frequency, as stock's own routine programs it --------
+    FREQ_AT, TMR7 = 0x20000F54, 0x40001400
+    TMR7_REGS = {TMR7, TMR7 + 0x14, TMR7 + 0x28, TMR7 + 0x2C}
+    CRM_CFG = 0x40021004
+    PLL_240MHZ = (2 << 2) | (1 << 16) | (13 << 18) | (1 << 29)       # the 8 MHz crystal times 30, as the system clock
+    TIMER_ROUTINE = 0x08029D40
+
+    def stock_timer(img, hertz, on=1):
+        """What stock's routine, in this image, writes to TMR7 for a frequency: (divider, period, the registers)."""
+        s = make(img, ram)
+        s.regs[CRM_CFG] = PLL_240MHZ
+        s.mu.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))     # CPACR: the routine works in single precision
+        s.w32(FREQ_AT, hertz)
+        s.w8(GEN, on)
+        s.call(TIMER_ROUTINE)
+        return s.regs.get(TMR7 + 0x28), s.regs.get(TMR7 + 0x2C), dict(s.regs)
+
+    def single(x):
+        return struct.unpack("<f", struct.pack("<f", x))[0]
+
+    def stock_numbers(hertz, clock=240_000_000):
+        """The routine's arithmetic, in single precision as it does it: the divider it stores and the period."""
+        per, period = single(200 * hertz), 1
+        if 200 * hertz < 4000:
+            per, period = single(per * 10.0), 19
+        return int(single(single(single(clock) / per) - 1.0)), period
+
+    def link_numbers(hertz, clock=240_000_000):
+        """generator_timer() of link.c."""
+        per, period = 200 * hertz, 1
+        if per < 4000:
+            per, period = per * 10, 19
+        div = clock // per
+        while div > 65536:
+            div, period = div >> 1, 2 * (period + 1) - 1
+        return div - 1, period
+
+    def freq(hertz, seq=0x90):
+        return request(e, 0x05, seq, 0, hertz)
+
+    e.regs[CRM_CFG] = PLL_240MHZ
+    seen = {f: stock_timer(stock, f)[:2] for f in (1, 2, 3, 5, 19, 20, 21, 50, 999, 1000, 12345, 35000, 49999, 50000)}
+    check("stock's timer routine: 1199 and period 1 at 1 kHz, 59999 and period 19 at 2 Hz, and at 1 Hz a divider of 119999, "
+          "of which the 16 bits of the register keep 54463: 2.2033 Hz",
+          seen[1000] == (1199, 1) and seen[2] == (59999, 19) and seen[20] == (59999, 1) and seen[1] == (119999, 19)
+          and abs(240e6 / ((119999 & 0xFFFF) + 1) / 20 / 100 - 2.2033) < 0.00005, str(seen))
+    check("... and that routine's arithmetic written out in single precision gives what it wrote, at every one of those",
+          all(stock_numbers(f) == seen[f] for f in seen), str([(f, stock_numbers(f), seen[f]) for f in seen if stock_numbers(f) != seen[f]]))
+    apart = [f for f in range(2, 50001) if stock_numbers(f) != link_numbers(f)]
+    check("the link's integers give stock's divider and period at every frequency from 2 to 50000 Hz, and all of them fit 16 bits",
+          not apart and all(link_numbers(f)[0] <= 0xFFFF for f in range(1, 50001)), str(apart[:8]))
+    check("... and at 1 Hz a divider of 59999 with a period of 39: a hundred updates a second",
+          link_numbers(1) == (59999, 39) and 240_000_000 // (60000 * 40) == 100)
+
+    e.audit = False
+    e.mu.mem_write(GEN, bytes([1, PLAYS, 0, 0]) + struct.pack("<I", 1000) + bytes([50, 30]))
+    e.audit = True
+    around = (bytes(e.mu.mem_read(GEN - 64, 64 + 4)), bytes(e.mu.mem_read(GEN + 8, 2 + 2 * POINTS + 64)))
+    n_writes, regs_before = len(e.writes), dict(e.regs)
+    rs = freq(2000, seq=0x91)
+    check("FREQ: answer header, the divider, the period and that the output is on",
+          rs[0] == 0x85 and rs[1] == 0x91 and rs[2] == 0 and rs[3] == 6 and struct.unpack_from("<I", rs, 4)[0] == 2000
+          and struct.unpack_from("<I", rs, 8)[0] == 599 and rs[12] == 1 and rs[13] == 1, rs[:16].hex())
+    check("FREQ: the frequency is in stock's word and the timer has stock's numbers, enabled",
+          e.r32(FREQ_AT) == 2000 and (e.regs.get(TMR7 + 0x28), e.regs.get(TMR7 + 0x2C)) == stock_timer(stock, 2000)[:2]
+          and e.regs.get(TMR7) & 1 and e.regs.get(TMR7 + 0x14) & 1)
+    same = []
+    for f in seen:
+        if f == 1:
+            continue
+        rs = freq(f)
+        same.append(rs[2] == 0 and (e.regs.get(TMR7 + 0x28), e.regs.get(TMR7 + 0x2C)) == seen[f] and e.r32(FREQ_AT) == f
+                    and (struct.unpack_from("<I", rs, 8)[0], rs[12]) == seen[f])
+    check("FREQ: the same divider and period as stock's routine at 2, 3, 5, 19, 20, 21, 50, 999, 1000, 12345, 35000, 49999 and 50000 Hz",
+          len(same) == 13 and all(same), str(same))
+    rs = freq(1)
+    check("FREQ: 1 Hz is 59999 and a period of 39", rs[2] == 0 and e.regs.get(TMR7 + 0x28) == 59999 and e.regs.get(TMR7 + 0x2C) == 39
+          and e.r32(FREQ_AT) == 1 and rs[12] == 39)
+    freq(1000)
+    held = (e.r32(FREQ_AT), {a: e.regs.get(a) for a in TMR7_REGS})
+    for name, hertz in (("0 Hz", 0), ("50001 Hz", 50001), ("0xFFFFFFFF", 0xFFFFFFFF), ("0x80000000", 0x80000000), ("an address", FREQ_AT)):
+        rs = freq(hertz, seq=0x92)
+        check("FREQ refused: " + name, rs[0] == 0x85 and rs[2] == 2 and rs[3] == 0 and rs[8:] == bytes(56), rs[:12].hex())
+    check("FREQ: nothing was stored by any refused request", held == (e.r32(FREQ_AT), {a: e.regs.get(a) for a in TMR7_REGS}))
+    e.audit = False
+    e.w8(GEN, 0)
+    e.audit = True
+    held = {a: e.regs.get(a) for a in TMR7_REGS}
+    rs = freq(440, seq=0x93)
+    check("FREQ with the output off: the word is stored, the timer is not touched, and the answer says off",
+          rs[2] == 0 and rs[13] == 0 and e.r32(FREQ_AT) == 440 and held == {a: e.regs.get(a) for a in TMR7_REGS}
+          and (struct.unpack_from("<I", rs, 8)[0], rs[12]) == stock_numbers(440))
+    check("... and stock's routine, switched on with that word, programs what the answer said",
+          stock_timer(stock, 440)[:2] == (struct.unpack_from("<I", rs, 8)[0], rs[12]))
+    e.audit = False
+    e.w8(GEN, 1)
+    e.audit = True
+    check("FREQ: the bytes before the frequency and from the duty to past the table are as they were",
+          around == (bytes(e.mu.mem_read(GEN - 64, 64 + 4)), bytes(e.mu.mem_read(GEN + 8, 2 + 2 * POINTS + 64))))
+    stray = ["%08X (pc %08X)" % (a, pc) for a, size, _, pc in e.writes[n_writes:]
+             if pc >= CAVE_ADDR and 0x20000000 <= a < 0x20035000 and not (a == FREQ_AT and size == 4)
+             and a not in (UDEV + 4, UDEV + 8, UDEV + 0x17, UDEV + 0x117, UDEV + 0x26, UDEV + 0x28, UDEV + 0x220,
+                           UDEV + 0x13A, UDEV + 0x13C, UDEV + 0x140)]
+    stored = [a for a, size, _, pc in e.writes[n_writes:] if pc >= CAVE_ADDR and FREQ_AT <= a < FREQ_AT + 4]
+    touched = {a for a in e.regs if e.regs[a] != regs_before.get(a)} | (set(e.regs) - set(regs_before))
+    check("FREQ: every store into stock's SRAM is the frequency's 32 bits (%d stores), and no register but four of TMR7 changed"
+          % len(stored), not stray and len(stored) == 1 + 13 + 1 + 1 + 1 and touched <= TMR7_REGS, ", ".join(stray[:6]) + str(sorted(touched - TMR7_REGS)))
+    e.audit = False
+    e.mu.mem_write(GEN, bytes([1, PLAYS, 0, 0]) + struct.pack("<I", 1000) + bytes([50, 30]))
+    e.audit = True
+
+    # ---- --generator-1hz: stock's own routine with the stub at its end ---------------------------
+    if manifest.get("generator_1hz"):
+        fixed = {f: stock_timer(image, f) for f in seen}
+        check("--generator-1hz: stock's routine now stores 59999 and a period of 39 at 1 Hz",
+              fixed[1][:2] == (59999, 39), str(fixed[1][:2]))
+        check("--generator-1hz: at every other frequency tried it stores what it stored, in every register it writes",
+              all(fixed[f][2] == stock_timer(stock, f)[2] for f in seen if f != 1),
+              str([f for f in seen if f != 1 and fixed[f][2] != stock_timer(stock, f)[2]]))
+        check("--generator-1hz: at 1 Hz the registers differ from stock's in the divider and the period alone",
+              {a for a in set(fixed[1][2]) | set(stock_timer(stock, 1)[2]) if fixed[1][2].get(a) != stock_timer(stock, 1)[2].get(a)}
+              == {TMR7 + 0x28, TMR7 + 0x2C})
+        off = stock_timer(image, 1000, on=0)[2]
+        check("--generator-1hz: with the output off the routine stops the timer as stock does", off == stock_timer(stock, 1000, on=0)[2])
+        check("--generator-1hz: the six bytes at 0x08029DB6 are the only ones of that routine that changed",
+              [a for a in range(TIMER_ROUTINE, 0x08029E14) if image[a - 0x08007000] != stock[a - 0x08007000]]
+              == list(range(0x08029DB6, 0x08029DBC)))
+    else:
+        check("without --generator-1hz stock's routine is untouched and still stores 119999 at 1 Hz",
+              image[TIMER_ROUTINE - 0x08007000:0x08029E14 - 0x08007000] == stock[TIMER_ROUTINE - 0x08007000:0x08029E14 - 0x08007000]
+              and stock_timer(image, 1)[:2] == (119999, 19))
+
     # ---- multimeter stream: stock's real USART2 handler, fed real frames ----------------------
     f_5v = bytes.fromhex("5AA5C6F7EBEB0F000200014E")          # 5.008 V
     f_mains = bytes.fromhex("5AA5A5ADED9F0F0002000031")       # 228.3 V
@@ -563,12 +705,14 @@ def main() -> int:
                 out.append(rs)
         return out
 
-    check("INFO: 44 bytes, feature bits 0 and 1 say the status stream and WAVE exist, bit 2 only with a menu",
-          (lambda r: r[3] == 44 and r[44] == (7 if menu else 3) and r[45] == len(menu) and r[16] == 1 and r[17] == 6)(request(e, 1, 0x60)))
+    check("INFO: 44 bytes, feature bits 0, 1, 3 and 4 say the status stream, WAVE, FREQ and the hold bit exist, bit 2 only with a menu",
+          (lambda r: r[3] == 44 and r[44] == (31 if menu else 27) and r[45] == len(menu) and r[16] == 1 and r[17] == 7)(request(e, 1, 0x60)))
     check("status: nothing is sent before the host subscribes", status_events(350) == [])
     rs = request(e, 0x03, 0x61, STREAM_STATUS)
     check("STREAM: subscribe to the status blocks", rs[2] == 0 and rs[8] == STREAM_STATUS)
-    check("STREAM: all three streams accepted, a fourth bit refused", request(e, 0x03, 0x62, 7)[8] == 7 and request(e, 0x03, 0x63, 8)[2] == 3)
+    check("STREAM: all three streams accepted, the hold bit with them or alone (patch 7), a fifth bit refused",
+          request(e, 0x03, 0x62, 7)[8] == 7 and request(e, 0x03, 0x63, 15)[8] == 15 and request(e, 0x03, 0x63, 8)[8] == 8
+          and request(e, 0x03, 0x63, 0x10)[2] == 3 and request(e, 0x01, 0x63)[19] == 8)
     request(e, 0x03, 0x64, STREAM_STATUS)
     ev = status_events(650)                                    # system mode 2: generator, CH1, CH2 in turn
     kinds = [x[2] for x in ev]
@@ -757,8 +901,8 @@ def main() -> int:
     e.enumerate()
     check("...and answers", request(e, 0x01, 0x31)[18] == 2)
 
-    # other modes (settings and unknown ones): hands off
-    for mode in (0, 4, 5, 6, 8, 9, 0xFF):
+    # other modes (settings, and the rest for a host that has not asked for more): hands off
+    for mode in (0, 4, 5, 6, 8, 9, 11, 12, 0x80, 0x81, 0x82, 0x85, 0xFF):
         e.w8(SYSTEM_MODE, 2)
         stock_disconnect(e)
         e.tick(SETTLE + 5)
@@ -767,6 +911,76 @@ def main() -> int:
         ok = not e.connected() and e.r32(UDEV + 4) == STOCK_CLASS
         e.tick(2 * SETTLE)
         check("mode %d: released and left alone" % mode, ok and not e.connected())
+
+    # patch 7: a host that asks keeps the link on the screen of the modes (0) and under a menu or a panel (5)
+    HOLD = 8
+    e.w8(SYSTEM_MODE, 2)
+    stock_disconnect(e)
+    e.tick(SETTLE + 5)
+    e.enumerate()
+    links = e.r32(LINK_RAM + 8)
+    request(e, 0x03, 0x32, STREAM_METER | HOLD)
+    walk = []
+    for mode in (5, 2, 0, 1, 0, 3, 5, 0, 2):
+        e.w8(SYSTEM_MODE, mode)
+        e.tick(2 * SETTLE)
+        rs = request(e, 0x01, 0x33)
+        walk.append(e.connected() and e.r32(UDEV + 4) == sym["link_class_table"] and rs[18] == mode and rs[19] == STREAM_METER | HOLD)
+    check("hold: modes 5, 2, 0, 1, 0, 3, 5, 0, 2 in a row: the link stays, answers with each mode and keeps its subscription",
+          all(walk) and e.r32(LINK_RAM + 8) == links, str(walk))
+    for mode in (4, 6, 9, 0x85):
+        e.w8(SYSTEM_MODE, 2)
+        e.tick(1)
+        if not e.connected():                                        # (released by the mode before: come back and ask again)
+            e.tick(SETTLE + 5)
+            e.enumerate()
+            request(e, 0x03, 0x32, STREAM_METER | HOLD)
+        e.w8(SYSTEM_MODE, 0)
+        e.tick(5)
+        still = e.connected()
+        e.w8(SYSTEM_MODE, mode)
+        e.tick(1)
+        check("hold: from the screen of the modes to mode %d: released within one tick, stock's tables back" % mode,
+              still and not e.connected() and e.r32(UDEV + 4) == STOCK_CLASS and e.r32(UDEV + 8) == STOCK_DESC)
+    e.w8(SYSTEM_MODE, 4)
+    stock_disconnect(e)                                              # what stock does on entering mode 4
+    e.w8(SYSTEM_MODE, 7)
+    e.tick(3 * SETTLE)
+    stock_connect(e)
+    ms = e.enumerate()
+    check("hold: ... and USB Sharing from there enumerates as stock's mass storage",
+          struct.unpack_from("<HH", ms["device"], 8) == (0x2E3C, 0x5720) and e.r32(UDEV + 4) == STOCK_CLASS)
+    e.w8(SYSTEM_MODE, 4)
+    stock_disconnect(e)
+    e.w8(SYSTEM_MODE, 0)                                             # back on the screen of the modes: nobody is asking now
+    e.tick(3 * SETTLE)
+    off = not e.connected() and e.r32(UDEV + 4) == STOCK_CLASS
+    e.w8(SYSTEM_MODE, 1)
+    e.tick(SETTLE + 5)
+    e.enumerate()
+    rs = request(e, 0x01, 0x34)
+    check("hold ends with the session: off the bus on the screen of the modes, and a new link in mode 1 with nothing subscribed",
+          off and e.connected() and e.r32(LINK_RAM + 8) > links and rs[18] == 1 and rs[19] == 0)
+    request(e, 0x03, 0x35, HOLD)
+    e.w8(SYSTEM_MODE, 0)
+    e.tick(2 * SETTLE)
+    stays = e.connected() and request(e, 0x01, 0x36)[19] == HOLD
+    request(e, 0x03, 0x37, 0)                                        # the host lets go on the screen of the modes
+    e.tick(1)
+    check("hold alone keeps the link in mode 0, and unsubscribing there releases it within one tick",
+          stays and not e.connected() and e.r32(UDEV + 4) == STOCK_CLASS)
+    e.w8(SYSTEM_MODE, 2)
+    e.tick(SETTLE + 5)
+    e.enumerate()
+    request(e, 0x03, 0x38, STREAM_SCOPE | HOLD)
+    e.w8(SYSTEM_MODE, 5)
+    e.tick(5)
+    stock_disconnect(e)                                              # stock drops the bus under a panel (it does at power-off)
+    e.tick(3 * SETTLE)
+    check("hold: stock disconnecting in mode 5 ends it: the bus is left alone, stock's tables back",
+          not e.connected() and e.r32(UDEV + 4) == STOCK_CLASS and e.r8(LINK_RAM + 32) == 0)
+    e.w8(SYSTEM_MODE, 4)
+    e.tick(1)                                                        # released, for what follows
 
     # stock using the bus in a measurement mode (not expected): never touched
     e.w8(SYSTEM_MODE, 3)
@@ -904,8 +1118,36 @@ def main() -> int:
         check("fnlink status_from_events: generator and both channels in scope mode",
               set(got) == {1, 2, 3} and got[1] == gen_block and got[2][:48] == meas_ch1 and got[2][48] == e.r8(RUN_FLAG), str(sorted(got)))
         check("fnlink: the link is left unsubscribed afterwards", request(e, 0x01, 0x70)[19] == 0)
+        held = fnlink.Link(tr)
+        steps = [held.hold(), request(e, 0x01, 0x70)[19]]
+        held.stream(fnlink.STREAM_STATUS)
+        steps.append(request(e, 0x01, 0x70)[19])
+        mode_was = e.r8(SYSTEM_MODE)
+        e.w8(SYSTEM_MODE, 0)
+        e.tick(50)
+        steps += [held.info()["mode"], e.connected()]
+        e.w8(SYSTEM_MODE, mode_was)
+        held.stream(0)
+        steps += [request(e, 0x01, 0x70)[19], held.held]
+        check("fnlink hold: asks with bit 3, keeps it under a stream, answers on the screen of the modes, and ends with stream(0)",
+              steps == [True, 8, 12, 0, True, 0, 0], str(steps))
+        script = {"reads": 0}
+
+        def panel(emu):                                              # a panel goes up while `watch` is reading, and comes down
+            script["reads"] += 1
+            if script["reads"] == 40:
+                emu.w8(SYSTEM_MODE, 5)
+            elif script["reads"] == 400:
+                emu.w8(SYSTEM_MODE, mode_was)
+        watched = io_capture(lambda: fnlink.main(["watch", "0x20001060:1", "--reads", "200"], transport=EmuTransport(e, panel)))
+        e.w8(SYSTEM_MODE, mode_was)
+        e.tick(5)
+        check("fnlink watch: holds the link, so it reads the mode byte go to 5 and stays up, and lets go at the end",
+              watched[0] == 0 and "  05  = 5" in watched[1] and e.connected() and request(e, 0x01, 0x70)[19] == 0, watched[1][:300])
 
         wire = list(f_5v + f_mains + f_low)
+        # the first 26 bytes of the meter's state in DC volts, from a frame of sessions/2026-12-02_junctions/bc547b_held.txt
+        e.mu.mem_write(0x20001020, bytes.fromhex("990e0000000101ff0000b642040001010100000000000000000000"))
         tr_meter = EmuTransport(e, lambda emu: emu.uart_byte(wire.pop(0)) if wire else None)
         import contextlib
         import io
@@ -915,7 +1157,7 @@ def main() -> int:
         lines = buf.getvalue().splitlines()
         check("fnlink meter: prints the three readings",
               rc == 0 and [ln.split()[2] for ln in lines] == ["5.008", "228.3", "1.4978"], buf.getvalue())
-        check("fnlink meter: names the function", all("DC V" in ln for ln in lines))
+        check("fnlink meter: names the function", all("DC V" in ln for ln in lines), buf.getvalue())
         check("fnlink meter: unsubscribes when done", request(e, 1)[19] == 0)
 
         if has_scope:
@@ -1220,7 +1462,7 @@ def main() -> int:
                 at = struct.unpack("<I", read_mem(e, names_at + 4 * k, 4))[0]
                 labels.append(read_mem(e, at, 24).split(b"\0", 1)[0].decode())
             check("menu: INFO gives the count, the USB entry and where the names are; READ returns them",
-                  rs[44] == 7 and rs[45] == len(menu) and rs[46] == usb_entry["index"] and labels == [m["label"] for m in menu], str(labels))
+                  rs[44] == 31 and rs[45] == len(menu) and rs[46] == usb_entry["index"] and labels == [m["label"] for m in menu], str(labels))
 
             def gen_set(index, ampl):
                 e.audit = False
@@ -1586,9 +1828,10 @@ def main() -> int:
         in_block = LINK_RAM <= addr and addr + size <= LINK_RAM_LIMIT
         in_stack = 0x20036000 <= addr < usbemu.STACK_TOP or 0x20035000 <= addr < TASK_STACK_TOP
         in_table = 0x20000F5A <= addr and addr + size <= 0x20000F5A + 200       # WAVE, patch 4
+        in_table = in_table or (addr == 0x20000F54 and size == 4)               # FREQ, patch 7
         if not (in_block or in_stack or in_table or addr in allowed_core):
             bad.append("%08X<-%X (pc %08X)" % (addr, value, pc))
-    check("cave code writes only its block, its stack frames, the documented core fields and the generator's table (%d writes)" % n_cave,
+    check("cave code writes only its block, its stack frames, the documented core fields, the generator's table and its frequency (%d writes)" % n_cave,
           n_cave > 0 and not bad, ", ".join(bad[:6]))
     cal = [w for w in e.writes if 0x20000358 <= w[0] < 0x2000044C]
     check("nothing wrote stock's calibration tables in RAM", not cal, str(cal[:3]))

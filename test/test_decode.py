@@ -707,6 +707,12 @@ class _Memory:
     def write(self, rq):
         cmd, seq, n = rq[0], rq[1], rq[2]
         addr = struct.unpack_from("<I", rq, 4)[0]
+        if cmd == fnlink.CMD_INFO:                      # as patch 6 answers: `keys` asks whether the link can be held (patch 7)
+            rs = bytearray(64)
+            rs[0], rs[1], rs[3] = cmd | 0x80, seq, 44
+            rs[8:16], rs[16], rs[17], rs[18], rs[44] = b"2C53LINK", 1, 6, 2, 7
+            self.queue.append(bytes(rs))
+            return
         self.requests.append((cmd, addr, n))
         if addr == fnlink.GENERATOR_ADDR:               # the first block of a round: apply what the script has for it
             for at, value in self.script.get(self.rounds, []):

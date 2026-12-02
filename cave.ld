@@ -17,6 +17,7 @@ SECTIONS
         KEEP(*(.text.stubs))
         KEEP(*(.text.lang))
         KEEP(*(.text.menu))
+        KEEP(*(.text.gen))
         KEEP(*(.text.langmenu))
         *(.text*)
         *(.rodata*)

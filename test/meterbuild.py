@@ -1,6 +1,7 @@
 """Frames of the 2C53T's multimeter, packets of a Brymen BM869s and a stand-in for the instrument on its
 link, for the checks that need a log nobody has taken yet. Every frame and packet starts from a real one
 of the logs of 2026-11-30 and only its digits are changed."""
+import math
 import struct
 import sys
 from pathlib import Path
@@ -64,20 +65,22 @@ def packet(volts: float, ac: bool = False) -> bytes:
 
 class Bench:
     """A transport that is the instrument on its multimeter with the generator's clips on its own leads and
-    on a second meter's: it answers INFO, READ, STREAM and WAVE as patch 6 does and, while the stream is on,
+    on a second meter's: it answers INFO, READ, STREAM, WAVE and FREQ as patch 7 does and, while the stream is on,
     gives a frame for every read, 165 ms of its clock apart, of what the table then in it puts out.
 
     The output is SWEEP_COUNT_VOLTS a count and OFFSET volts more. Stock reads STOCK_LOW of the reading over
     it on the range of four decimals and STOCK_HIGH on that of three, goes to three decimals above 1.95 V and
     back to four below 1.75 V; in AC it loses STOCK_CREST of the reading for each unit of crest factor over a
     sine's and shows no frequency for a pulse narrower than five samples. Both meters arrive at a new level
-    with a time constant of 0.4 s. At the frames in LOST stock's lead has no contact and it reads zero."""
+    with a time constant of 0.4 s. At the frames in LOST stock's lead has no contact and it reads zero.
+    With STOCK_CORNER, stock's AC reading falls with the generator's frequency as one pole at that many hertz does.
+    OUTPUT_ON is the byte FREQ answers with: the generator's output."""
     NAMES = ("Sinc", "Gauss", "Burst 10", "AM 80%", "USB Wave")
     NAMES_ADDR, TEXT_ADDR = 0x08030000, 0x08030100
 
-    def __init__(self, measuring: int = 1, amplitude: int = 30, waveform: int = 17, mode: int = 1, features: int = 7,
+    def __init__(self, measuring: int = 1, amplitude: int = 30, waveform: int = 17, mode: int = 1, features: int = 15,
                  offset: float = 0.0004, stock_low: float = 0.0006, stock_high: float = -0.0003, stock_crest: float = 0.004,
-                 frames_stop_after: int = 0, lost=()):
+                 frames_stop_after: int = 0, lost=(), stock_corner: float = 0.0, output_on: int = 1, patch: int = 7):
         self.measuring, self.amplitude, self.waveform, self.mode, self.features = measuring, amplitude, waveform, mode, features
         self.offset, self.stock_low, self.stock_high, self.stock_crest = offset, stock_low, stock_high, stock_crest
         self.table = fnlink.wave_stored([2047] * 100, amplitude)
@@ -86,6 +89,8 @@ class Bench:
         self.frames, self.frames_stop_after = 0, frames_stop_after
         self.writes = 0
         self.lost = set(lost)                               # frames at which stock's lead is in the air: it reads nothing
+        self.hertz, self.asked = 50, []                     # the generator's frequency, and every one FREQ set
+        self.stock_corner, self.output_on, self.patch = stock_corner, output_on, patch
 
     def output(self) -> tuple:
         s = fnlink.table_shape(self.table)
@@ -95,7 +100,7 @@ class Bench:
         if fnlink.WAVE_ADDR <= addr < fnlink.WAVE_ADDR + 200:
             return struct.pack("<100H", *self.table)[addr - fnlink.WAVE_ADDR:][:n]
         if fnlink.GENERATOR_ADDR <= addr < fnlink.GENERATOR_ADDR + 10:
-            block = bytes([1, self.waveform, 0, 0]) + struct.pack("<I", 50) + bytes([50, self.amplitude])
+            block = bytes([self.output_on, self.waveform, 0, 0]) + struct.pack("<I", self.hertz) + bytes([50, self.amplitude])
             return (block + bytes(64))[addr - fnlink.GENERATOR_ADDR:][:n]
         if addr == self.NAMES_ADDR:
             return struct.pack("<5I", *(self.TEXT_ADDR + 32 * k for k in range(5)))[:n]
@@ -112,7 +117,7 @@ class Bench:
         rs[4:8] = rq[4:8]
         if cmd == fnlink.CMD_INFO:
             rs[8:16] = b"2C53LINK"
-            rs[16], rs[17], rs[18], rs[3] = 1, 6, self.mode, 44
+            rs[16], rs[17], rs[18], rs[3] = 1, self.patch, self.mode, 44
             rs[44], rs[45], rs[46] = self.features, 5, 17
             struct.pack_into("<I", rs, 48, self.NAMES_ADDR)
         elif cmd == fnlink.CMD_STREAM:
@@ -127,6 +132,20 @@ class Bench:
                 self.writes += 1
                 if self.streaming:
                     self.queue.append(self.event())         # a frame may arrive ahead of the answer
+        elif cmd == fnlink.CMD_FREQ:
+            if not self.features & fnlink.FEATURE_FREQ:
+                rs[2] = 1                                   # an older patch: unknown command
+            elif not 1 <= addr <= 50000:
+                rs[2] = 2
+            else:
+                self.hertz = addr
+                self.asked.append(addr)
+                per, period = (2000 * addr, 19) if 200 * addr < 4000 else (200 * addr, 1)
+                div = 240_000_000 // per
+                while div > 65536:
+                    div, period = div >> 1, 2 * (period + 1) - 1
+                struct.pack_into("<I", rs, 8, div - 1)
+                rs[12], rs[13], rs[3] = period, self.output_on, 6
         elif cmd == fnlink.CMD_READ:
             rs[8:8 + n], rs[3] = self.memory(addr, n), n
         self.queue.append(bytes(rs))
@@ -143,7 +162,8 @@ class Bench:
         s = fnlink.table_shape(self.table)
         crest = max(s["high"] - s["mean"], s["mean"] - s["low"]) / s["rms"] if s["rms"] else 0.0
         narrow = sum(1 for v in self.table if v > s["mean"]) < 5
-        return self.shown[1] * (1 - self.stock_crest * max(crest - 1.42, 0.0)), self.shown[1], not narrow
+        pole = 1.0 / math.sqrt(1.0 + (self.hertz / self.stock_corner) ** 2) if self.stock_corner else 1.0
+        return self.shown[1] * (1 - self.stock_crest * max(crest - 1.42, 0.0)) * pole, self.shown[1], not narrow
 
     def event(self) -> bytes:
         self.tick += 165
@@ -152,7 +172,7 @@ class Bench:
         ac = self.measuring == 2
         if self.frames in self.lost:
             stock = 0.0
-        f, st = frame(max(stock, 0.0), low=self.low if not ac else True, ac=ac, hz=50 if hz else 0)
+        f, st = frame(max(stock, 0.0), low=self.low if not ac else True, ac=ac, hz=self.hertz if hz else 0)
         st = bytearray(st)
         st[6] = self.measuring
         rs = bytearray(64)

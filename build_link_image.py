@@ -52,6 +52,16 @@ HOOKS = (
     (0x0803E49A, bytes.fromhex("40f61040"), "link_stub_fpga", 0x0803E49E),
 )
 
+# Only with --generator-1hz, in the same form as HOOKS: stock's routine that programs TMR7 for
+# the generator's frequency (0x08029D40), where it stores the period register and takes one
+# off the divider: str r0, [r4, #0x2c]; vadd.f32 s0, s0, s2  ->  resumes at vcvt.u32.f32 s0, s0
+GEN1HZ_HOOK = (0x08029DB6, bytes.fromhex("e06230ee010a"), "link_stub_gen1hz", 0x08029DBC)
+GEN1HZ_FACTS = (
+    (0x08029D9C, bytes.fromhex("b5f57a6f"), "generator timer: 200 x hertz against 4000"),
+    (0x08029DA6, bytes.fromhex("80ee080abfee001a4ff0010038bf1320"), "generator timer: the division, -1.0, period 1 or 19"),
+    (0x08029DBC, bytes.fromhex("bceec00a84ed0a0a"), "generator timer: the divider converted and stored after the hook"),
+)
+
 # (address, original bytes it replaces, stub symbol). The original instruction is replaced by
 # `bl <stub>`, which returns to the instruction after it. Only with --languages.
 LANGUAGE_CALLS = (
@@ -443,6 +453,21 @@ STOCK_FACTS = (
     (0x0803E49E, bytes.fromhex("c4f201004021"), "fpga task: movt r0, #0x4001; movs r1, #0x40 after the hook"),
     (0x0803E4CA, bytes.fromhex("9df83610"), "fpga task: command byte at [sp, #0x36]"),
     (0x0803E5EE, bytes.fromhex("81f8b025"), "fpga task: command 4 stores into state[0x5B0]"),
+    # patch 7: the modes in which the link holds the bus
+    (0x0800BD90, bytes.fromhex("95f8690f411c85f8681f"), "screen of the modes, OK: the mode is the row + 1"),
+    (0x0800E638, bytes.fromhex("90f8681f022918bf7047052180f8681f"), "an oscilloscope key turns mode 2 into 5"),
+    (0x0800C56C, bytes.fromhex("072085f8680f"), "settings, fifth row: the one store of mode 7"),
+    (0x0800E308, bytes.fromhex("dfe801f00e23230404152327"), "entering mode 1: USB disconnected only when coming from 7"),
+    (0x0800E3F8, bytes.fromhex("dfe801f00f5e5e5e0505505e78"), "entering mode 2: USB disconnected only when coming from 7"),
+    (0x0800E508, bytes.fromhex("dfe801f00f5065650505576569"), "entering mode 3: USB disconnected only when coming from 7"),
+    # patch 7: the FREQ request
+    (0x08029D50, bytes.fromhex("d1f85c0e"), "generator timer: the frequency at state[0xE5C]"),
+    (0x08029D54, bytes.fromhex("41f20044c4f20004"), "generator timer: TMR7 at 0x40001400"),
+    (0x08029D5E, bytes.fromhex("91f8581e"), "generator timer: the output's flag at state[0xE58]"),
+    (0x08029D80, bytes.fromhex("07f056fb"), "generator timer: bl to the clocks at 0x08031430"),
+    (0x08031430, bytes.fromhex("10b541f20401c4f20201"), "the clocks: prologue, CRM at 0x40021004"),
+    (0x080314B8, bytes.fromhex("0260"), "the clocks: the system clock stored first"),
+    (0x0800A45A, bytes.fromhex("4cf25031"), "generator, frequency up: stops at 50000"),
 )
 
 CFLAGS = [
@@ -502,7 +527,7 @@ def dec_bw(src: int, code: bytes, link: bool = False) -> int:
 
 # --- the stock image ------------------------------------------------------------------------
 
-def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts=False) -> None:
+def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts=False, gen1hz=False) -> None:
     got = sha256(stock)
     if got != STOCK_SHA256:
         raise BuildError("stock image sha256 is %s, not V1.2.0 (%s): refusing" % (got, STOCK_SHA256))
@@ -534,7 +559,8 @@ def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts
             raise BuildError("%#010x (%s): found %#x, expected %#x" % (addr, what, stock[addr - APP_BASE], value))
         check_language_names(stock)
     for addr, want, what in (STOCK_FACTS + (LANGUAGE_FACTS if calls else ()) + (MENU_FACTS if menu else ())
-                             + (LANGMENU_FACTS if langmenu else ()) + (TEXT_FACTS if texts else ())):
+                             + (LANGMENU_FACTS if langmenu else ()) + (TEXT_FACTS if texts else ())
+                             + (GEN1HZ_FACTS if gen1hz else ())):
         off = addr - APP_BASE
         if stock[off:off + len(want)] != want:
             raise BuildError("stock fact failed at %#010x (%s): found %s" % (addr, what, stock[off:off + len(want)].hex()))
@@ -560,7 +586,7 @@ def run(cmd: list[str]) -> str:
     return r.stdout
 
 
-def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), langmenu=False) -> tuple[bytes, dict[str, int]]:
+def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), langmenu=False, gen1hz=False) -> tuple[bytes, dict[str, int]]:
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         defs = ["-DLINK_USB_VID=%#x" % vid, "-DLINK_USB_PID=%#x" % pid]
@@ -581,6 +607,10 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
             run([tools["gcc"], *CFLAGS, "-I", str(t), "-c", str(HERE / "langmenu.c"), "-o", str(t / "langmenu_c.o")])
             run([tools["gcc"], *CFLAGS, "-c", str(HERE / "langmenu.S"), "-o", str(t / "langmenu_s.o")])
             objects += [str(t / "langmenu_s.o"), str(t / "langmenu_c.o")]
+        if gen1hz:                                      # ... and the generator's 1 Hz
+            run([tools["gcc"], *[f for f in CFLAGS if f not in ("-mfloat-abi=soft", "-mgeneral-regs-only")],
+                 "-c", str(HERE / "gen.S"), "-o", str(t / "gen.o")])
+            objects.append(str(t / "gen.o"))
         run([tools["ld"], "-T", str(HERE / "cave.ld"), "--gc-sections", "-o", str(t / "cave.elf"), *objects])
         run([tools["objcopy"], "-O", "binary", str(t / "cave.elf"), str(t / "cave.bin")])
         syms = {}
@@ -600,6 +630,8 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
         if not 0 <= at <= len(cave) - 4 or cave[at:at + 4] != bytes.fromhex("aff30080"):
             raise BuildError("link_stub_wave_resume is not the nop.w placeholder")
         cave = cave[:at] + enc_bw(CAVE_ADDR + at, MENU_BUILDER_RESUME) + cave[at + 4:]
+    if gen1hz:
+        needed += [GEN1HZ_HOOK[2]]
     if langmenu:
         needed += [LANGMENU_SITE[2], "link_stub_langpanel_resume", "link_language_panel"]
         at = syms.get("link_stub_langpanel_resume", 0) - CAVE_ADDR
@@ -722,6 +754,9 @@ def main() -> int:
     ap.add_argument("--without-scope-hook", action="store_true",
                     help="leave the fpga task untouched: link, memory read and meter stream only "
                          "(a first image to flash, with the SysTick hook as the only change)")
+    ap.add_argument("--generator-1hz", action="store_true",
+                    help="make the generator give 1 Hz when set to 1 Hz (stock gives 2.2 Hz: the timer's divider does not "
+                         "fit its 16 bits); changes 6 more bytes of stock, in the routine that programs the timer")
     ap.add_argument("--languages", action="store_true",
                     help="also make the six languages stock still carries selectable again: OK on the "
                          "second row of Settings > Language steps through them (4 more stock bytes changed)")
@@ -743,6 +778,9 @@ def main() -> int:
                          "(kept until power-off; stock's sine until one is sent)")
     args = ap.parse_args()
     hooks = HOOKS[:1] if args.without_scope_hook else HOOKS
+    gen1hz = args.generator_1hz
+    if gen1hz:
+        hooks = hooks + (GEN1HZ_HOOK,)
     calls = LANGUAGE_CALLS if args.languages else ()
     langmenu = args.language_menu
     try:
@@ -750,12 +788,12 @@ def main() -> int:
             raise BuildError("--language-menu and --languages are two ways of choosing the language: give one")
         menu = parse_menu(args.menu_wave, args.menu_usb_wave)
         stock = args.stock.read_bytes()
-        validate_stock(stock, hooks, calls, menu, langmenu, bool(args.texts))
+        validate_stock(stock, hooks, calls, menu, langmenu, bool(args.texts), gen1hz)
         texts = parse_texts(args.texts, stock)
         if args.menu_names and not menu:
             raise BuildError("--menu-names without --menu-wave or --menu-usb-wave: there is no entry to name")
         parse_menu_names(args.menu_names, menu, stock)
-        cave, syms = build_cave(find_tools(), args.vid, args.pid, calls, menu, langmenu)
+        cave, syms = build_cave(find_tools(), args.vid, args.pid, calls, menu, langmenu, gen1hz)
         cave = place_texts(cave, texts)
         if len(cave) > CAVE_MAX:
             raise BuildError("cave of %d bytes with the texts: the limit is %d" % (len(cave), CAVE_MAX))
@@ -774,6 +812,7 @@ def main() -> int:
         "cave_sha256": sha256(cave),
         "hooks": ["%#010x" % h[0] for h in hooks],
         "calls": ["%#010x" % c[0] for c in calls],
+        "generator_1hz": gen1hz,
         "menu": [dict({"index": e["index"], "label": e["label"], "icon": e["icon"], "source": e["source"]},
                       **({"names": e["names"]} if e.get("names") else {})) for e in menu],
         "menu_sites": (["%#010x" % MENU_BUILDER[0]] + ["%#010x" % c[0] for c in MENU_CALLS]
