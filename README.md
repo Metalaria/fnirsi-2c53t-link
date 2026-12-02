@@ -290,7 +290,7 @@ python3 test/test_decode.py
 generator on the scope)
 and compares them with what the instrument showed. `test/test_bu86x.py`,
 `test/test_response.py`, `test/test_pairs.py`, `test/test_steps.py`, `test/test_sweep.py`,
-`test/test_curve.py` and `test/test_current_check.py` are of the same kind, for the second
+`test/test_inputs.py`, `test/test_curve.py` and `test/test_current_check.py` are of the same kind, for the second
 multimeter's packets and its logs beside the 2C53T's, for `response` and its captures, and
 for `pairs`, `steps`, `sweep`, `curve` and `current-check`.
 
@@ -577,6 +577,10 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   a frequency in AC volts when it reads 1.0085 V or more and 0 Hz when it reads 0.9473 V
   or less, in all 69 settled readings so far
   ([`sessions/2026-12-02_sweep/`](sessions/2026-12-02_sweep/README.md)).
+- The meters' inputs, each measured with the other: stock's AC voltage input is 11.1 MΩ by
+  the Brymen in ohms, and its DC voltage input takes half of a voltage in series with the
+  Brymen's 10 MΩ, within 1.5 %
+  ([`sessions/2026-12-02_inputs/`](sessions/2026-12-02_inputs/README.md)).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 
 ## Safety

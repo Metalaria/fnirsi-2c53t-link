@@ -46,7 +46,10 @@ BM869s and the 2C53T's own meter, 300 s:
   it each: the levels are not exact parts of the supply, which does not matter to a
   comparison of two meters on the same point.
 - Both meters still move 1 to 2 mV for 3 to 4 s after each step, far longer than the
-  filter's 0.1 s. Why is not established. `steps` leaves out the first 2 s of each level and
+  filter's 0.1 s. It is not the meters: stepped by the generator alone on 2026-12-02 they
+  are within 0.1 mV of their final reading a second after each step
+  ([`sessions/2026-12-02_inputs/`](../sessions/2026-12-02_inputs/README.md)). Whether it is
+  the capacitor or the board is not established. `steps` leaves out the first 2 s of each level and
   its last 1.5 s; coming down and going up, the same level differs by up to 0.7 mV on the
   Brymen.
 - The two meters: see the write-up in
