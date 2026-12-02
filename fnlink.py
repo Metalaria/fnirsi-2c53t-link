@@ -2612,8 +2612,15 @@ def sweep_lines(kind: str, head: str, steps: list) -> tuple:
             lines.append(("%5d %-20s %6.2f %8.2f  %-22s %-24s %-21s %s" % (n, label, crest, rms, mine, other, apart,
                                                                           shown[0][0] if shown else "")).rstrip())
     if not all(still):
-        lines.append("moving       ~ a meter's readings did not stay still in what is kept of step%s %s: left out of what follows"
-                     % ("" if still.count(False) == 1 else "s", ", ".join(str(row[0]) for row, quiet in zip(rows, still) if not quiet)))
+        names = [str(row[0]) for row, quiet in zip(rows, still) if not quiet]
+        if len(names) > 12:
+            by = ["the %s in %d" % (name, sum(1 for row in rows if row[10] in (key, "both")))
+                  for name, key in (("2C53T", "2C53T"), ("second meter", "second"))]
+            lines.append("moving       ~ a meter's readings did not stay still in what is kept of %d of the %d steps (%s): left out of "
+                         "what follows" % (len(names), len(rows), ", ".join(by)))
+        else:
+            lines.append("moving       ~ a meter's readings did not stay still in what is kept of step%s %s: left out of what follows"
+                         % ("" if len(names) == 1 else "s", ", ".join(names)))
     if both:
         offs = [o for _, o in both]
         lines.append("difference   %+.2f %% to %+.2f %% over the %d step%s above twenty counts with both meters"
@@ -2739,6 +2746,10 @@ def cmd_junction(args) -> int:
     kind, head, steps = read_sweep_log(args.log)
     if kind != "dc":
         raise LinkError("%s is a %s sweep: a junction takes `sweep dc`" % (args.log, kind))
+    top = max(range(len(steps)), key=lambda k: steps[k]["mean"])
+    back = steps[top:][::-1] if 0 < top < len(steps) - 1 and steps[-1]["mean"] < steps[top]["mean"] else []
+    if back:
+        steps = steps[:top + 1]
     points, offset = junction_points(steps, args.ohms, args.source_ohms, args.meter_ohms)
     top = max(points, key=lambda p: p[0])
     print("sweep        %s: %d steps; %s in series, %s in the generator, %s across the part"
@@ -2757,12 +2768,24 @@ def cmd_junction(args) -> int:
           % (1000 * fit["decade"], fit["n"], _eng(fit["saturation"], "A"), fit["ohms"]))
     print("fit          %d points from %s to %s; %.2f mV rms left, none over %.2f mV"
           % (fit["points"], _eng(fit["low"], "A"), _eng(fit["high"], "A"), 1000 * fit["left"], 1000 * fit["worst"]))
+    returning = []
+    if back:
+        # the sweep came back down through the same tables: a second curve, and what the part did meanwhile
+        returning, _ = junction_points(back, args.ohms, args.source_ohms, args.meter_ohms)
+        again = junction_fit(returning, args.low, args.high)
+        print("coming down  %.1f mV for each tenfold of current: n = %.2f, %.1f ohm in series; %.2f mV rms left"
+              % (1000 * again["decade"], again["n"], again["ohms"], 1000 * again["left"]))
+        apart = sorted(1000 * (down[1] - up[1]) for up, down in zip(points, returning) if up[2] == down[2] and up[0] >= args.low)
+        if apart:
+            print("the two      at the same table the part has %+.2f mV coming down against going up (the middle one of %d; "
+                  "%+.2f to %+.2f)" % (apart[len(apart) // 2], len(apart), apart[0], apart[-1]))
     if args.csv:
         with open(args.csv, "w", newline="") as f:
-            f.write("table,volts,amperes\n")
-            for amperes, volts, count in points:
-                f.write("%.2f,%r,%r\n" % (count, volts, amperes))
-        print("csv          %d points written to %s" % (len(points), args.csv))
+            f.write("table,volts,amperes,way\n")
+            for way, some in (("up", points), ("down", returning)):
+                for amperes, volts, count in some:
+                    f.write("%.2f,%r,%r,%s\n" % (count, volts, amperes, way))
+        print("csv          %d points written to %s" % (len(points) + len(returning), args.csv))
     return 0
 
 
