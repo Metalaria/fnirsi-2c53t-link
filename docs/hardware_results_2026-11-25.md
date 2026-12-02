@@ -1407,6 +1407,13 @@ output is, and stock agrees with it.
 
 **What stock shows as frequency** in those steps: 0 Hz for the sine at 10 to 90 % of the
 full scale and 50 Hz only at 100 %. The Brymen's own counter shows 50.00 Hz from 30 % up.
+It goes with stock's own reading, whatever the waveform. Over every log so far with a
+settled AC voltage (69 readings: these sweeps, the five waveforms of 2026-12-01, the four
+frequencies of 2026-11-30) stock shows 0 Hz at each of the 50 in which it reads 0.9473 V or
+less and a frequency at each of the 19 in which it reads 1.0085 V or more: the triangle and
+the two rectified sines of 2026-12-01 read 0.82, 0.55 and 0.44 V, and the tones of 3 kHz and
+up, which the Brymen sees at 1.05 V, read 0.91 V and less on stock and show 0 Hz. Where
+between 0.947 and 1.009 V it changes has not been looked for.
 
 **Pulses of one RMS** (`sweep crest`: a sine of 0.296 V, then a pulse of 50, 20, 10, 5, 3, 2
 and 1 samples of the hundred with the height that keeps that RMS, then the sine again;
@@ -1419,12 +1426,34 @@ and 1 samples of the hundred with the height that keeps that RMS, then the sine 
 | Brymen, against its sine | (reference) | -0.05 % | +0.21 % | +0.30 % | +0.27 % | +0.20 % | +0.10 % | -0.32 % | -0.03 % |
 
 Stock showed 0 Hz at all nine. The Brymen holds the RMS to a crest factor of ten at this
-level, 6 % of its range. Stock's fall is not shown to be a matter of crest factor: the
-seven figures are what a single-pole low-pass at 5.25 kHz would take from each pulse (-0.29,
--0.45, -0.82, -1.58, -2.60, -3.89 and -7.87 %), and a narrower pulse is also a wider
-spectrum. That low-pass does not fit everything either: it would take 1.8 % from a 1 kHz
-sine, and on 2026-11-30 stock read 0.51 % under the Brymen at 1 kHz. `sweep tones` (a sine
-of 1 to 10 periods in the table) is there to tell the two apart and has not been run.
+level, 6 % of its range. Stock's fall is not a matter of crest factor: a narrower pulse is
+also a wider spectrum, and the next sweep accounts for all of it.
+
+**How far up stock's AC voltage follows** (`sweep tones`: a full-scale sine of 1, 2, 3, 4,
+5, 7 and 10 periods in the table, with the generator on 1 kHz; the Brymen's counter shows
+1.000 to 10.00 kHz at them):
+
+| Tone | 1 kHz | 2 kHz | 3 kHz | 4 kHz | 5 kHz | 7 kHz | 10 kHz |
+|---|---|---|---|---|---|---|---|
+| stock, against the Brymen | -0.51 % | -3.67 % | -12.96 % | -30.30 % | -50.55 % | -79.06 % | -95.16 % |
+| Brymen, against the table's RMS | (reference) | -0.10 % | -0.19 % | -0.26 % | -0.35 % | -0.43 % | -0.67 % |
+
+and -0.51 % again on 1 kHz at the end, the figure of 2026-11-30. Between the tones (taken on
+logarithmic axes) stock is 3 dB down at 3.9 kHz. With the generator on 50 Hz the same tables
+are 50 to 500 Hz: stock within 0.1 % of the Brymen up to 200 Hz and then 0.23, 0.60 and
+1.34 % under it at 250, 350 and 500 Hz. Those three are the table and not stock at those
+frequencies: a sine of ten periods in a hundred samples is played in ten steps a period,
+which takes 1.64 % from its fundamental and puts it at 4.5 kHz and above, where the Brymen
+still reads it and stock mostly does not (a 400 Hz sine of a hundred steps was +0.04 % on
+2026-11-30).
+
+That response is enough for the pulses. Putting each pulse's spectrum through it, pulse by
+pulse, takes -0.29, -0.46, -0.84, -1.61, -2.64, -4.01 and -8.19 %; the crest sweep measured
+-0.26, -0.33, -0.68, -1.48, -2.50, -3.85 and -7.92 %. No pair is more than 0.27 of a point
+apart, so up to a crest factor of 9.95 nothing is left for the crest factor itself to
+explain. (The first look at the pulses fitted a single-pole low-pass at 5.25 kHz to them;
+the tones show the response is not that shape, falling to 5 % at 10 kHz where a single pole
+would leave 46 %.)
 
 ## Not answered
 

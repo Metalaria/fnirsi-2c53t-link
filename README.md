@@ -403,8 +403,8 @@ it upwards. A step in which a meter's kept readings do not stay still (a lead th
 its contact for a moment, a meter that had not arrived) is marked `~` and takes no part in
 what is concluded. `test/test_sweep.py` runs them on a stand-in for the instrument
 (`test/meterbuild.py`) and holds the figures of the sweeps taken on the unit on 2026-12-02
-([`sessions/2026-12-02_sweep/`](sessions/2026-12-02_sweep/README.md)); `tones` has not been
-run on it yet.
+([`sessions/2026-12-02_sweep/`](sessions/2026-12-02_sweep/README.md)). The first table is
+played once before the sweep counts, so that the first step is not a meter still arriving.
 
 `current-check` is for the moment before a multimeter goes into a circuit as an ammeter: put
 across a source instead of in series with its load, it is a short circuit through the meter. It
@@ -570,8 +570,12 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   further than 0.27 mV from the line; stock's DC display goes to three decimals past
   1.983 V going up and back to four past 1.801 V coming down; a 50 Hz sine from 0.105 to
   1.05 V is read by stock within 0.12 % of the table's RMS; pulses of the sine's RMS are
-  read 0.26 % low at a crest factor of 1 and 7.92 % low at 9.95, which is also what a
-  low-pass at 5.25 kHz would do to them
+  read 0.26 % low at a crest factor of 1 and 7.92 % low at 9.95, all of which is the
+  meter's response and none its crest factor: against the Brymen it is 0.5 % low at 1 kHz,
+  3.7 % at 2, 13 % at 3, 30 % at 4, 51 % at 5, 79 % at 7 and 95 % at 10 kHz, and that
+  response takes from each pulse what was measured within 0.27 of a point; and stock shows
+  a frequency in AC volts when it reads 1.0085 V or more and 0 Hz when it reads 0.9473 V
+  or less, in all 69 settled readings so far
   ([`sessions/2026-12-02_sweep/`](sessions/2026-12-02_sweep/README.md)).
 - Going back to stock: flash `APP_2C53T_V1.2.0_251015.bin` through the factory IAP drive.
 

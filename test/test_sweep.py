@@ -3,6 +3,7 @@
 no device is needed."""
 import argparse
 import io
+import math
 import sys
 import tempfile
 from contextlib import redirect_stdout
@@ -97,8 +98,8 @@ with tempfile.TemporaryDirectory() as tmp:
     rc, said, bench = run("dc", tmp / "dc.txt", back=True)
     log = (tmp / "dc.txt").read_text().splitlines()
     marks = [l for l in log if fnlink.SWEEP_MARK.match(l)]
-    check("dc and back on the bench: 121 tables written, a line before each, the head first, and the stream closed after",
-          rc == 0 and bench.writes == 121 and len(marks) == 121 and fnlink.SWEEP_HEAD.match(log[0]) is not None
+    check("dc and back on the bench: 121 tables written after the first is played once to settle, a line before each, the head first, and the stream closed after",
+          rc == 0 and bench.writes == 122 and len(marks) == 121 and fnlink.SWEEP_HEAD.match(log[0]) is not None
           and "generator on USB Wave, 50 Hz, 3.0 V" in log[0] and not bench.streaming, "%s %d %d" % (rc, bench.writes, len(marks)))
     frames = sum(1 for l in log if fnlink.METER_LOG_FRAME.match(l))
     check("every frame the instrument sent is in the log, those that came ahead of an answer too, and the second meter's packets",
@@ -134,7 +135,7 @@ with tempfile.TemporaryDirectory() as tmp:
     rc, said, bench = run("amplitude", tmp / "amp.txt")
     per = [l for l in said if l.startswith(("2C53T ", "second meter "))]
     check("amplitude on the bench: ten steps of 8 s, and each meter gives the same volts for a count of RMS at all of them within 0.1 %",
-          rc == 0 and bench.writes == 10 and len(per) == 2 and all("0.8000 mV for a count of rms at step 10" in l for l in per)
+          rc == 0 and bench.writes == 11 and len(per) == 2 and all("0.8000 mV for a count of rms at step 10" in l for l in per)
           and all(abs(float(x.split(": ")[1].split(" %")[0])) < 0.1 for l in per for x in l.split("against that, ")[1].split(", ")), "\n".join(per))
     # ---- crest
     rc, said, bench = run("crest", tmp / "crest.txt")
@@ -160,16 +161,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check("refused: steps shorter than what is kept of each", isinstance(rc, str) and "3.5 s at least" in rc and bench.writes == 0, str(rc))
     rc, said, bench = run("dc", tmp / "cut.txt", bench=Bench(frames_stop_after=200))
     check("frames that stop in the middle end the sweep with what happened, and the stream is closed",
-          isinstance(rc, str) and "frames stopped" in rc and 0 < bench.writes < 61 and not bench.streaming, str(rc))
+          isinstance(rc, str) and "frames stopped" in rc and 0 < bench.writes < 62 and not bench.streaming, str(rc))
     rc, said, bench = run("dc", tmp / "alone.txt", second=False, points=5)
     check("without a second meter the steps have stock's readings alone and the output's line is by the 2C53T",
           rc == 0 and any("by the 2C53T, 0.79" in l for l in said) and not any(l.startswith("difference") for l in said)
           and all("none" in l for l in said if l[:6].strip().isdigit()), "\n".join(said))
     rc, said, bench = run("tones", tmp / "tones.txt")
     check("tones on the bench: eight steps, all against the first",
-          rc == 0 and bench.writes == 8 and any(l.startswith("2C53T        0.8000 mV for a count of rms at step 1;") for l in said), "\n".join(said[-3:]))
+          rc == 0 and bench.writes == 9 and any(l.startswith("2C53T        0.8000 mV for a count of rms at step 1;") for l in said), "\n".join(said[-3:]))
     # ---- a lead that loses its contact for a moment
-    rc, said, bench = run("dc", tmp / "lost.txt", bench=Bench(lost=range(138, 141)), points=9)
+    rc, said, bench = run("dc", tmp / "lost.txt", bench=Bench(lost=range(175, 178)), points=9)
     rows = [l for l in said if l[:6].strip().isdigit()]
     clean = run("dc", tmp / "clean.txt", points=9)[1]
     check("three frames without contact in what is kept of step 4: the step is marked on the 2C53T's side and named, and has no difference",
@@ -252,6 +253,84 @@ said = told("crest_lead_lost.txt")
 check("the run before it, in which the 2C53T's lead lost its contact: six of the nine steps are marked, the last sine among them",
       line(said, "moving").endswith("steps 2, 5, 6, 7, 8, 9: left out of what follows") and " 1.7453 V (15) ~" in said[10]
       and line(said, "2C53T ").endswith("3: -0.33 %, 4: -0.68 %"), "\n".join(said[-4:]))
+
+# ---- the tones: how far up the 2C53T's AC voltage follows, and what that does to the pulses
+def over(name: str) -> list:
+    """The 2C53T's reading over the second meter's at each step of a sweep."""
+    return [row[6] / row[8] for row in fnlink.sweep_lines(*fnlink.read_sweep_log(SWEPT / name))[1]]
+
+
+slow, fast = over("tones_50hz.txt"), over("tones_1khz.txt")
+check("tones with the generator on 1 kHz: against the second meter the 2C53T is 0.51 % low at 1 kHz, 3.67 % at 2, 12.96 % at 3, 30.3 % at 4, "
+      "50.55 % at 5, 79.06 % at 7 and 95.16 % at 10 kHz, and back at 0.51 % on the first tone again",
+      [round(100 * (x - 1), 2) for x in fast] == [-0.51, -3.67, -12.96, -30.3, -50.55, -79.06, -95.16, -0.51], str([round(100 * (x - 1), 2) for x in fast]))
+check("tones with the generator on 50 Hz: within 0.1 % of the second meter up to 200 Hz, then 0.23, 0.60 and 1.34 % low at 250, 350 and 500 Hz",
+      [round(100 * (x - 1), 2) for x in slow] == [0.06, 0.09, 0.01, -0.09, -0.23, -0.6, -1.34, -0.06], str([round(100 * (x - 1), 2) for x in slow]))
+said = told("tones_1khz.txt")
+check("... the second meter itself 0.67 % under the table's RMS at 10 kHz, and stock showing 1000 and 1999 Hz and then 0 Hz from 3 kHz up",
+      line(said, "second meter ").endswith("2: -0.10 %, 3: -0.19 %, 4: -0.26 %, 5: -0.35 %, 6: -0.43 %, 7: -0.67 %, 8: +0.00 %")
+      and [l.split()[-2] for l in said if l[:6].strip().isdigit()] == ["1000", "1999", "0", "0", "0", "0", "0", "1000"], line(said, "second meter "))
+
+RESPONSE = [(50.0, 1.0), (500.0, 1.0)] + [(1000.0 * n, x) for n, x in zip(fnlink.SWEEP_TONES, fast)]
+
+
+def response(hz: float) -> float:
+    """The 2C53T's reading over the second meter's at a frequency, between the tones measured, on logarithmic axes."""
+    if hz <= RESPONSE[0][0]:
+        return 1.0
+    pairs = list(zip(RESPONSE, RESPONSE[1:]))
+    (f0, h0), (f1, h1) = next((p for p in pairs if hz <= p[1][0]), pairs[-1])
+    return math.exp(math.log(h0) + (math.log(hz) - math.log(f0)) * (math.log(h1) - math.log(h0)) / (math.log(f1) - math.log(f0)))
+
+
+def through(table: list, hz: float) -> float:
+    """What is left of the RMS of a table played in steps at HZ after that response."""
+    n, mean = len(table), sum(table) / len(table)
+    power = []
+    for k in range(n):
+        re = sum((v - mean) * math.cos(2 * math.pi * k * i / n) for i, v in enumerate(table))
+        im = sum((v - mean) * math.sin(2 * math.pi * k * i / n) for i, v in enumerate(table))
+        power.append(re * re + im * im)
+    whole = kept = 0.0
+    for h in range(1, 3000):
+        p = power[h % n] * (math.sin(math.pi * h / n) / (math.pi * h / n)) ** 2
+        whole += p
+        kept += p * response(h * hz) ** 2
+    return math.sqrt(kept / whole)
+
+
+sine = through(fnlink.wave_stored(crest[0][1], 30), 50.0)
+expected = [100 * (through(fnlink.wave_stored(s, 30), 50.0) / sine - 1) for _, s in crest[1:8]]
+measured = [-0.26, -0.33, -0.68, -1.48, -2.50, -3.85, -7.92]
+check("that response alone takes from the pulses what the crest sweep found: -0.29, -0.46, -0.84, -1.61, -2.64, -4.01 and -8.19 %, "
+      "each within 0.27 of a point of the measured",
+      [round(x, 2) for x in expected] == [-0.29, -0.46, -0.84, -1.61, -2.64, -4.01, -8.19]
+      and max(abs(a - b) for a, b in zip(expected, measured)) < 0.275, str([round(x, 2) for x in expected]))
+half = next(f for f in range(3000, 5000, 10) if response(f) < 1 / math.sqrt(2))
+check("... and it is 3 dB down at 3.9 kHz", 3900 <= half <= 3960, str(half))
+
+# ---- when stock shows a frequency in AC volts
+def kind_of(shown: set) -> str:
+    """Whether a set of displayed frequencies is all 0 Hz, all something else, or both."""
+    return "none" if shown == {"0 Hz"} else "mixed" if "0 Hz" in shown else "some"
+
+
+settled = []            # (the 2C53T's reading, the frequency it shows) at every step of the AC sweeps in which it stayed still ...
+for name in ("amplitude_20s.txt", "amplitude_8s.txt", "crest.txt", "tones_50hz.txt", "tones_1khz.txt"):
+    kind, head, steps = fnlink.read_sweep_log(SWEPT / name)
+    for s in steps:
+        if s["stock"] and not fnlink._moving(s["stock"]):
+            settled.append((sum(r["si"] for r in s["stock"]) / len(s["stock"]), kind_of({r["extra"] for r in s["stock"]})))
+for path in sorted((ROOT / "sessions" / "2026-12-01_rms" / "on_the_board").glob("2c53t_*.txt")) + \
+        sorted((ROOT / "sessions" / "2026-11-30_acv_pairs").glob("pair_acv_*.txt")):      # ... and in the logs of one waveform each
+    got = [r for r in fnlink.read_meter_log(path)[0] if r["meter"] == "2C53T" and r["si"] is not None and r["nature"] == "AC"]
+    settled.append((sum(r["si"] for r in got) / len(got), kind_of({r["extra"] for r in got})))
+none = [v for v, hz in settled if hz == "none"]
+some = [v for v, hz in settled if hz == "some"]
+check("in 69 settled readings of AC volts stock shows 0 Hz whenever it reads 0.9473 V or less (50 of them) and a frequency whenever it reads "
+      "1.0085 V or more (19): sines, a square, a triangle, rectified sines, pulses; 20 Hz to 10 kHz",
+      len(settled) == 69 and len(none) == 50 and len(some) == 19 and round(max(none), 4) == 0.9473 and round(min(some), 4) == 1.0085,
+      "%d %d %d %.4f %.4f" % (len(settled), len(none), len(some), max(none), min(some)))
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
