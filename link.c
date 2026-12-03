@@ -19,9 +19,9 @@
  *   HID class below and connects. As soon as the mode is anything else it disconnects and puts
  *   stock's pointers back, so USB Sharing behaves exactly as before.
  *   (From patch 7 a host can ask the link to hold the bus on the screen where the mode is
- *   chosen, mode 0, and in what the oscilloscope's MENU key makes of mode 2, mode 5, with a
- *   bit of STREAM's mask; from patch 8 also with one of the oscilloscope's panels up, mode 9:
- *   see link_mode() below. Stock's only connect is in mode 7 and the only way there is
+ *   chosen, mode 0, and in mode 5, which one key handler stores over mode 2, with a bit of
+ *   STREAM's mask; from patch 8 also with one of the oscilloscope's panels or its menu up,
+ *   mode 9: see link_mode() below. Stock's only connect is in mode 7 and the only way there is
  *   through mode 4, where the link has already let go. A host that does not ask sees what it
  *   saw.)
  *
@@ -1102,14 +1102,18 @@ static void usb_connect(void) {                     /* same two writes as stock 
  * generator, and, for a host that asked with STREAM's bit 3, 0, 5 and 9.
  * 0 is the screen where a mode is chosen: its OK key stores the row plus one as the mode
  * (0x0800BD90). Read on the unit with patch 7: the link stayed there and answered 0.
- * 5 is what one key of the oscilloscope makes of mode 2 (0x0800E638, entry 20 of the key
- * table at 0x08046548), and the routines that enter modes 1 to 3 come back from 5.
- * 9 is the oscilloscope with a panel up: four key handlers (entries 2, 5, 6 and 7 of that
- * table) store the word 0x000N0109 at the mode, N being 3, 5, 2 and 4, which makes the mode
- * 9, the byte after it 1 and the next one N (0x0800D03C, 0x0800D456, 0x0800D580, 0x0800D728),
- * and a fifth place stores the byte alone (0x0800A01E). On the unit patch 7, which held the
- * bus in 0 and 5, lost the link when CH1 was pressed in the oscilloscope: its store is one of
- * the four, and that is why 9 is here from patch 8.
+ * 5 is what one key handler makes of mode 2 (0x0800E638, entry 20 of the key table at
+ * 0x08046548), and the routines that enter modes 1 to 3 come back from 5. No key pressed on
+ * the unit so far has shown it: it is not MENU, which gives 9.
+ * 9 is the oscilloscope with a panel or its menu up. Four key handlers (entries 2, 5, 6 and 7
+ * of that table) store the word 0x000N0109 at the mode, N being 3, 5, 2 and 4, which makes
+ * the mode 9, the byte after it 1 and the next one N (0x0800D03C, 0x0800D456, 0x0800D580,
+ * 0x0800D728), and a fifth place stores the byte alone (0x0800A01E, in entry 9's handler).
+ * On the unit patch 7, which held the bus in 0 and 5, lost the link when CH1 was pressed in
+ * the oscilloscope, and that is why 9 is here from patch 8. With patch 8 the link stayed and
+ * the four bytes at the mode read 09 01 03 00 after CH1, 09 01 04 00 after CH2, 09 01 05 00
+ * after TRIGGER, 09 01 02 00 after PRM and 09 00 00 00 after MENU with no panel up, and
+ * 02 00 00 00 again each time MENU closed what was up (2026-12-03).
  * Stock connects the bus in one place, in mode 7 (0x080106B6), and disconnects it on entering
  * mode 4, on entering 1 to 3 from 7, and before it writes its settings at power-off. The one
  * store of 7 is the fifth row of the settings screen (0x0800C56C), in mode 4. So in 0, 5 and

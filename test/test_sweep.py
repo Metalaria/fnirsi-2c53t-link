@@ -438,14 +438,14 @@ def info_said(bench: Bench) -> list:
     return [line for line in said.getvalue().splitlines() if line.startswith("hold ")]
 
 
-check("info: no hold line from a link without the bit; patch 7 holds on the screen of the modes and after MENU and says the panels "
-      "take patch 8; patch 8 says the panels too",
+check("info: no hold line from a link without the bit; patch 7 holds on the screen of the modes and says the oscilloscope's panels "
+      "and menu take patch 8; patch 8 says those too",
       info_said(Bench(features=15, patch=6)) == []
-      and info_said(Bench(features=31, patch=7))[0].endswith("MENU key; under the oscilloscope's panels it takes patch 8")
-      and info_said(Bench(features=31, patch=8))[0].endswith("MENU key, and under the oscilloscope's panels"),
+      and info_said(Bench(features=31, patch=7))[0].endswith("the screen of the modes; under the oscilloscope's panels and its menu it takes patch 8")
+      and info_said(Bench(features=31, patch=8))[0].endswith("the screen of the modes and under the oscilloscope's panels and its menu"),
       str(info_said(Bench(features=31, patch=7)) + info_said(Bench(features=31, patch=8))))
-check("the names of the modes: 5 and 9 are the oscilloscope's, after MENU and with a panel up",
-      fnlink.MODES[5] == "oscilloscope, after its MENU key" and fnlink.MODES[9] == "oscilloscope with a panel up" and 6 not in fnlink.MODES)
+check("the names of the modes: 9 is the oscilloscope with a panel or its menu up, as the unit showed; 5 is the code's word alone",
+      fnlink.MODES[9] == "oscilloscope with a panel or its menu up" and "not seen on the unit" in fnlink.MODES[5] and 6 not in fnlink.MODES)
 
 # ---- patch 7 on the unit: the sweep of frequency and the generator at 1 Hz (sessions/2026-12-02_patch7_unit)
 sys.path.insert(0, str(ROOT / "second_meter"))

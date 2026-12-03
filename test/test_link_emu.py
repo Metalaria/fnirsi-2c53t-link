@@ -912,8 +912,8 @@ def main() -> int:
         e.tick(2 * SETTLE)
         check("mode %d: released and left alone" % mode, ok and not e.connected())
 
-    # patch 7: a host that asks keeps the link on the screen of the modes (0) and in what the oscilloscope's MENU
-    # key makes of mode 2 (5); patch 8: also with one of the oscilloscope's panels up (9)
+    # patch 7: a host that asks keeps the link on the screen of the modes (0) and in the mode one key handler
+    # stores over mode 2 (5); patch 8: also with one of the oscilloscope's panels or its menu up (9)
     HOLD = 8
     e.w8(SYSTEM_MODE, 2)
     stock_disconnect(e)
@@ -930,6 +930,7 @@ def main() -> int:
     check("hold: modes 5, 2, 0, 1, 0, 3, 5, 0, 2, 9, 2, 9, 5, 9, 0, 2 in a row: the link stays, answers with each mode and keeps its subscription",
           all(walk) and e.r32(LINK_RAM + 8) == links, str(walk))
     # a panel as stock's key handlers put it up: one word, 0x000N0109, over the mode and the three bytes after it
+    # (on the unit: N 3 after CH1, 4 after CH2, 5 after TRIGGER, 2 after PRM; MENU alone stores the byte, 09 00 00 00)
     panels = []
     for n in (2, 3, 4, 5):
         e.mu.mem_write(SYSTEM_MODE, struct.pack("<I", 0x00000109 | n << 16))
@@ -1168,7 +1169,7 @@ def main() -> int:
               steps == [True, 8, 12, 0, True, 0, 0], str(steps))
         script = {"reads": 0}
 
-        def panel(emu):                                              # MENU, then a panel, while `watch` is reading; and back
+        def panel(emu):                                              # mode 5, then a panel, while `watch` is reading; and back
             script["reads"] += 1
             if script["reads"] == 40:
                 emu.w8(SYSTEM_MODE, 5)

@@ -63,10 +63,13 @@ WAVE_AMPLITUDE_MAX = 30                 # tenths of a volt: stock's menu stops a
 APP_BASE = 0x08007000
 CAL_ADDR, CAL_LEN = 0x08006000, 0x1000
 SCOPE_RECORD_LEN = 1024
-# 0, 5 and 9 by the code (docs/stock_v120_notes.md, "System mode"); 0 was read on the unit with patch 7. A link
-# that is asked to stays up in 0 and 5 from patch 7 and in 9 from patch 8.
+# 0 and 9 were read on the unit, 0 with patch 7 and 9 with patch 8: 9 is the oscilloscope with one of its four
+# panels up (CH1, CH2, TRIGGER, PRM) or after its MENU key. 5 is by the code alone: one key handler stores it over
+# mode 2, and no key pressed on the unit so far has shown it (docs/stock_v120_notes.md, "System mode"). A link that
+# is asked to stays up in 0 and 5 from patch 7 and in 9 from patch 8.
 MODES = {0: "screen of the modes", 1: "multimeter", 2: "oscilloscope", 3: "signal generator", 4: "settings",
-         5: "oscilloscope, after its MENU key", 7: "USB Sharing", 9: "oscilloscope with a panel up"}
+         5: "over the oscilloscope, by the code; not seen on the unit", 7: "USB Sharing",
+         9: "oscilloscope with a panel or its menu up"}
 PATCH_HOLDS_PANELS = 8                  # the first patch whose hold covers mode 9
 
 # The generator's frequency (patch 7). Stock keeps whole hertz and its own keys stop at 50000; its routine
@@ -1272,10 +1275,10 @@ class Link:
         return p[0]
 
     def hold(self) -> bool:
-        """Ask the link to stay on the bus on the screen where the mode is chosen and after the oscilloscope's
-        MENU key (patch 7), and while one of the oscilloscope's panels is up (patch 8: patch 7 leaves the bus
-        there). Up to patch 6, and for a host that does not ask, it leaves the bus in all three. False if this
-        link cannot. It lasts until `stream(0)` or the end of the session."""
+        """Ask the link to stay on the bus on the screen where the mode is chosen (patch 7) and while one of the
+        oscilloscope's panels or its menu is up (patch 8: patch 7 leaves the bus there). Up to patch 6, and for
+        a host that does not ask, it leaves the bus in both. False if this link cannot. It lasts until
+        `stream(0)` or the end of the session."""
         if not self.info().get("features", 0) & FEATURE_HOLD:
             return False
         self.held = STREAM_HOLD
@@ -1375,9 +1378,9 @@ def cmd_info(link: Link, args) -> int:
     print("frequency    %s" % ("the generator's frequency can be set (freq)" if i["features"] & FEATURE_FREQ
                                else "not with this patch: it takes patch 7"))
     if i["features"] & FEATURE_HOLD:
-        print("hold         a host that asks keeps the link on the screen of the modes and after the oscilloscope's MENU key%s"
-              % (", and under the oscilloscope's panels" if i["patch"] >= PATCH_HOLDS_PANELS
-                 else "; under the oscilloscope's panels it takes patch %d" % PATCH_HOLDS_PANELS))
+        print("hold         a host that asks keeps the link on the screen of the modes%s"
+              % (" and under the oscilloscope's panels and its menu" if i["patch"] >= PATCH_HOLDS_PANELS
+                 else "; under the oscilloscope's panels and its menu it takes patch %d" % PATCH_HOLDS_PANELS))
     for index, label in link.menu_names(i).items():
         print("menu         entry %d of the generator's list: %s%s" % (
             index + 1, label, " (plays what `wave` sent last)" if index == i["menu_usb_index"] else ""))
@@ -1633,7 +1636,7 @@ def cmd_watch(link: Link, args) -> int:
         raise LinkError("watch follows at most %d bytes (one report)" % PAYLOAD_MAX)
     _shareable(addr, length, args.allow_calibration)
     lines, samples, reads = [], [], 0
-    held = link.hold()                                      # patch 7: also through the screen of the modes; patch 8: the panels
+    held = link.hold()                                      # patch 7: also through the screen of the modes; patch 8: the panels and MENU
     start = time.monotonic()
     last = None
     try:
@@ -1763,7 +1766,8 @@ def cmd_keys(link: Link, args) -> int:
     if link.hold():
         patch = link.info()["patch"]
         say("            the link is asked to stay on the screen of the modes and under a menu or a panel (%s)"
-            % ("patch %d" % patch if patch >= PATCH_HOLDS_PANELS else "patch 7: it leaves the bus under a panel of the oscilloscope"))
+            % ("patch %d" % patch if patch >= PATCH_HOLDS_PANELS
+               else "patch 7: it leaves the bus under a panel of the oscilloscope and after its MENU key"))
     last = read_all()
     for name, addr, length, _, _ in KEYS_BLOCKS:
         say("%08X  %3d  %s" % (addr, length, last[name].hex()))
