@@ -112,7 +112,8 @@ that fits, not something read in stock's code.
 (2026-12-02: it has been read there since. Stock's routine stores a divider of 119999 in a
 register of 16 bits, with the timer's clock at 240 MHz and its period at 20:
 [`stock_v120_notes.md`](stock_v120_notes.md), "Signal generator". Patch 7's `FREQ` and
-`--generator-1hz` are for it.)
+`--generator-1hz` are for it, and with that option on the unit the same setting plays
+1.0000 Hz: [`hardware_results_2026-12-02.md`](hardware_results_2026-12-02.md).)
 
 ## Which tones
 
@@ -169,5 +170,6 @@ It does not sweep, set the generator's frequency or the oscilloscope's scales: t
 keys on the instrument. It does not check that the generator plays what `wave` stored: read
 `wave --show` or `status` (with a "USB" entry in the list the stored table plays only
 while that entry is selected). It does not know what the generator really plays: at the
-1 Hz setting `--f0` has to be 2.2035. Tones above 21 times the fundamental, time bases
-other than 2 and 20 ms per division and amplitudes other than 3.0 V have not been tried.
+1 Hz setting of an image built without `--generator-1hz`, `--f0` has to be 2.2035. Tones
+above 21 times the fundamental, time bases other than 2 and 20 ms per division and
+amplitudes other than 3.0 V have not been tried.

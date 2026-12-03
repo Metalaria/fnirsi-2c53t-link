@@ -65,7 +65,7 @@ def packet(volts: float, ac: bool = False) -> bytes:
 
 class Bench:
     """A transport that is the instrument on its multimeter with the generator's clips on its own leads and
-    on a second meter's: it answers INFO, READ, STREAM, WAVE and FREQ as patch 7 does and, while the stream is on,
+    on a second meter's: it answers INFO, READ, STREAM, WAVE and FREQ as patch 8 does and, while the stream is on,
     gives a frame for every read, 165 ms of its clock apart, of what the table then in it puts out.
 
     The output is SWEEP_COUNT_VOLTS a count and OFFSET volts more. Stock reads STOCK_LOW of the reading over
@@ -80,7 +80,7 @@ class Bench:
 
     def __init__(self, measuring: int = 1, amplitude: int = 30, waveform: int = 17, mode: int = 1, features: int = 15,
                  offset: float = 0.0004, stock_low: float = 0.0006, stock_high: float = -0.0003, stock_crest: float = 0.004,
-                 frames_stop_after: int = 0, lost=(), stock_corner: float = 0.0, output_on: int = 1, patch: int = 7):
+                 frames_stop_after: int = 0, lost=(), stock_corner: float = 0.0, output_on: int = 1, patch: int = 8):
         self.measuring, self.amplitude, self.waveform, self.mode, self.features = measuring, amplitude, waveform, mode, features
         self.offset, self.stock_low, self.stock_high, self.stock_crest = offset, stock_low, stock_high, stock_crest
         self.table = fnlink.wave_stored([2047] * 100, amplitude)

@@ -17,9 +17,10 @@ that can stream what it measures.
 | Texts (`--texts`): Spanish texts that stock cuts or mistranslates | yes: the eighteen of `texts/es.txt` and the eighteen of `texts/es-english-rows.txt` |
 | Names of the added menu entries in a language (`--menu-names`) | yes: four of the five Spanish names of the example below are in a photograph of the unit's list; the fifth, "Onda USB", is below what it shows |
 | Menu (patch 5, `--menu-wave`): waveforms added to the generator's own list, chosen on the instrument | yes |
-| The link kept on the screen where the mode is chosen and with a menu or a panel up, for a host that asks (patch 7) | in emulation; not on the unit yet |
-| Generator's frequency (patch 7): `FREQ`, 1 to 50000 Hz, with the timer programmed as stock's own keys do | in emulation; not on the unit yet |
-| The generator at 1 Hz (`--generator-1hz`): stock plays 2.2 Hz there | in emulation; not on the unit yet |
+| The link kept on the screen where the mode is chosen, for a host that asks (patch 7) | yes |
+| The same after the oscilloscope's MENU key (mode 5, patch 7) and with one of its panels up (mode 9, patch 8) | in emulation; not on the unit yet |
+| Generator's frequency (patch 7): `FREQ`, 1 to 50000 Hz, with the timer programmed as stock's own keys do | yes: at 400 Hz and at fifteen frequencies from 20 Hz to 10 kHz, each as a second meter measured it |
+| The generator at 1 Hz (`--generator-1hz`): stock plays 2.2 Hz there | yes: 1.0000 Hz on a second meter |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -81,23 +82,35 @@ for. The image with those names (`3cc7e0c8…5308`) followed, and after it one w
 eighteen texts of `texts/es-english-rows.txt` (`537feee8…0b09`) and one that adds three
 entries of the oscilloscope's menu to `texts/es.txt` (`98b5d1b7…f2d9`), which is the state the
 tag `v1.6.0` describes. On 2026-11-27 two labels of the generator were shortened in that file
-(`48446457…006f`). That one is on the unit now, its seventeenth update: the flash reads back
-as built and the calibration table is unchanged.
+(`48446457…006f`), the unit's seventeenth update: the flash read back as built and the
+calibration table was unchanged.
 
-**Patch 7 has not been on the unit.** It comes from reading stock's code for three things the
-bench had shown (2026-12-02). The link used to leave the bus whenever the mode was not 1, 2
-or 3, which is why it was lost on the screen of the modes and under a menu or a panel: stock
-itself disconnects only on entering Settings, on entering a measurement mode from USB
-Sharing, and at power-off, so from patch 7 the link stays in modes 0 and 5 as well for a
-host that asks it to (one that does not sees what it saw: the app of 2026-11 learns the mode
-when the device enumerates). A new
-request, `FREQ`, sets the generator's frequency the way stock's keys do, which makes a sweep
-of frequency one command (`fnlink.py sweep frequency`). And the generator set to 1 Hz plays
-2.2 Hz because stock's divider for the timer, 119999, does not fit the register's 16 bits:
-`FREQ` avoids it, and `--generator-1hz` puts a stub of 14 instructions at the end of stock's
-own routine so that the keys do too. All of it passes in emulation, where stock's routine
-gives the 2.2033 Hz the unit measured as 2.2035; none of it has been flashed.
-[`docs/stock_v120_notes.md`](docs/stock_v120_notes.md) has the code read for it.
+**Patch 7 runs on the same unit** since the evening of 2026-12-02, with every option of the
+example and `--generator-1hz` (`4c51348c…466e`, its eighteenth update: the flash reads back
+as built and the calibration table is unchanged). It comes from reading stock's code for
+three things the bench had shown that day. The link used to leave the bus whenever the mode
+was not 1, 2 or 3, which is why it was lost on the screen of the modes and under a menu or
+a panel: stock itself disconnects only on entering Settings, on entering a measurement mode
+from USB Sharing, and at power-off, so from patch 7 the link stays in modes 0 and 5 as well
+for a host that asks it to (one that does not sees what it saw: the app of 2026-11 learns
+the mode when the device enumerates). A new request, `FREQ`, sets the generator's frequency
+the way stock's keys do, which makes a sweep of frequency one command (`fnlink.py sweep
+frequency`). And the generator set to 1 Hz plays 2.2 Hz because stock's divider for the
+timer, 119999, does not fit the register's 16 bits: `FREQ` avoids it, and `--generator-1hz`
+puts a stub of 14 instructions at the end of stock's own routine so that the keys do too.
+[`docs/stock_v120_notes.md`](docs/stock_v120_notes.md) has the code read for it. On the
+unit ([`docs/hardware_results_2026-12-02.md`](docs/hardware_results_2026-12-02.md)): the
+link stayed on the screen of the modes, where it read mode 0; `FREQ` gave 400 Hz and a
+sweep of fifteen frequencies, each as a Brymen BM869s measured it; and 1 Hz set with the
+keys played 1.0000 Hz. One thing did not work: the link was lost when CH1 put a panel up.
+A panel of the oscilloscope is mode 9, not 5, in four stores of the code that the first
+reading of it had missed.
+
+**Patch 8 has not been on the unit.** It is patch 7 with mode 9 among those the link stays
+in for a host that asks, and nothing else: eight more bytes of code in the cave, the same
+hooks, and stock changed in the same places (in an image with `--texts` the pointers to the
+texts, which follow the code in the cave, move by those eight bytes). It passes in
+emulation, where the four stores are replayed as stock makes them.
 
 > **One unit is not a guarantee.** The board revision of that unit is unknown and nothing
 > has been tried on another. If you flash this, read [Safety](#safety) first and keep the
@@ -128,7 +141,8 @@ returns after the bus has been idle for a second.
 Up to patch 6 the link also let go of the bus by itself whenever the mode was not 1, 2 or 3,
 so the host saw the device re-enumerate at every change of mode (the screen where the mode
 is chosen is mode 0) and lost it while a menu or a panel of the oscilloscope was up (mode
-5). From patch 7 a host can ask it to hold the bus in modes 0 and 5 too, with bit 3 of
+5 after its MENU key by the code, 9 with a panel up). From patch 7 a host can ask it to
+hold the bus in modes 0 and 5 too, and from patch 8 in mode 9, with bit 3 of
 `STREAM`'s mask: stock's only connect is in mode 7, and the only store of 7 is in the
 settings screen, mode 4, where the link has already let go. It is asked for, and not what
 the link does by itself, because a host written for patch 6 reads the mode once, when the
@@ -324,8 +338,9 @@ and `*_patch6*.json` for patch 6: without options, with the example above, with 
 with all of that and `--texts texts/es-english-rows.txt` (`*_es_english_rows.json`), and
 with `--language-menu` alone.
 For patch 7: `*_patch7.json` without options, `*_patch7_generator_1hz.json` with that
-option alone, and `*_patch7_menu_langmenu_es_english_rows_generator_1hz.json` with everything
-the image on the unit has and `--generator-1hz`.
+option alone, and `*_patch7_menu_langmenu_es_english_rows_generator_1hz.json` with every
+option of the example and `--generator-1hz`, which is the image on the unit. For patch 8,
+the same three as `*_patch8*.json`.
 
 No patched image is distributed: it contains FNIRSI's firmware.
 
@@ -523,7 +538,7 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   count, request count, meter frames seen, scope records captured, scope records skipped.
   From patch 3, a feature byte follows (payload byte 36): bit 0 = the link has the status
   stream, bit 1 (patch 4) = it has `WAVE`, bit 2 (patch 5) = the image added entries to the
-  generator's menu, bit 3 (patch 7) = it has `FREQ`, bit 4 (patch 7) = `STREAM` takes bit 3. A shorter INFO means no features. From patch 5, three more fields follow:
+  generator's menu, bit 3 (patch 7) = it has `FREQ`, bit 4 (patch 7) = `STREAM` takes bit 3 (what that bit covers goes by the patch number: see STREAM). A shorter INFO means no features. From patch 5, three more fields follow:
   the number of added entries (payload byte 37), the index of the one that plays what `WAVE`
   sent, or 0 (byte 38), and the address of an array of pointers to their names (bytes 40–43),
   which `READ` can follow.
@@ -531,8 +546,9 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
 - `0x03` STREAM: byte 2 is the subscription mask (1 meter, 2 scope, 4 status from patch 3;
   a link that does not know a bit answers status 3). Every session starts unsubscribed.
   From patch 7, bit 3 (8) is not a stream: while it is set the link stays on the bus in
-  system modes 0 and 5 as well as 1 to 3. It is cleared like the rest: by a mask without it,
-  by a new session, and when stock itself disconnects.
+  system modes 0 and 5 as well as 1 to 3, and from patch 8 in mode 9, the oscilloscope with
+  a panel up. It is cleared like the rest: by a mask without it, by a new session, and when
+  stock itself disconnects.
 - `0x04` WAVE (patch 4): byte 2 is the number of samples (1 to 28), bytes 4–7 the position of
   the first one in the generator's table (0 to 99), and the samples follow from byte 8 as
   16-bit little-endian values from 0 to 4094 (anything above counts as 4094). The response
@@ -565,9 +581,12 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
 - V1.2.0 only.
 - The link is connected in every measurement mode, cable or not.
 - The link leaves the bus at every mode change and is back one to two seconds later, and is
-  lost while a menu or a panel is up: the host has to reopen the device. From patch 7 a host
-  that sets bit 3 of `STREAM`'s mask keeps it through those; it still leaves on entering
-  Settings and USB Sharing.
+  lost while a menu or a panel is up: the host has to reopen the device. A host that sets
+  bit 3 of `STREAM`'s mask keeps it through the screen of the modes (patch 7; seen on the
+  unit) and, in emulation so far, after the oscilloscope's MENU key (patch 7) and under its
+  panels (patch 8; patch 7 loses the link there, as the unit showed). It still leaves on
+  entering Settings and USB Sharing, and in the modes nobody has characterised (6, 8, 10,
+  11, 12).
 - `FREQ` and stock's own keys write the same word and the same timer. A key that changes the
   frequency in the very millisecond a `FREQ` arrives can leave the timer with one's period
   and the other's divider until the next change of frequency.

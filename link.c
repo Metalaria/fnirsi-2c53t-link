@@ -19,9 +19,11 @@
  *   HID class below and connects. As soon as the mode is anything else it disconnects and puts
  *   stock's pointers back, so USB Sharing behaves exactly as before.
  *   (From patch 7 a host can ask the link to hold the bus on the screen where the mode is
- *   chosen, mode 0, and with a menu or a panel up, mode 5, with a bit of STREAM's mask: see
- *   link_mode() below. Stock's only connect is in mode 7 and the only way there is through
- *   mode 4, where the link has already let go. A host that does not ask sees what it saw.)
+ *   chosen, mode 0, and in what the oscilloscope's MENU key makes of mode 2, mode 5, with a
+ *   bit of STREAM's mask; from patch 8 also with one of the oscilloscope's panels up, mode 9:
+ *   see link_mode() below. Stock's only connect is in mode 7 and the only way there is
+ *   through mode 4, where the link has already let go. A host that does not ask sees what it
+ *   saw.)
  *
  *   The HID class carries 64-byte reports:
  *     requests   INFO, READ (MCU flash / SRAM, read-only, range checked), STREAM (subscribe),
@@ -185,7 +187,7 @@ typedef void (*clocks_fn)(uint32_t *five_words);
 #define LINK_RAM_LIMIT       0x20037FE0u                   /* factory IAP keeps a magic here   */
 #define LINK_MAGIC           0x4B4E4C33u                   /* "3LNK"                           */
 #define LINK_PROTO_VERSION   1u                            /* v1 requests and events unchanged */
-#define LINK_PATCH_VERSION   7u
+#define LINK_PATCH_VERSION   8u
 #ifdef LINK_MENU
 #include "menu_waves.h"                                    /* written by build_link_image.py   */
 #define LINK_FEATURES        0x1Fu                         /* ... bit 2 = entries added to the
@@ -226,7 +228,8 @@ typedef void (*clocks_fn)(uint32_t *five_words);
 #define STREAM_SCOPE         0x02u
 #define STREAM_STATUS        0x04u
 #define STREAM_HOLD          0x08u                         /* not a stream: keep the link in
-                                                              modes 0 and 5 (patch 7)          */
+                                                              modes 0 and 5 (patch 7) and 9
+                                                              (patch 8)                        */
 #define STREAM_ALL           (STREAM_METER | STREAM_SCOPE | STREAM_STATUS | STREAM_HOLD)
 #define STATUS_PERIOD_TICKS  100u                          /* one status block every 100 ms    */
 #define STATUS_GENERATOR     1u                            /* 10 bytes of GENERATOR_STATE      */
@@ -1096,17 +1099,22 @@ static void usb_connect(void) {                     /* same two writes as stock 
 }
 
 /* The modes in which the link holds the bus: 1 to 3, the multimeter, the oscilloscope and the
- * generator, and, for a host that asked with STREAM's bit 3, 0 and 5.
+ * generator, and, for a host that asked with STREAM's bit 3, 0, 5 and 9.
  * 0 is the screen where a mode is chosen: its OK key stores the row plus one as the mode
- * (0x0800BD90). 5 is what a key of the oscilloscope makes of mode 2 (0x0800E638), and the
- * routines that enter modes 1 to 3 come back from 5 by clearing a panel's state; on the unit
- * a link that held the bus in 1 to 3 only was lost on the screen of the modes and while a
- * menu or a panel was up.
+ * (0x0800BD90). Read on the unit with patch 7: the link stayed there and answered 0.
+ * 5 is what one key of the oscilloscope makes of mode 2 (0x0800E638, entry 20 of the key
+ * table at 0x08046548), and the routines that enter modes 1 to 3 come back from 5.
+ * 9 is the oscilloscope with a panel up: four key handlers (entries 2, 5, 6 and 7 of that
+ * table) store the word 0x000N0109 at the mode, N being 3, 5, 2 and 4, which makes the mode
+ * 9, the byte after it 1 and the next one N (0x0800D03C, 0x0800D456, 0x0800D580, 0x0800D728),
+ * and a fifth place stores the byte alone (0x0800A01E). On the unit patch 7, which held the
+ * bus in 0 and 5, lost the link when CH1 was pressed in the oscilloscope: its store is one of
+ * the four, and that is why 9 is here from patch 8.
  * Stock connects the bus in one place, in mode 7 (0x080106B6), and disconnects it on entering
  * mode 4, on entering 1 to 3 from 7, and before it writes its settings at power-off. The one
- * store of 7 is the fifth row of the settings screen (0x0800C56C), in mode 4. So in 0 and 5
- * the bus is as free as in 1 to 3. Every other value keeps the old rule: 4 (settings), 6, 7
- * (USB Sharing), 8 (first start), 9, 11, 12, and any mode with bit 7 set (0x08009EA6).
+ * store of 7 is the fifth row of the settings screen (0x0800C56C), in mode 4. So in 0, 5 and
+ * 9 the bus is as free as in 1 to 3. Every other value keeps the old rule: 4 (settings), 6,
+ * 7 (USB Sharing), 8 (first start), 10, 11, 12, and any mode with bit 7 set (0x08009EA6).
  * It is something a host asks for because a host written for patch 6 learns the mode when
  * the device enumerates, which every change of mode used to make it do. The bit goes with
  * the rest of the mask: a new session starts without it. */
@@ -1114,7 +1122,7 @@ static uint32_t link_mode(uint32_t mode) {
     if (mode >= 1u && mode <= 3u) {
         return 1u;
     }
-    return (mode == 0u || mode == 5u) && S->magic == LINK_MAGIC && (S->stream & STREAM_HOLD);
+    return (mode == 0u || mode == 5u || mode == 9u) && S->magic == LINK_MAGIC && (S->stream & STREAM_HOLD);
 }
 
 void link_tick(void) {
