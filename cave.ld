@@ -19,6 +19,7 @@ SECTIONS
         KEEP(*(.text.menu))
         KEEP(*(.text.gen))
         KEEP(*(.text.langmenu))
+        KEEP(*(.text.screens))
         *(.text*)
         *(.rodata*)
         . = ALIGN(4);

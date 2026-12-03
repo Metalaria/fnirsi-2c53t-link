@@ -189,7 +189,7 @@ def language_ok(image, ram, cursor, language):
                     mu.reg_write(A.UC_ARM_REG_PC, (addr + 4) | 1)
 
     mu.hook_add(UC_HOOK_CODE, code)
-    mu.hook_add(UC_HOOK_MEM_WRITE, lambda mu, acc, addr, size, value, _: writes.append((addr, size)),
+    mu.hook_add(UC_HOOK_MEM_WRITE, lambda mu, acc, addr, size, value, _: (usbemu.drop_stale_it(mu), writes.append((addr, size))),
                 begin=0x20000000, end=0x20035FFF)
     mu.emu_start(0x0800BD60 | 1, usbemu.RET_MAGIC, count=20000)
     at = mu.reg_read(A.UC_ARM_REG_PC)
@@ -257,7 +257,7 @@ def run_code(image, ram, entry, stops, state=(), regs=(), follow=(), limit=20000
                     mu.reg_write(A.UC_ARM_REG_PC, (addr + 4) | 1)
 
     mu.hook_add(UC_HOOK_CODE, code)
-    mu.hook_add(UC_HOOK_MEM_WRITE, lambda mu, acc, addr, size, value, _: writes.append((addr, size, value)),
+    mu.hook_add(UC_HOOK_MEM_WRITE, lambda mu, acc, addr, size, value, _: (usbemu.drop_stale_it(mu), writes.append((addr, size, value))),
                 begin=0x20000000, end=0x20035FFF)
     mu.emu_start(entry | 1, usbemu.RET_MAGIC, count=limit * 2)
     return mu, at[0] if at[0] is not None else mu.reg_read(A.UC_ARM_REG_PC), writes
@@ -283,6 +283,9 @@ def main() -> int:
     vid, pid = (int(x, 16) for x in manifest["usb_vid_pid"].split(":"))
     has_scope = "0x0803e49a" in manifest["hooks"]
     has_languages = "0x0800beca" in manifest.get("calls", [])
+    # INFO's feature byte: bits 0, 1, 3 and 4 always, bit 2 with a menu, bit 5 and bit 6 with the two screens
+    FEATURES = ((31 if manifest.get("menu") else 27) | (0x20 if manifest.get("generator_real_frequency") else 0)
+                | (0x40 if manifest.get("meter_ac_note") else 0))
     menu = manifest.get("menu", [])
     # The waveform under which WAVE stores into the playing table: any, unless the image has a
     # "USB" entry in the menu, in which case only that one (patch 6).
@@ -291,6 +294,36 @@ def main() -> int:
     print("image: %s, hooks %s" % (args.image.name, ", ".join(manifest["hooks"])))
     ram = usbemu.initial_ram(stock)
     check("patched image leaves stock's initial RAM unchanged", usbemu.initial_ram(image) == ram)
+
+    # ---- the emulator itself: a store inside an IT block that a memory hook sees --------------
+    def it_block_runs(guard, far):
+        """cmp r0, #1; itte hs; movhs r3, #0xff; strbhs r3, [r4]; strhlo r2, [r4, #2]; b to
+        movs r2, #7; movs r1, #2; bx lr, the branch going over one nop in the same 1 KB page
+        or over eight into the next, run with r0 = 0, 0, 1, 1: (r2, r1) after each."""
+        from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_MEM_WRITE
+        from unicorn import arm_const as A
+        mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+        mu.mem_map(0x08000000, 0x1000)
+        mu.mem_map(0x20000000, 0x1000)
+        at = 0x080003E8 if far else 0x08000200
+        mu.mem_write(at, bytes.fromhex("012826bfff2323706280") + bytes.fromhex("07e0" if far else "00e0")
+                     + bytes.fromhex("c046") * (8 if far else 1) + bytes.fromhex("072202217047"))
+        mu.hook_add(UC_HOOK_MEM_WRITE, lambda mu, *_: usbemu.drop_stale_it(mu) if guard else None)
+        out = []
+        for r0 in (0, 0, 1, 1):
+            for name, v in (("R0", r0), ("R1", 0x11), ("R2", 0x22), ("R4", 0x20000100), ("LR", usbemu.RET_MAGIC | 1), ("XPSR", 0x01000000)):
+                mu.reg_write(getattr(A, "UC_ARM_REG_" + name), v)
+            mu.emu_start(at | 1, usbemu.RET_MAGIC, count=100)
+            out.append((mu.reg_read(A.UC_ARM_REG_R2), mu.reg_read(A.UC_ARM_REG_R1)))
+        return out
+
+    right = [(7, 2)] * 4
+    guarded = (it_block_runs(True, False), it_block_runs(True, True))
+    bare = (it_block_runs(False, False), it_block_runs(False, True))
+    check("emulator: after a store inside an IT block that a memory hook saw, both instructions the branch goes to run, in the same "
+          "page and in the next (with the harness's guard; without it this unicorn %s)"
+          % ("runs them too" if bare == (right, right) else "gives %s in the same page and %s in the next" % bare),
+          guarded == (right, right), str(guarded))
 
     # ---- control: the unpatched image, as stock's USB Sharing would run it ----------------
     e = make(stock, ram)
@@ -705,8 +738,9 @@ def main() -> int:
                 out.append(rs)
         return out
 
-    check("INFO: 44 bytes, feature bits 0, 1, 3 and 4 say the status stream, WAVE, FREQ and the hold bit exist, bit 2 only with a menu",
-          (lambda r: r[3] == 44 and r[44] == (31 if menu else 27) and r[45] == len(menu) and r[16] == 1 and r[17] == 8)(request(e, 1, 0x60)))
+    check("INFO: 44 bytes, feature bits 0, 1, 3 and 4 say the status stream, WAVE, FREQ and the hold bit exist, bit 2 only with a menu, "
+          "bits 5 and 6 only with the generator's played frequency and the AC note (%#04x here)" % FEATURES,
+          (lambda r: r[3] == 44 and r[44] == FEATURES and r[45] == len(menu) and r[16] == 1 and r[17] == 8)(request(e, 1, 0x60)))
     check("status: nothing is sent before the host subscribes", status_events(350) == [])
     rs = request(e, 0x03, 0x61, STREAM_STATUS)
     check("STREAM: subscribe to the status blocks", rs[2] == 0 and rs[8] == STREAM_STATUS)
@@ -1074,7 +1108,11 @@ def main() -> int:
         rc = fnlink.main(["dump-cal", str(cal)], transport=tr)
         check("fnlink dump-cal: saves the exact page", rc == 0 and cal.read_bytes() == want)
         check("fnlink dump-cal: refuses to overwrite a backup", fnlink.main(["dump-cal", str(cal)], transport=tr) == 2)
-        check("fnlink info", fnlink.main(["info"], transport=tr) == 0)
+        rc, said = io_capture(lambda: fnlink.main(["info"], transport=tr))
+        print(said, end="")
+        check("fnlink info, with a line for each of the two screens the image changes and none for the others",
+              rc == 0 and ("screen       the generator's" in said) == bool(manifest.get("generator_real_frequency"))
+              and ("screen       AC volts" in said) == bool(manifest.get("meter_ac_note")), said)
         e.audit = False
         generator_before = bytes(e.mu.mem_read(0x20000F50, 10))
         e.mu.mem_write(0x20000F50, bytes([1, PLAYS, 0, 0]) + struct.pack("<I", 2000) + bytes([50, 25]))
@@ -1501,7 +1539,7 @@ def main() -> int:
                 at = struct.unpack("<I", read_mem(e, names_at + 4 * k, 4))[0]
                 labels.append(read_mem(e, at, 24).split(b"\0", 1)[0].decode())
             check("menu: INFO gives the count, the USB entry and where the names are; READ returns them",
-                  rs[44] == 31 and rs[45] == len(menu) and rs[46] == usb_entry["index"] and labels == [m["label"] for m in menu], str(labels))
+                  rs[44] == FEATURES and rs[45] == len(menu) and rs[46] == usb_entry["index"] and labels == [m["label"] for m in menu], str(labels))
 
             def gen_set(index, ampl):
                 e.audit = False
@@ -1620,7 +1658,7 @@ def main() -> int:
         def setup(mu):
             mu.mem_map(BAND_PIXELS, BAND_ROOM)
             mu.mem_write(BAND_AT, struct.pack("<HHHHI", *band, BAND_PIXELS))
-            mu.hook_add(UC_HOOK_MEM_WRITE, lambda mu, acc, addr, size, value, _: deepest.__setitem__(0, min(deepest[0], addr)),
+            mu.hook_add(UC_HOOK_MEM_WRITE, lambda mu, acc, addr, size, value, _: (usbemu.drop_stale_it(mu), deepest.__setitem__(0, min(deepest[0], addr))),
                         begin=0x20036000, end=0x20036F00)
 
         mu, at, writes = run_code(img, ram, OPTIONS, (), state, seed, skip={PICTURE: picture, TEXT: text},
@@ -1874,6 +1912,342 @@ def main() -> int:
           n_cave > 0 and not bad, ", ".join(bad[:6]))
     cal = [w for w in e.writes if 0x20000358 <= w[0] < 0x2000044C]
     check("nothing wrote stock's calibration tables in RAM", not cal, str(cal[:3]))
+
+    # ---- what two of stock's screens print (--generator-real-frequency, --meter-ac-note) ----
+    from fractions import Fraction
+    from unicorn import arm_const as A
+    ROWS, SPRINTF, DIGIT_MARK = 0x08015988, 0x080073B4, 0x0800E64C
+    ROW_TEXT, ROW_FORMAT = 0x20008360, 0x08015BFC
+    GEN_LEVEL, GEN_CURSOR = 0x20001061, 0x20001063
+    has_gen_shown = manifest.get("generator_real_frequency", False)
+    has_ac_note = manifest.get("meter_ac_note", False)
+    check("screens: the manifest's two options are the two calls it lists",
+          has_gen_shown == ("0x08015af4" in manifest.get("calls", [])) and has_ac_note == ("0x080162f2" in manifest.get("calls", [])))
+
+    def set_text(hertz):
+        return "%02d %03d" % divmod(hertz, 1000)
+
+    def played_text(hertz, divider, period, clock=240_000_000):
+        """What the frequency row is to print for the timer's two registers: the frequency
+        played, rounded half up to the tenth under 1 kHz and to the hertz from there, or
+        stock's text of the frequency set when that rounding gives it. In exact fractions."""
+        played = Fraction(clock, (divider + 1) * (period + 1) * 100)
+        tenths = int(played * 10 + Fraction(1, 2))
+        if tenths < 10000:
+            return set_text(hertz) if tenths == hertz * 10 else "%d.%d" % divmod(tenths, 10)
+        whole = int(played + Fraction(1, 2))
+        return set_text(hertz) if whole == hertz else "%d %03d" % divmod(whole, 1000)
+
+    check("screens: the model of the row gives 697.3 for 697 Hz, 4 124 for 4116 Hz, 1 088 for 1087 Hz, stock's text at 20 and 1000 Hz, "
+          "and at 999.96 Hz goes over to the hertz",
+          played_text(697, 1720, 1) == "697.3" and played_text(4116, 290, 1) == "4 124" and played_text(1087, 1102, 1) == "1 088"
+          and played_text(20, 59999, 1) == "00 020" and played_text(1000, 1199, 1) == "01 000"
+          and played_text(999, 0, 1, clock=199992) == "1 000" and played_text(1000, 0, 1, clock=199992) == "01 000")
+
+    if has_gen_shown:
+        g = make(image, ram)
+        g.regs[CRM_CFG] = PLL_240MHZ
+        g.mu.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))
+        g.audit = False
+
+        def row(hertz, level=1, cursor=0, on=1, program=True):
+            """The call that replaces the row's sprintf, with stock's arguments: (the text, whether
+            its length was returned, whether the buffer past its terminator is as it was)."""
+            g.w32(FREQ_AT, hertz)
+            g.w8(GEN, 1)
+            if program:
+                g.call(TIMER_ROUTINE)
+            g.w8(GEN, on)
+            g.w8(GEN_LEVEL, level)
+            g.w8(GEN_CURSOR, cursor)
+            g.mu.mem_write(ROW_TEXT, b"\xEE" * 16)
+            n = g.call(sym["link_gen_freq_text"], ROW_TEXT, ROW_FORMAT, hertz // 1000, hertz % 1000)
+            raw = bytes(g.mu.mem_read(ROW_TEXT, 16))
+            text = raw.split(b"\0")[0].decode("ascii")
+            return text, n == len(text), raw[len(text) + 1:] == b"\xEE" * (15 - len(text))
+
+        first = row(4116)
+        check("generator row: stock's timer routine leaves TMR7 running with 290 and period 1 at 4116 Hz, and the row prints 4 124",
+              g.regs.get(TMR7) & 1 and (g.regs.get(TMR7 + 0x28), g.regs.get(TMR7 + 0x2C)) == (290, 1) and first == ("4 124", True, True),
+              "%s %s" % (first, [hex(g.regs.get(TMR7 + o, 0)) for o in (0, 0x28, 0x2C)]))
+        wrong, own, lengths = [], {}, set()
+        for hertz in range(1, 50001):
+            text, counted, kept = row(hertz)
+            want = played_text(hertz, g.regs[TMR7 + 0x28] & 0xFFFF, g.regs[TMR7 + 0x2C] & 0xFFFF)
+            if text != want or not counted or not kept:
+                wrong.append((hertz, text, want))
+            if text != set_text(hertz):
+                own[hertz] = text
+            lengths.add(len(text))
+        check("generator row: at every frequency from 1 to 50000 Hz, programmed by stock's own routine, the text is the played "
+              "frequency of the two registers or stock's text, its length is returned and nothing is written past it",
+              not wrong, str(wrong[:6]))
+        check("generator row: the examples of the sweep of 2026-12-02 (697.3, 1 088, 1 695, 2 643, 4 124, 6 417) and stock's text "
+              "at 20, 49, 118, 184 and 10000 Hz",
+              [own.get(f) for f in (697, 1087, 1694, 2640, 4116, 6415)] == ["697.3", "1 088", "1 695", "2 643", "4 124", "6 417"]
+              and not any(f in own for f in (20, 49, 118, 184, 10000)), str([own.get(f) for f in (697, 1087, 1694, 2640, 4116, 6415)]))
+        low = min(own)
+        check("generator row: %d of the 50000 settings print another number, the lowest %d Hz (%s); the texts are 3 to 6 characters "
+              "and the widest is no wider than stock's" % (len(own), low, own[low]),
+              lengths <= {3, 4, 5, 6} and max(builder.text_width(stock, 18, t) for t in set(own.values()))
+              <= max(builder.text_width(stock, 18, set_text(f)) for f in (8888, 48888, 50000)) <= 94,
+              "%s %d" % (sorted(lengths), max(builder.text_width(stock, 18, t) for t in set(own.values()))))
+        if manifest.get("generator_1hz"):
+            check("generator row: with --generator-1hz, 1 Hz is played and stock's text stays", 1 not in own)
+        else:
+            check("generator row: without --generator-1hz, the 2.2 Hz that 1 Hz gives is printed", own.get(1) == "2.2", str(own.get(1)))
+        kept = {
+            "the digits of the frequency being set": row(4116, level=2, cursor=0),
+            "the same with the high nibble of the cursor byte in use": row(4116, level=2, cursor=0x30),
+            "the output off": row(4116, on=0),
+        }
+        other = {"the digits of the duty being set": row(4116, level=2, cursor=1),
+                 "the digits of the amplitude being set": row(4116, level=2, cursor=2),
+                 "a row chosen, nothing being set": row(4116, level=1, cursor=0)}
+        row(4116)
+        g.regs[TMR7] &= ~1
+        kept["the timer stopped"] = row(4116, program=False)
+        g.regs[TMR7] |= 1
+        g.regs[TMR7 + 0x2C] = 64
+        kept["a period out of the range the link programs"] = row(4116, program=False)
+        g.regs[TMR7 + 0x2C] = 1
+        check("generator row: stock's text is left alone with " + ", ".join(kept),
+              all(v == ("04 116", True, True) for v in kept.values()), str(kept))
+        check("generator row: the played frequency is printed with " + ", ".join(other),
+              all(v == ("4 124", True, True) for v in other.values()), str(other))
+        outside = (row(0, program=False), row(50001, program=False))
+        check("generator row: a frequency word of 0 or over 50000 is formatted by stock's sprintf",
+              outside == (("00 000", True, True), ("50 001", True, True)), str(outside))
+        row(4116)
+        g.regs[CRM_CFG] = 0
+        g.call(0x08031430, usbemu.STACK_TOP - 0x100)
+        other_clock = g.r32(usbemu.STACK_TOP - 0x100)
+        slow = row(4116, program=False)
+        check("generator row: with another system clock (%d Hz) the arithmetic follows the clock stock reports" % other_clock,
+              other_clock not in (0, 240_000_000) and slow[0] == played_text(4116, 290, 1, clock=other_clock), "%s" % (slow,))
+        g.regs[CRM_CFG] = PLL_240MHZ
+        g.audit = True
+        g.writes.clear()
+        before = dict(g.regs)
+        for hertz in (697, 4116):
+            row(hertz, program=False)
+        strays = [w for w in g.writes if w[3] >= CAVE_ADDR and not (ROW_TEXT <= w[0] < ROW_TEXT + 8 or 0x20036000 <= w[0] < usbemu.STACK_TOP)]
+        check("generator row: the cave's code writes the text and its own stack frame, and no register of any peripheral",
+              g.writes and not strays and dict(g.regs) == before, str(strays[:4]))
+
+
+        def stack_used(routine, hertz, level=1):
+            g.audit = False
+            g.w32(FREQ_AT, hertz)
+            g.w8(GEN, 1)
+            g.call(TIMER_ROUTINE)
+            g.w8(GEN_LEVEL, level)
+            g.w8(GEN_CURSOR, 0)
+            g.audit = True
+            g.writes.clear()
+            g.call(routine, ROW_TEXT, ROW_FORMAT, hertz // 1000, hertz % 1000)
+            return usbemu.STACK_TOP - min(w[0] for w in g.writes if 0x20036000 <= w[0] < usbemu.STACK_TOP)
+
+        stock_stack = stack_used(SPRINTF, 4116)
+        link_stack = {"played, in hertz": stack_used(sym["link_gen_freq_text"], 4116), "played, in tenths": stack_used(sym["link_gen_freq_text"], 697),
+                      "the one set": stack_used(sym["link_gen_freq_text"], 1000), "digits being set": stack_used(sym["link_gen_freq_text"], 4116, level=2)}
+        check("generator row: no path of the call reaches deeper into the stack than stock's sprintf did there (%d bytes): %s"
+              % (stock_stack, ", ".join("%s %d" % kv for kv in link_stack.items())),
+              stock_stack > 0 and all(v <= stock_stack for v in link_stack.values()))
+        g.audit = False
+
+        def rows(img, hertz, level, cursor, divider=None, period=1, language=2):
+            """Stock's routine for the three rows, run whole: (where it ended, the texts it had
+            drawn, the digit marks, the callee-saved registers, SRAM writes off the stack)."""
+            texts, marks = [], []
+
+            def text(mu):
+                a = struct.unpack("<4I", mu.mem_read(mu.reg_read(A.UC_ARM_REG_SP), 16))
+                texts.append(tuple(mu.reg_read(getattr(A, "UC_ARM_REG_R%d" % i)) for i in range(4))
+                             + (cstring(mu, a[0]).decode("utf-8"),) + a[1:])
+
+            def setup(mu):
+                mu.mem_map(BAND_PIXELS, BAND_ROOM)
+                mu.mem_write(BAND_AT, struct.pack("<HHHHI", 0, 0, 320, 240, BAND_PIXELS))
+                mu.mem_map(0x40000000, 0x30000)
+                mu.mem_write(CRM_CFG, struct.pack("<I", PLL_240MHZ))
+                if divider is not None:
+                    mu.mem_write(TMR7, struct.pack("<I", 1))
+                    mu.mem_write(TMR7 + 0x28, struct.pack("<I", divider))
+                    mu.mem_write(TMR7 + 0x2C, struct.pack("<I", period))
+                mu.mem_write(FREQ_AT, struct.pack("<I", hertz))
+
+            mu, at, writes = run_code(img, ram, ROWS, (), {0xE58: 1, 0xF69: level, 0xF6B: cursor, 0xF60: language}, seed,
+                                      follow=Everything(), setup=setup, limit=3000000,
+                                      skip={TEXT: text, PICTURE: lambda mu: None,
+                                            DIGIT_MARK: lambda mu: marks.append(regs_of(mu, ("r0", "r1", "r2", "r3")))})
+            return at, texts, marks, regs_of(mu, callee), sorted({w[0] for w in writes if not 0x20035000 <= w[0]} - set(range(ROW_TEXT, ROW_TEXT + 16)))
+
+        apart, n_rows, n_value = [], 0, 0
+        for hertz, divider in ((20, 59999), (697, 1720), (1000, 1199), (4116, 290), (35000, 33), (50000, 23)):
+            for level, cursor in ((0, 0), (1, 0), (1, 1), (2, 0), (2, 1), (2, 2)):
+                ref, got = rows(stock, hertz, level, cursor), rows(image, hertz, level, cursor, divider)
+                want = set_text(hertz) if (level, cursor) == (2, 0) else played_text(hertz, divider, 1)
+                swapped = [t[:4] + (want,) + t[5:] if t[4] == set_text(hertz) else t for t in ref[1]]
+                if not (ref[0] == got[0] == usbemu.RET_MAGIC and got[1] == swapped
+                        and ref[2] == got[2] and ref[3] == got[3] and ref[4] == got[4] and len(ref[1]) >= 8):
+                    apart.append((hertz, level, cursor, [t for t in got[1] if t not in ref[1]], [t for t in ref[1] if t not in got[1]],
+                                  ref[0] == got[0], ref[2] == got[2], ref[3] == got[3], ref[4] == got[4], len(ref[1])))
+                n_rows += 1
+                n_value += len([t for t in got[1] if t[4] == want and t[:4] == (176, 142, 94, 22)])
+        check("generator row: stock's routine for the three rows, run whole over %d states, draws what stock's image draws, in the same "
+              "boxes with the same marks, registers and writes, but for the one text, in its box of 94 x 22 at (176, 142) in %d of them"
+              % (n_rows, n_value), not apart and n_value > 0, str(apart[:2]))
+
+    if has_ac_note:
+        HZ_BOX, HZ_FONT = (0x82, 0x44, 0x3C, 0x10), FONT_AT[16]
+        SHOWN_VALUE, SHOWN_DECIMALS, SHOWN_SPECIAL, SHOWN_HERTZ = 0x20001028, 0x2000102C, 0x2000102D, 0x20001032
+        ORANGE = 0xFD20
+
+        def hz_call(hertz, value_bits, decimals, special=0, colour=0xFFFF, follow=(), pixels=False):
+            """link_meter_hz_draw() with stock's arguments for the text sprintf made of the hertz:
+            (where it ended, the arguments the text routine was entered with, the stack pointer
+            and the return address there, the callee-saved registers after, SRAM writes off the
+            stack, the pixels when the routine really runs)."""
+            seen = []
+            text_in = ("%d Hz" % hertz).encode() + b"\0"
+
+            def text(mu):
+                sp = mu.reg_read(A.UC_ARM_REG_SP)
+                a = struct.unpack("<4I", mu.mem_read(sp, 16))
+                seen.append(tuple(mu.reg_read(getattr(A, "UC_ARM_REG_R%d" % i)) for i in range(4))
+                            + (cstring(mu, a[0]).decode("ascii"),) + a[1:] + (sp, mu.reg_read(A.UC_ARM_REG_LR)))
+
+            def setup(mu):
+                mu.mem_map(BAND_PIXELS, BAND_ROOM)
+                mu.mem_write(BAND_AT, struct.pack("<HHHHI", 0, 0, 320, 240, BAND_PIXELS))
+                mu.mem_write(SCRATCH, text_in)
+                mu.mem_write(SHOWN_VALUE, struct.pack("<I", value_bits))
+                mu.mem_write(SHOWN_DECIMALS, bytes([decimals, special]))
+                mu.mem_write(SHOWN_HERTZ, struct.pack("<H", hertz))
+                mu.mem_write(mu.reg_read(A.UC_ARM_REG_SP), struct.pack("<4I", SCRATCH, HZ_FONT, colour, 1))
+
+            mu, at, writes = run_code(image, ram, sym["link_meter_hz_draw"], (), (), dict(seed, r0=HZ_BOX[0], r1=HZ_BOX[1], r2=HZ_BOX[2], r3=HZ_BOX[3]),
+                                      follow=follow, setup=setup, limit=3000000, skip={} if pixels else {TEXT: text})
+            ink = {}
+            if pixels:
+                raw = mu.mem_read(BAND_PIXELS, 2 * 320 * 240)
+                ink = {(i % 320, i // 320): raw[2 * i] | raw[2 * i + 1] << 8 for i in range(320 * 240) if raw[2 * i] or raw[2 * i + 1]}
+            return at, seen, regs_of(mu, callee), sorted({w[0] for w in writes if not 0x20035000 <= w[0]}), ink
+
+        def bits(x):
+            return struct.unpack("<I", struct.pack("<f", x))[0]
+
+        def expected(hertz, value_bits, decimals, special):
+            magnitude = value_bits & 0x7FFFFFFF
+            if hertz >= 1000:
+                return "%d Hz" % hertz, ORANGE
+            if hertz == 0 and special == 0 and decimals <= 4 and magnitude < 0x7F800000 and magnitude >= bits(20 / 10 ** decimals):
+                return "? Hz", 0xFFFF
+            return "%d Hz" % hertz, 0xFFFF
+
+        wrong, cases, unknown, orange = [], 0, 0, 0
+        values = lambda d: sorted({0, 1, bits(20 / 10 ** d) - 1, bits(20 / 10 ** d), bits(20 / 10 ** d) + 1, bits(0.9609), bits(1.0536),
+                                   bits(-0.9609), bits(19999.0), 0x7F7FFFFF, 0x7F800000, 0x7FC00000, 0xFFC00000, 0x80000000})
+        for hertz in (0, 1, 49, 50, 400, 999, 1000, 1001, 1696, 9999, 65535):
+            for decimals in (0, 1, 2, 3, 4, 5, 0x7F, 0x80, 0xFF):
+                for special in (0, 1, 2, 3, 8, 0xFF):
+                    for value_bits in values(min(decimals, 4)):
+                        at, seen, regs, writes, _ = hz_call(hertz, value_bits, decimals, special)
+                        want = expected(hertz, value_bits, decimals, special)
+                        cases += 1
+                        unknown += want[0] == "? Hz"
+                        orange += want[1] == ORANGE
+                        ok = (at == usbemu.RET_MAGIC and len(seen) == 1 and seen[0][:4] == HZ_BOX and seen[0][4] == want[0]
+                              and seen[0][5:8] == (HZ_FONT, want[1], 1) and seen[0][8] == 0x20036F00 and seen[0][9] == usbemu.RET_MAGIC | 1
+                              and regs == tuple(seed[r] for r in callee[:-1]) + (0x20036F00,) and not writes)
+                        if not ok:
+                            wrong.append((hertz, hex(value_bits), decimals, special, seen))
+        check("AC note: over %d states of the hertz, the reading, its decimals and stock's special texts, the text routine is entered once, "
+              "as a tail call with stock's box, font and alignment, with \"? Hz\" in %d, orange in %d and stock's own text and white in the "
+              "rest; registers kept, no write off the stack" % (cases, unknown, orange),
+              not wrong and unknown > 0 and orange > 0 and cases - unknown - orange > 0, str(wrong[:3]))
+        check("AC note: the thresholds are 20 counts as floats: 20, 2, 0.2, 0.02 and 0.002",
+              [bits(20 / 10 ** d) for d in range(5)] == [0x41A00000, 0x40000000, 0x3E4CCCCD, 0x3CA3D70A, 0x3B03126F])
+        measured = [hz_call(0, bits(0.9609), 4)[1][0][4:7], hz_call(400, bits(1.0536), 4)[1][0][4:7], hz_call(1696, bits(1.0340), 4)[1][0][4:7],
+                    hz_call(0, bits(0.0003), 4)[1][0][4:7], hz_call(0, bits(0.0), 4, special=2)[1][0][4:7]]
+        check("AC note: 0.9609 V with no frequency is \"? Hz\"; 1.0536 V at 400 Hz is stock's; 1696 Hz is orange; 3 counts and the .OL text keep \"0 Hz\"",
+              measured == [("? Hz", HZ_FONT, 0xFFFF), ("400 Hz", HZ_FONT, 0xFFFF), ("1696 Hz", HZ_FONT, ORANGE),
+                           ("0 Hz", HZ_FONT, 0xFFFF), ("0 Hz", HZ_FONT, 0xFFFF)], str(measured))
+
+        def box_ink(ink):
+            return all(HZ_BOX[0] <= x < HZ_BOX[0] + HZ_BOX[2] and HZ_BOX[1] <= y < HZ_BOX[1] + HZ_BOX[3] for x, y in ink)
+
+        def stock_ink(text, colour=0xFFFF):
+            def setup(mu):
+                mu.mem_map(BAND_PIXELS, BAND_ROOM)
+                mu.mem_write(BAND_AT, struct.pack("<HHHHI", 0, 0, 320, 240, BAND_PIXELS))
+                mu.mem_write(SCRATCH, text.encode() + b"\0")
+                mu.mem_write(mu.reg_read(A.UC_ARM_REG_SP), struct.pack("<4I", SCRATCH, HZ_FONT, colour, 1))
+            mu, at, _ = run_code(stock, ram, TEXT, (), (), {"r0": HZ_BOX[0], "r1": HZ_BOX[1], "r2": HZ_BOX[2], "r3": HZ_BOX[3]},
+                                 follow=Everything(), setup=setup, limit=3000000)
+            raw = mu.mem_read(BAND_PIXELS, 2 * 320 * 240)
+            return {(i % 320, i // 320): raw[2 * i] | raw[2 * i + 1] << 8 for i in range(320 * 240) if raw[2 * i] or raw[2 * i + 1]}
+
+        drawn_unknown = hz_call(0, bits(0.9609), 4, follow=Everything(), pixels=True)
+        drawn_high = hz_call(1696, bits(1.0340), 4, follow=Everything(), pixels=True)
+        drawn_plain = hz_call(400, bits(1.0536), 4, follow=Everything(), pixels=True)
+        check("AC note, the text routine really run: \"? Hz\" paints what stock's routine paints for that text, inside the 60 x 16 box, "
+              "and it is not what \"0 Hz\" paints",
+              drawn_unknown[0] == usbemu.RET_MAGIC and drawn_unknown[4] == stock_ink("? Hz") and box_ink(drawn_unknown[4])
+              and drawn_unknown[4] != stock_ink("0 Hz") and len(drawn_unknown[4]) > 20, str(len(drawn_unknown[4])))
+        white, high = stock_ink("1696 Hz"), drawn_high[4]
+        check("AC note, really run: 1696 Hz paints the pixels stock paints for it, inside the box, in another colour, the full ones in "
+              "orange; 400 Hz paints exactly what stock paints",
+              set(high) == set(white) and box_ink(high) and high != white and ORANGE in high.values() and 0xFFFF not in high.values()
+              and high == stock_ink("1696 Hz", ORANGE) and drawn_plain[4] == stock_ink("400 Hz"),
+              "%d %d %s" % (len(high), len(white), sorted({hex(v) for v in high.values()})[:6]))
+        check("AC note: the widest text stock can make there, 65535 Hz, and \"? Hz\" fit the 60 px of the box in the 16 px font",
+              builder.text_width(stock, 16, "65535 Hz") <= 60 and builder.text_width(stock, 16, "? Hz") <= builder.text_width(stock, 16, "0 Hz"))
+
+        TAIL, TAIL_END = 0x080162A0, 0x0801638E
+
+        def meter_tail(img, hertz, value, decimals, special, shows):
+            """The end of stock's routine for the meter's screen, from where it decides to draw the
+            frequency to its exit: the texts it draws and its registers there."""
+            texts = []
+
+            def text(mu):
+                a = struct.unpack("<4I", mu.mem_read(mu.reg_read(A.UC_ARM_REG_SP), 16))
+                texts.append(tuple(mu.reg_read(getattr(A, "UC_ARM_REG_R%d" % i)) for i in range(4))
+                             + (cstring(mu, a[0]).decode("latin1"),) + a[1:])
+
+            def setup(mu):
+                mu.mem_map(BAND_PIXELS, BAND_ROOM)
+                mu.mem_write(BAND_AT, struct.pack("<HHHHI", 0, 0, 320, 240, BAND_PIXELS))
+                mu.mem_write(SHOWN_VALUE, struct.pack("<f", value))
+                mu.mem_write(SHOWN_DECIMALS, bytes([decimals, special]))
+                mu.mem_write(SHOWN_HERTZ, struct.pack("<H", hertz))
+                # the C library's locale block, which stock's start-up fills after the scatter-load
+                # and its "%.4f" reads the decimal point through: the two pointers the unit has there
+                mu.mem_write(0x20001264, struct.pack("<I", 0x080BE35D))
+                mu.mem_write(0x2000126C, struct.pack("<I", 0x080BE340))
+                mu.reg_write(A.UC_ARM_REG_SP, 0x20036E00)
+
+            state = {0xF36: 2 if shows else 1, 0xF2F: 1, 0xF2D: 0, 0xF38: 0xFF}
+            mu, at, writes = run_code(img, ram, TAIL, (TAIL_END,), state, dict(seed, r5=STATE_BASE, r8=SCRATCH + 0x100),
+                                      follow=Everything(), setup=setup, limit=3000000, skip={TEXT: text})
+            return at, texts, regs_of(mu, ("r5", "r8", "r9", "r10", "r11", "sp")), sorted({w[0] for w in writes if not 0x20035000 <= w[0]})
+
+        apart, n_tail = [], 0
+        for hertz, value, decimals, special in ((0, 0.9609, 4, 0), (400, 1.0536, 4, 0), (1696, 1.0340, 4, 0), (0, 0.0003, 4, 0), (0, 0.0, 4, 2),
+                                                (50, 230.1, 1, 0), (0, 12.34, 2, 0), (1000, 1.0, 3, 0), (999, 1.0, 3, 0), (0, 0.0, 2, 0)):
+            for shows in (True, False):
+                ref, got = meter_tail(stock, hertz, value, decimals, special, shows), meter_tail(image, hertz, value, decimals, special, shows)
+                want_text, want_colour = expected(hertz, bits(value), decimals, special)
+                swapped = [t[:4] + (want_text, t[5], want_colour, t[7]) if t[:4] == HZ_BOX else t for t in ref[1]]
+                n_tail += 1
+                if not (ref[0] == got[0] == TAIL_END and got[1] == swapped and len([t for t in ref[1] if t[:4] == HZ_BOX]) == (1 if shows else 0)
+                        and ref[2] == got[2] and ref[3] == got[3] and len(ref[1]) >= 1):
+                    apart.append((hertz, value, decimals, special, shows, got[1], ref[1]))
+        check("AC note: the end of stock's routine for the meter's screen, run in %d states with and without the frequency shown, draws "
+              "what stock's image draws (the reading included), with the same registers and writes, but for that one text or colour" % n_tail,
+              not apart, str(apart[:1]))
 
     failed = [r for r in results if not r[1]]
     print("\n%d checks, %d failed" % (len(results), len(failed)))

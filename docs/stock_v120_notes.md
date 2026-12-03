@@ -165,6 +165,24 @@ are within two hertz of the frequency set up to 1694 Hz, and zero from 2640 Hz u
 the 2C53T's reading is itself under 1 V (0.9972 to 0.0514 V): that sweep does not say
 whether the chip also stops at a frequency.
 
+The end of the screen's routine (code, and run in emulation). `0x08015C70`, called from
+`0x08010C1A`, draws the frequency only when `ms[0xF36]` is 2 and either `ms[0xF2D]` is 1 or
+`ms[0xF2F]` is 1 with `ms[0xF2D]` at 0: `sprintf(buffer, "%d Hz", ms[0xF3A])` at
+`0x080162D0` (format at `0x080163B8`) and the text routine at `0x080162F2`, in
+(130, 68, 60, 16) with the 16 px font (`0x200010E4`), white, centred. The reading follows
+at `0x0801635A`, in (40, 80, 240, 63) with the font at `0x200011D4` and colour `0x055F`:
+when `ms[0xF35]` is 0 it is `ms[0xF30]`, a float, through one of `"%.0f"` to `"%.4f"` by
+`ms[0xF34]` (nothing is formatted if that is over 4); otherwise one of the texts of the
+table at `0x080163C0`, by `ms[0xF35]` less one: `AUTO`, `.OL`, a blank, `CAL`, `PAS`,
+`Er1`, `Er2`, `Er3`. `--meter-ac-note` replaces the call at `0x080162F2`.
+
+The `%f` of stock's `sprintf` reads the decimal point through the C library's locale block
+at `0x20001260` (`0x08008300` returns its address), which is not part of the scatter-loaded
+data: the start-up fills it later. On the unit, read over the link, `+4` is `0x080BE35D`
+and `+12` is `0x080BE340`, a table in the image whose first word, 12, is the offset of the
+`.`. An emulation that starts from the scatter-load alone has zeros there, and that
+`sprintf` then reads address 0. (code, unit)
+
 Meter state, from `0x20001020` (unit; details in `formats.md`): menu entry `+5`, function
 `+6`, variant inside the entry `+14`, screen status `+13`, unit code `+16`, AC frequency `+18`,
 HOLD flag `+20` (`0x20001034`), MAX / MEAN / MIN floats `+32`, `+36`, `+40`, their decimals
@@ -390,6 +408,17 @@ period: the timer's updates come at a hundred times the frequency. With a clock 
 | 1 kHz | 1199 | 1 | 100000 | 1 kHz |
 | 35 kHz | 33 | 1 | 3529412 | 35.294 kHz |
 | 50 kHz | 23 | 1 | 5000000 | 50 kHz |
+
+The three rows of the screen (code, and the routine run in emulation). `0x08015988`, called
+from `0x080109BE`, draws for each row its label in (122, 142 + 32 × row, 54, 22), its unit
+in (270, …, 20, 22) and its value in (176, …, 94, 22), with the 18 px font
+(`0x20001114`), from the buffer at `0x20008360`. The frequency's text is made at
+`0x08015AF4`: `sprintf(0x20008360, "%02d %03d", hertz / 1000, hertz % 1000)` with the word
+at `0x20000F54`, the format at `0x08015BFC`, and a result the routine does not use. That
+is the number set, not the one played. While the digits of a row are being set
+(`ms[0xF69]` is 2 and the low nibble of `ms[0xF6B]` is the row) the value is drawn digit by
+digit by `0x0800E64C`, which marks one of them, and not by the text routine.
+`--generator-real-frequency` replaces that one call.
 
 The unit set to 1 Hz played 2.2035 Hz (2.2020 to 2.2045 in 24 records, 2026-12-01), and
 1.9999, 2.9998 and 5.0001 Hz when set to 2, 3 and 5 Hz

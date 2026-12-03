@@ -81,6 +81,8 @@
  *   - on a WAVE request, the 200 bytes of the generator's table (state[0xE62..0xF29]);
  *   - on a FREQ request, the four bytes of the generator's frequency (state[0xE5C]) and, with
  *     the output on, four registers of TMR7 (enable, period, divider, update), as stock does.
+ *   - with --generator-real-frequency, the text of the generator screen's frequency, in the
+ *     buffer where stock's own sprintf writes it (0x20008360);
  *   Nothing else in stock's SRAM, and never the flash.
  *
  * No .data/.bss, no libc, integer registers only (the linker script and -mgeneral-regs-only
@@ -133,6 +135,18 @@
 #define STOCK_WAVE_NAMES     0x0804C61Cu                   /* 13 pointers per language         */
 #define STOCK_NAMES_STRIDE   (4u * STOCK_WAVEFORMS)
 #define LANGUAGE             (*(volatile uint8_t *)0x20001058u)   /* state[0xF60]: 1..8        */
+#define GENERATOR_LEVEL      (*(volatile uint8_t *)0x20001061u)   /* state[0xF69]: 2 = a row's
+                                                                     digits are being set       */
+#define GENERATOR_CURSOR     (*(volatile uint8_t *)0x20001063u)   /* state[0xF6B]: row in the
+                                                                     low nibble (0 frequency)   */
+#define METER_SHOWN_VALUE    (*(volatile uint32_t *)0x20001028u)  /* state[0xF30]: the reading
+                                                                     on screen, a float's bits  */
+#define METER_SHOWN_DECIMALS (*(volatile uint8_t *)0x2000102Cu)   /* state[0xF34]              */
+#define METER_SHOWN_SPECIAL  (*(volatile uint8_t *)0x2000102Du)   /* state[0xF35]: 0 = a number
+                                                                     is on screen; else a text
+                                                                     (".OL", blank, "CAL"...)   */
+#define METER_SHOWN_HERTZ    (*(volatile uint16_t *)0x20001032u)  /* state[0xF3A]: what the AC V
+                                                                     screen prints as "%d Hz"   */
 #define FPGA_OP_READ_CH1     4u
 #define FPGA_OP_READ_CH2     5u
 
@@ -163,6 +177,11 @@ typedef void (*clocks_fn)(uint32_t *five_words);
                                                               reads CRM registers, integers
                                                               only, called by 0x08029D40      */
 #define EPT_TYPE_INT         2u                            /* this build: 0 ctl 1 bulk 2 int  */
+typedef int (*sprintf_fn)(char *buf, const char *format, ...);
+#define stock_sprintf        ((sprintf_fn)0x080073B5u)     /* what the screens format with    */
+typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+                            const char *text, const void *font, uint32_t colour, uint32_t align);
+#define stock_text           ((text_fn)0x0800F155u)        /* a text in a box of the band      */
 
 /* usbd_core_type offsets (ept_in[] at 0x0C, ept_out[] at 0x10C, 0x20 bytes per endpoint) */
 #define U8(off)              (*(volatile uint8_t *)(UDEV + (off)))
@@ -190,16 +209,33 @@ typedef void (*clocks_fn)(uint32_t *five_words);
 #define LINK_PATCH_VERSION   8u
 #ifdef LINK_MENU
 #include "menu_waves.h"                                    /* written by build_link_image.py   */
-#define LINK_FEATURES        0x1Fu                         /* ... bit 2 = entries added to the
+#define LINK_FEATURES_LINK   0x1Fu                         /* ... bit 2 = entries added to the
                                                               generator's menu                 */
 #else
-#define LINK_FEATURES        0x1Bu                         /* INFO: bit 0 = the status stream,
+#define LINK_FEATURES_LINK   0x1Bu                         /* INFO: bit 0 = the status stream,
                                                               bit 1 = the WAVE request,
                                                               bit 3 = the FREQ request,
                                                               bit 4 = STREAM's bit 3 (hold)    */
 #define MENU_EXTRA           0u
 #define MENU_USB_INDEX       0u
 #endif
+#ifdef LINK_GEN_SHOWN
+#define LINK_FEATURE_GEN     0x20u                         /* bit 5 = the generator's screen
+                                                              shows the frequency played       */
+#else
+#define LINK_FEATURE_GEN     0u
+#endif
+#ifdef LINK_AC_NOTE
+#define LINK_FEATURE_AC      0x40u                         /* bit 6 = the AC V screen marks a
+                                                              frequency it does not have, or
+                                                              one from AC_NOTE_HERTZ up        */
+#else
+#define LINK_FEATURE_AC      0u
+#endif
+#define LINK_FEATURES        (LINK_FEATURES_LINK | LINK_FEATURE_GEN | LINK_FEATURE_AC)
+#define AC_NOTE_HERTZ        1000u
+#define AC_NOTE_COLOUR       0xFD20u                       /* RGB565 orange                    */
+#define AC_NOTE_COUNTS       20u                           /* a reading under this is nothing  */
 #define USER_WAVE_VALID      0xA5u
 #define LINK_BOOT_HOLDOFF    3000u                         /* ticks after boot: hands off      */
 #define LINK_SETTLE_TICKS    1000u                         /* bus must stay idle this long     */
@@ -748,6 +784,128 @@ uint32_t link_wave_icon(void) {
         return menu_wave_icon[index - STOCK_WAVEFORMS];
     }
     return index;
+}
+#endif
+
+/* ---- what two of stock's screens print (optional) ------------------------------------------ */
+
+#ifdef LINK_GEN_SHOWN
+static char *put_number(char *p, uint32_t value, uint32_t least_digits) {
+    char reversed[10];
+    uint32_t n = 0u;
+
+    do {
+        reversed[n] = (char)('0' + value % 10u);
+        value = value / 10u;
+        n = n + 1u;
+    } while (value != 0u || n < least_digits);
+    while (n != 0u) {
+        n = n - 1u;
+        *p++ = reversed[n];
+    }
+    return p;
+}
+
+/* The frequency the timer plays, in millihertz, or 0 where stock's text is to stay whatever
+ * it is. Apart, and never inlined, so that the frame with the clocks is gone before stock's
+ * sprintf is entered: the row then never has more on the stack than stock had there. */
+static __attribute__((noinline)) uint32_t generator_played_millihertz(void) {
+    uint32_t clocks[5];
+    uint32_t set = GENERATOR_FREQUENCY;
+    uint32_t divider = TMR7_DIV & 0xFFFFu;
+    uint32_t period = TMR7_PR & 0xFFFFu;
+
+    if ((GENERATOR_LEVEL == 2u && (GENERATOR_CURSOR & 0x0Fu) == 0u)
+        || GENERATOR_ON == 0u || set == 0u || set > GENERATOR_FREQ_MAX
+        || (TMR7_CTRL1 & 1u) == 0u || period > 63u) {
+        return 0u;
+    }
+    stock_clocks_get(clocks);
+    if (clocks[0] > 400000000u) {                           /* x 10 has to fit in 32 bits */
+        return 0u;
+    }
+    return clocks[0] * 10u / ((divider + 1u) * (period + 1u));
+}
+
+/* Called in place of the sprintf of the generator screen's first row (0x08015AF4):
+ *     sprintf(0x20008360, "%02d %03d", hertz / 1000, hertz % 1000)
+ * whose text stock then draws next to "Hz". Stock prints the frequency that was set. What the
+ * output plays is the timer's: TMR7 makes its updates at clock / ((divider + 1) x (period + 1))
+ * and a period of the wave takes a hundred of them, and the divider is a whole number, so
+ * 4116 Hz set is 4123.7 Hz played.
+ *
+ * This prints the played one, from the two registers as they are: to the tenth of a hertz
+ * under 1 kHz and to the hertz from there up, without stock's leading zeros ("697.3",
+ * "4 124", "35 294"), which is how it is told from the one set. That is four or five
+ * figures, and what a second meter has confirmed of the timer's arithmetic is four
+ * (docs/hardware_results_2026-12-02.md). Stock's own text is left alone
+ *   - while the digits of the frequency are being set (level 2 on row 0): the keys change the
+ *     number that was set, and stock marks one of its digits;
+ *   - with the output off or the timer stopped, when nothing is played;
+ *   - whenever the played frequency, rounded to what would be printed, is the one set.
+ * It reads registers and writes the text where stock's sprintf would have: nothing else. */
+__attribute__((section(".text.screens")))    /* called from stock only: kept by cave.ld */
+uint32_t link_gen_freq_text(char *buf, const char *format, uint32_t thousands, uint32_t rest) {
+    uint32_t millihertz = generator_played_millihertz();
+    uint32_t set = GENERATOR_FREQUENCY;
+    uint32_t tenths = (millihertz + 50u) / 100u;
+    uint32_t whole = (millihertz + 500u) / 1000u;
+    char *p = buf;
+
+    if (millihertz != 0u && tenths < 10000u && tenths != set * 10u) {       /* under 1 kHz: "697.3" */
+        p = put_number(p, tenths / 10u, 1u);
+        *p++ = '.';
+        *p++ = (char)('0' + tenths % 10u);
+    } else if (millihertz != 0u && tenths >= 10000u && whole != set) {      /* "4 124", "35 294" */
+        p = put_number(p, whole / 1000u, 1u);
+        *p++ = ' ';
+        p = put_number(p, whole % 1000u, 3u);
+    } else {
+        return (uint32_t)stock_sprintf(buf, format, thousands, rest);
+    }
+    *p = '\0';
+    return (uint32_t)(p - buf);
+}
+#endif
+
+#ifdef LINK_AC_NOTE
+/* Called in place of the text routine for the frequency of the AC V screen (0x080162F2), with
+ * the arguments stock had ready for it: the box (130, 68, 60, 16), the text its sprintf made
+ * of "%d Hz", the 16 px font, white, centred.
+ *
+ * Stock prints the frequency its meter chip sends, and the chip sends 0 when it has none:
+ * in the sweeps of 2026-12-02 every frame of 0.9505 V or less had 0 and every one of
+ * 1.0108 V or more had a frequency (docs/stock_v120_notes.md, "Multimeter"). The AC V
+ * reading itself, against a second meter on a sine of 1.05 V on one unit, was within 0.14 %
+ * from 49 to 697 Hz, 0.62 % low at 1087 Hz, 2.19 % low at 1694 Hz and 8.57 % low at 2640 Hz
+ * (docs/hardware_results_2026-12-02.md).
+ *
+ * Two things change, and only in what is drawn:
+ *   - a frequency of AC_NOTE_HERTZ or more is drawn in orange: from there up the reading
+ *     falls off;
+ *   - "0 Hz" beside a number of AC_NOTE_COUNTS counts or more is drawn as "? Hz": there is
+ *     a signal, its frequency is not known, and so neither is how far the reading is off.
+ *     Beside one of stock's texts (".OL", the blank...) the "0 Hz" stays.
+ * The reading on screen is a float and its decimals a byte; twenty counts are compared as
+ * the bits of the float they make, which keeps this in integers. */
+__attribute__((section(".text.screens")))    /* called from stock only: kept by cave.ld */
+uint32_t link_meter_hz_draw(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+                            const char *text, const void *font, uint32_t colour, uint32_t align) {
+    static const uint32_t counts_as_float[5] = {
+        0x41A00000u, 0x40000000u, 0x3E4CCCCDu, 0x3CA3D70Au, 0x3B03126Fu     /* 20, 2, 0.2, 0.02, 0.002 */
+    };
+    static const char unknown[] = "? Hz";
+    uint32_t hertz = METER_SHOWN_HERTZ;
+    uint32_t value = METER_SHOWN_VALUE & 0x7FFFFFFFu;
+    uint32_t decimals = METER_SHOWN_DECIMALS;
+
+    if (hertz >= AC_NOTE_HERTZ) {
+        colour = AC_NOTE_COLOUR;
+    } else if (hertz == 0u && METER_SHOWN_SPECIAL == 0u && decimals < 5u
+               && value < 0x7F800000u && value >= counts_as_float[decimals]) {
+        text = unknown;
+    }
+    return stock_text(x, y, w, h, text, font, colour, align);
 }
 #endif
 

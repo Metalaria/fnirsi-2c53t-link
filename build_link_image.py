@@ -76,6 +76,39 @@ LANGUAGE_FACTS = (
      "settings OK handler: adds r0, #1 and strb.w r0, [r5, #0xf60] after the call"),
 )
 
+# ---- the frequency the generator plays, on its own screen (--generator-real-frequency) ------
+# The sprintf of the frequency row becomes `bl link_gen_freq_text`, which takes the same four
+# arguments and writes the text in the same buffer. Display only.
+GENFREQ_CALLS = (
+    (0x08015AF4, bytes.fromhex("f1f75efc"), "link_gen_freq_text"),
+)
+GENFREQ_FACTS = (
+    (0x08015ACC, bytes.fromhex("d5f85c0e44f6d351c1f26201a0fb01124ff618419209cff6ff7102fb0103"),
+     "generator rows: r2 = hertz / 1000 and r3 = hertz % 1000, from state[0xE5C]"),
+    (0x08015AEA, bytes.fromhex("48f26030c2f2000042a1"), "generator rows: r0 = 0x20008360 and r1 = the format"),
+    (0x08015BFC, b"%02d %03d\0", "generator rows: the format of the frequency"),
+    (0x08015AF8, bytes.fromhex("95f8690f0228"), "generator rows: the result of the sprintf is not used"),
+    (0x080073B4, bytes.fromhex("0fb41cb5"), "sprintf: push {r0-r3}; push {r2-r4, lr}"),
+)
+
+# ---- a frequency the AC V screen does not have, or a high one, marked (--meter-ac-note) ------
+# The call that draws "%d Hz" becomes `bl link_meter_hz_draw`, which takes the same eight
+# arguments and passes them on to the same routine, with another colour or another text.
+# Display only.
+ACNOTE_CALLS = (
+    (0x080162F2, bytes.fromhex("f8f72fff"), "link_meter_hz_draw"),
+)
+ACNOTE_FACTS = (
+    (0x080162C8, bytes.fromhex("b5f83a2f3aa14046f1f770f8"),
+     "meter screen: sprintf(r8, \"%d Hz\", state[0xF3A])"),
+    (0x080163B8, b"%d Hz\0", "meter screen: the format of the frequency"),
+    (0x080162D4, bytes.fromhex("41f2e4014ff6ff70c2f200010127cde900810290822044213c2210230397"),
+     "meter screen: the text in r8, the font at 0x200010E4, white, align 1, in (130, 68, 60, 16)"),
+    (0x080162F6, bytes.fromhex("95f8350f"), "meter screen: the result of the text routine is not used"),
+    (0x0800F154, bytes.fromhex("2de9f04f93b0dde91c9a"),
+     "text routine: push {r4-r11, lr}; sub sp, #0x4c; the fifth and sixth arguments from the stack"),
+)
+
 # ---- Settings > Language with one entry per language (--language-menu) ----------------------
 # The first instruction of the Language case of stock's options routine, ldrb.w r0, [r3, #0xf69],
 # becomes `b.w link_stub_langpanel`; the stub's placeholder becomes `b.w LANGMENU_RESUME`, the
@@ -558,7 +591,9 @@ def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts
         if stock[addr - APP_BASE] != value:
             raise BuildError("%#010x (%s): found %#x, expected %#x" % (addr, what, stock[addr - APP_BASE], value))
         check_language_names(stock)
-    for addr, want, what in (STOCK_FACTS + (LANGUAGE_FACTS if calls else ()) + (MENU_FACTS if menu else ())
+    for addr, want, what in (STOCK_FACTS + (LANGUAGE_FACTS if LANGUAGE_CALLS[0] in calls else ())
+                             + (GENFREQ_FACTS if GENFREQ_CALLS[0] in calls else ())
+                             + (ACNOTE_FACTS if ACNOTE_CALLS[0] in calls else ()) + (MENU_FACTS if menu else ())
                              + (LANGMENU_FACTS if langmenu else ()) + (TEXT_FACTS if texts else ())
                              + (GEN1HZ_FACTS if gen1hz else ())):
         off = addr - APP_BASE
@@ -590,13 +625,17 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         defs = ["-DLINK_USB_VID=%#x" % vid, "-DLINK_USB_PID=%#x" % pid]
+        if GENFREQ_CALLS[0] in calls:
+            defs += ["-DLINK_GEN_SHOWN"]
+        if ACNOTE_CALLS[0] in calls:
+            defs += ["-DLINK_AC_NOTE"]
         if menu:
             (t / "menu_waves.h").write_text(menu_header(menu))
             defs += ["-DLINK_MENU", "-I", str(t)]
         run([tools["gcc"], *CFLAGS, *defs, "-c", str(HERE / "link.c"), "-o", str(t / "link.o")])
         run([tools["gcc"], *CFLAGS, "-c", str(HERE / "stubs.S"), "-o", str(t / "stubs.o")])
         objects = [str(t / "stubs.o"), str(t / "link.o")]
-        if calls:                                       # the language stub is only linked in on request
+        if LANGUAGE_CALLS[0] in calls:                  # the language stub is only linked in on request
             run([tools["gcc"], *CFLAGS, "-c", str(HERE / "lang.S"), "-o", str(t / "lang.o")])
             objects.append(str(t / "lang.o"))
         if menu:                                        # ... and so are the menu's stubs
@@ -757,6 +796,13 @@ def main() -> int:
     ap.add_argument("--generator-1hz", action="store_true",
                     help="make the generator give 1 Hz when set to 1 Hz (stock gives 2.2 Hz: the timer's divider does not "
                          "fit its 16 bits); changes 6 more bytes of stock, in the routine that programs the timer")
+    ap.add_argument("--generator-real-frequency", action="store_true",
+                    help="the generator's screen shows the frequency the output plays when it is not the one set: "
+                         "\"4 124\" for 4116 Hz, \"697.3\" for 697 Hz (the timer's divider is a whole number). "
+                         "Display only; 4 more bytes of stock, a call")
+    ap.add_argument("--meter-ac-note", action="store_true",
+                    help="the AC V screen draws its frequency in orange from 1000 Hz up, and \"? Hz\" for the "
+                         "\"0 Hz\" it shows beside a reading. Display only; 4 more bytes of stock, a call")
     ap.add_argument("--languages", action="store_true",
                     help="also make the six languages stock still carries selectable again: OK on the "
                          "second row of Settings > Language steps through them (4 more stock bytes changed)")
@@ -782,9 +828,13 @@ def main() -> int:
     if gen1hz:
         hooks = hooks + (GEN1HZ_HOOK,)
     calls = LANGUAGE_CALLS if args.languages else ()
+    if args.generator_real_frequency:
+        calls = calls + GENFREQ_CALLS
+    if args.meter_ac_note:
+        calls = calls + ACNOTE_CALLS
     langmenu = args.language_menu
     try:
-        if langmenu and calls:
+        if langmenu and args.languages:
             raise BuildError("--language-menu and --languages are two ways of choosing the language: give one")
         menu = parse_menu(args.menu_wave, args.menu_usb_wave)
         stock = args.stock.read_bytes()
@@ -813,6 +863,8 @@ def main() -> int:
         "hooks": ["%#010x" % h[0] for h in hooks],
         "calls": ["%#010x" % c[0] for c in calls],
         "generator_1hz": gen1hz,
+        "generator_real_frequency": bool(args.generator_real_frequency),
+        "meter_ac_note": bool(args.meter_ac_note),
         "menu": [dict({"index": e["index"], "label": e["label"], "icon": e["icon"], "source": e["source"]},
                       **({"names": e["names"]} if e.get("names") else {})) for e in menu],
         "menu_sites": (["%#010x" % MENU_BUILDER[0]] + ["%#010x" % c[0] for c in MENU_CALLS]
