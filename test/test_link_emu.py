@@ -355,7 +355,7 @@ def main() -> int:
     # INFO
     rs = request(e, 0x01, seq=0x5A)
     check("INFO: header", rs[0] == 0x81 and rs[1] == 0x5A and rs[2] == 0 and rs[3] == 44, rs[:8].hex())
-    check("INFO: tag 2C53LINK, proto 1, patch 7", rs[8:16] == b"2C53LINK" and rs[16] == 1 and rs[17] == 7)
+    check("INFO: tag 2C53LINK, proto 1, patch 8", rs[8:16] == b"2C53LINK" and rs[16] == 1 and rs[17] == 8)
     check("INFO: reports system mode, not subscribed", rs[18] == 2 and rs[19] == 0)
     check("INFO: reports tick count", struct.unpack_from("<I", rs, 20)[0] == e.r32(X_TICK_COUNT))
 
@@ -706,7 +706,7 @@ def main() -> int:
         return out
 
     check("INFO: 44 bytes, feature bits 0, 1, 3 and 4 say the status stream, WAVE, FREQ and the hold bit exist, bit 2 only with a menu",
-          (lambda r: r[3] == 44 and r[44] == (31 if menu else 27) and r[45] == len(menu) and r[16] == 1 and r[17] == 7)(request(e, 1, 0x60)))
+          (lambda r: r[3] == 44 and r[44] == (31 if menu else 27) and r[45] == len(menu) and r[16] == 1 and r[17] == 8)(request(e, 1, 0x60)))
     check("status: nothing is sent before the host subscribes", status_events(350) == [])
     rs = request(e, 0x03, 0x61, STREAM_STATUS)
     check("STREAM: subscribe to the status blocks", rs[2] == 0 and rs[8] == STREAM_STATUS)
@@ -902,7 +902,7 @@ def main() -> int:
     check("...and answers", request(e, 0x01, 0x31)[18] == 2)
 
     # other modes (settings, and the rest for a host that has not asked for more): hands off
-    for mode in (0, 4, 5, 6, 8, 9, 11, 12, 0x80, 0x81, 0x82, 0x85, 0xFF):
+    for mode in (0, 4, 5, 6, 8, 9, 10, 11, 12, 0x80, 0x81, 0x82, 0x85, 0x89, 0xFF):
         e.w8(SYSTEM_MODE, 2)
         stock_disconnect(e)
         e.tick(SETTLE + 5)
@@ -912,7 +912,8 @@ def main() -> int:
         e.tick(2 * SETTLE)
         check("mode %d: released and left alone" % mode, ok and not e.connected())
 
-    # patch 7: a host that asks keeps the link on the screen of the modes (0) and under a menu or a panel (5)
+    # patch 7: a host that asks keeps the link on the screen of the modes (0) and in what the oscilloscope's MENU
+    # key makes of mode 2 (5); patch 8: also with one of the oscilloscope's panels up (9)
     HOLD = 8
     e.w8(SYSTEM_MODE, 2)
     stock_disconnect(e)
@@ -921,14 +922,26 @@ def main() -> int:
     links = e.r32(LINK_RAM + 8)
     request(e, 0x03, 0x32, STREAM_METER | HOLD)
     walk = []
-    for mode in (5, 2, 0, 1, 0, 3, 5, 0, 2):
+    for mode in (5, 2, 0, 1, 0, 3, 5, 0, 2, 9, 2, 9, 5, 9, 0, 2):
         e.w8(SYSTEM_MODE, mode)
         e.tick(2 * SETTLE)
         rs = request(e, 0x01, 0x33)
         walk.append(e.connected() and e.r32(UDEV + 4) == sym["link_class_table"] and rs[18] == mode and rs[19] == STREAM_METER | HOLD)
-    check("hold: modes 5, 2, 0, 1, 0, 3, 5, 0, 2 in a row: the link stays, answers with each mode and keeps its subscription",
+    check("hold: modes 5, 2, 0, 1, 0, 3, 5, 0, 2, 9, 2, 9, 5, 9, 0, 2 in a row: the link stays, answers with each mode and keeps its subscription",
           all(walk) and e.r32(LINK_RAM + 8) == links, str(walk))
-    for mode in (4, 6, 9, 0x85):
+    # a panel as stock's key handlers put it up: one word, 0x000N0109, over the mode and the three bytes after it
+    panels = []
+    for n in (2, 3, 4, 5):
+        e.mu.mem_write(SYSTEM_MODE, struct.pack("<I", 0x00000109 | n << 16))
+        e.tick(2 * SETTLE)
+        rs = request(e, 0x01, 0x33)
+        panels.append(e.connected() and rs[18] == 9 and rs[19] == STREAM_METER | HOLD)
+        e.mu.mem_write(SYSTEM_MODE, struct.pack("<I", 2))
+        e.tick(50)
+        panels.append(e.connected() and request(e, 0x01, 0x33)[18] == 2)
+    check("hold: the four panels of the oscilloscope (the word 0x000N0109 at the mode, N 2 to 5) and back to 2: one session throughout",
+          all(panels) and e.r32(LINK_RAM + 8) == links, str(panels))
+    for mode in (4, 6, 10, 0x85, 0x89):
         e.w8(SYSTEM_MODE, 2)
         e.tick(1)
         if not e.connected():                                        # (released by the mode before: come back and ask again)
@@ -979,6 +992,28 @@ def main() -> int:
     e.tick(3 * SETTLE)
     check("hold: stock disconnecting in mode 5 ends it: the bus is left alone, stock's tables back",
           not e.connected() and e.r32(UDEV + 4) == STOCK_CLASS and e.r8(LINK_RAM + 32) == 0)
+    e.w8(SYSTEM_MODE, 2)
+    e.tick(SETTLE + 5)
+    e.enumerate()
+    request(e, 0x03, 0x39, STREAM_SCOPE | HOLD)
+    e.w8(SYSTEM_MODE, 9)
+    e.tick(5)
+    up = e.connected()
+    stock_disconnect(e)                                              # the same with a panel up
+    e.tick(3 * SETTLE)
+    check("hold: stock disconnecting in mode 9 ends it: the bus is left alone, stock's tables back",
+          up and not e.connected() and e.r32(UDEV + 4) == STOCK_CLASS and e.r8(LINK_RAM + 32) == 0)
+    e.w8(SYSTEM_MODE, 2)
+    e.tick(SETTLE + 5)
+    e.enumerate()
+    request(e, 0x03, 0x3A, STREAM_SCOPE)                             # a host that does not ask: a panel takes the link away, as before
+    e.w8(SYSTEM_MODE, 9)
+    e.tick(1)
+    gone = not e.connected() and e.r32(UDEV + 4) == STOCK_CLASS
+    e.w8(SYSTEM_MODE, 2)
+    e.tick(SETTLE + 5)
+    check("no hold: a panel (mode 9) releases the link within one tick and it comes back in mode 2, as up to patch 7",
+          gone and e.connected() and e.r32(UDEV + 4) == sym["link_class_table"])
     e.w8(SYSTEM_MODE, 4)
     e.tick(1)                                                        # released, for what follows
 
@@ -1133,17 +1168,20 @@ def main() -> int:
               steps == [True, 8, 12, 0, True, 0, 0], str(steps))
         script = {"reads": 0}
 
-        def panel(emu):                                              # a panel goes up while `watch` is reading, and comes down
+        def panel(emu):                                              # MENU, then a panel, while `watch` is reading; and back
             script["reads"] += 1
             if script["reads"] == 40:
                 emu.w8(SYSTEM_MODE, 5)
+            elif script["reads"] == 90:
+                emu.w8(SYSTEM_MODE, 9)
             elif script["reads"] == 400:
                 emu.w8(SYSTEM_MODE, mode_was)
         watched = io_capture(lambda: fnlink.main(["watch", "0x20001060:1", "--reads", "200"], transport=EmuTransport(e, panel)))
         e.w8(SYSTEM_MODE, mode_was)
         e.tick(5)
-        check("fnlink watch: holds the link, so it reads the mode byte go to 5 and stays up, and lets go at the end",
-              watched[0] == 0 and "  05  = 5" in watched[1] and e.connected() and request(e, 0x01, 0x70)[19] == 0, watched[1][:300])
+        check("fnlink watch: holds the link, so it reads the mode byte go to 5 and to 9 and stays up, and lets go at the end",
+              watched[0] == 0 and "  05  = 5" in watched[1] and "  09  = 9" in watched[1] and e.connected()
+              and request(e, 0x01, 0x70)[19] == 0, watched[1][:400])
 
         wire = list(f_5v + f_mains + f_low)
         # the first 26 bytes of the meter's state in DC volts, from a frame of sessions/2026-12-02_junctions/bc547b_held.txt

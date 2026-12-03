@@ -429,5 +429,73 @@ off = Bench(measuring=2, output_on=0)
 rc, said = freq_said(off, 440)
 check("freq with the output off: stored, and said that the timer was not touched", rc == 0 and off.hertz == 440 and any(l.startswith("output       off") for l in said))
 
+
+# ---- patch 8: what `info` says the hold bit covers
+def info_said(bench: Bench) -> list:
+    said = io.StringIO()
+    with redirect_stdout(said):
+        fnlink.cmd_info(fnlink.Link(bench), argparse.Namespace())
+    return [line for line in said.getvalue().splitlines() if line.startswith("hold ")]
+
+
+check("info: no hold line from a link without the bit; patch 7 holds on the screen of the modes and after MENU and says the panels "
+      "take patch 8; patch 8 says the panels too",
+      info_said(Bench(features=15, patch=6)) == []
+      and info_said(Bench(features=31, patch=7))[0].endswith("MENU key; under the oscilloscope's panels it takes patch 8")
+      and info_said(Bench(features=31, patch=8))[0].endswith("MENU key, and under the oscilloscope's panels"),
+      str(info_said(Bench(features=31, patch=7)) + info_said(Bench(features=31, patch=8))))
+check("the names of the modes: 5 and 9 are the oscilloscope's, after MENU and with a panel up",
+      fnlink.MODES[5] == "oscilloscope, after its MENU key" and fnlink.MODES[9] == "oscilloscope with a panel up" and 6 not in fnlink.MODES)
+
+# ---- patch 7 on the unit: the sweep of frequency and the generator at 1 Hz (sessions/2026-12-02_patch7_unit)
+sys.path.insert(0, str(ROOT / "second_meter"))
+import bu86x  # noqa: E402
+
+UNIT7 = ROOT / "sessions" / "2026-12-02_patch7_unit"
+kind, head, steps = fnlink.read_sweep_log(UNIT7 / "frequency.txt")
+said = fnlink.sweep_lines(kind, head, steps)[0]
+check("the unit's sweep of frequency: 16 steps, and the 2C53T's AC voltmeter over the Brymen's falls to 70.7 % at 3898 Hz",
+      kind == "frequency" and len(steps) == 16 and said[-1].endswith("3898 Hz on a straight line in logarithmic axes"), said[-1])
+shown, asked = {}, None       # the Brymen's second display in the last packet of each step, by the hertz asked for
+for text in (UNIT7 / "frequency.txt").read_text().splitlines():
+    if " sweep     step " in text:
+        asked = int(text.split("sine at ")[1].split(" Hz")[0])
+    m = fnlink.METER_LOG_SECOND.match(text)
+    if m and asked:
+        shown[asked] = bu86x.decode_packet(bytes.fromhex(m.group(1)))["second"]
+off = []
+for hertz, d in shown.items():
+    divider = fnlink.GENERATOR_CLOCK // (200 * hertz) - 1                   # stock's arithmetic from 20 Hz up: a period of 1
+    made = fnlink.GENERATOR_CLOCK / ((divider + 1) * 2) / fnlink.WAVE_POINTS
+    count = 10.0 ** -(len(d["text"].split(".")[1])) * bu86x.SCALE[d["prefix"]]
+    off.append(round((d["value"] - round(made / count) * count) / count))
+check("... and at each of the 15 frequencies the Brymen shows the frequency the timer's whole divider makes of 240 MHz, to its "
+      "four digits, or one count under at two of them (2643 Hz for the 2640 asked; 75.99 for 76.0023 and 4.123 kHz for 4123.7)",
+      len(shown) == 15 and set(off) <= {0, -1} and [hz for hz, o in zip(shown, off) if o] == [76, 4116]
+      and shown[2640]["text"] == "2.643" and shown[76]["text"] == "75.99" and shown[4116]["text"] == "4.123",
+      str(sorted(zip(shown, off))))
+for name, rate in (("one_hertz_a.txt", 5.09), ("one_hertz_b.txt", 2.54)):
+    pts = []
+    for text in (UNIT7 / name).read_text().splitlines():
+        tick, rest = text.split(" s  ", 1)                                  # the host's clock, then the 24 bytes and their text
+        pts.append((float(tick), bu86x.decode_packet(bytes.fromhex(rest[:71]))["main"]["value"]))
+    mean = sum(v for _, v in pts) / len(pts)
+
+    def left(hertz: float) -> float:
+        """What a constant and a sine of this frequency leave of the variation, by least squares."""
+        s1 = [math.sin(2 * math.pi * hertz * t) for t, _ in pts]
+        c1 = [math.cos(2 * math.pi * hertz * t) for t, _ in pts]
+        ms, mc = sum(s1) / len(pts), sum(c1) / len(pts)
+        s1, c1, y = [x - ms for x in s1], [x - mc for x in c1], [v - mean for _, v in pts]
+        ss, cc, sc = sum(x * x for x in s1), sum(x * x for x in c1), sum(a * b for a, b in zip(s1, c1))
+        ys, yc = sum(a * b for a, b in zip(y, s1)), sum(a * b for a, b in zip(y, c1))
+        a, b = (ys * cc - yc * sc) / (ss * cc - sc * sc), (yc * ss - ys * sc) / (ss * cc - sc * sc)
+        return 1 - (a * ys + b * yc) / sum(v * v for v in y)
+    best = min(range(95000, 105001, 5), key=lambda k: left(k / 100000.0)) / 100000.0
+    check("the generator set to 1 Hz with the keys, with --generator-1hz on the unit: %s, 120 readings of the Brymen at %.2f a second, "
+          "has a sine within 0.0001 Hz of 1 Hz that leaves under 0.2 %% of the variation, and one of 2.2033 Hz leaves all of it" % (name, rate),
+          len(pts) == 120 and abs((len(pts) - 1) / (pts[-1][0] - pts[0][0]) - rate) < 0.01 and abs(best - 1.0) <= 0.0001
+          and left(best) < 0.002 and left(2.2033) > 0.99, "%.5f %.4f %.4f" % (best, left(best), left(2.2033)))
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

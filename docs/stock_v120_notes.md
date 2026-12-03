@@ -38,18 +38,26 @@ One byte at `0x20001060` (state base `0x200000F8` + `0xF68`). (code)
 
 | Value | Meaning |
 |---|---|
-| 0 | The screen where the mode is chosen. Its OK key stores the row plus one as the mode (`0x0800BD90`: `ldrb r0, [ms, #0xf69]; adds r1, r0, #1; strb r1, [ms, #0xf68]`), and the unit's four rows are Multimeter, Oscilloscope, Signal generator, Settings. (code; the rows, unit) |
+| 0 | The screen where the mode is chosen. Its OK key stores the row plus one as the mode (`0x0800BD90`: `ldrb r0, [ms, #0xf69]; adds r1, r0, #1; strb r1, [ms, #0xf68]`), and the unit's four rows are Multimeter, Oscilloscope, Signal generator, Settings. Read on the unit with patch 7, whose link stays there for a host that asks: `watch` showed 1, then 0 on that screen, then 2 (2026-12-02). (code; the rows and the 0, unit) |
 | 1 | Multimeter (enables USART2). Seen on the unit: meter frames flow in mode 1. |
 | 2 | Oscilloscope. Seen on the unit: scope records flow in mode 2. |
 | 3 | Signal generator: the third row of the screen of the modes, by the row plus one above. The routine that draws the generator's list of waveforms returns unless the mode is 3 (`0x080107D2`). (code) |
 | 4 | Settings. Stock disconnects USB on storing it (`0x0800BF08`). |
-| 5 | Stored over mode 2 by a routine that does nothing in any other mode (`0x0800E638`: `cmp #2; bxne lr; movs r1, #5; strb`), and from where the routines that enter modes 1, 2 and 3 come back by clearing `ms[0xE12]` to `ms[0xE1C]`. Up to patch 6 the link left the bus in every mode but 1, 2 and 3, and on the unit it was lost while a menu or a panel of the oscilloscope was up and came back when MENU closed it (2026-11-26). The byte itself has not been read on the unit with a panel up: patch 7 keeps the link there for a host that asks, which will show it. |
+| 5 | Stored over mode 2 by a routine that does nothing in any other mode (`0x0800E638`: `cmp #2; bxne lr; movs r1, #5; strb`), which is entry 20 of the key table at `0x08046548`, and from where the routines that enter modes 1, 2 and 3 come back by clearing `ms[0xE12]` to `ms[0xE1C]`. It is not the oscilloscope's panels, which are mode 9. Not read on the unit: from patch 7 the link stays there for a host that asks, and nobody has gone through it with `watch` yet. On the unit the link of patch 6 was lost once at MENU with no panel up and came back at the second MENU (2026-11-30); whether that key is this entry has not been checked. (code) |
 | 6 | Stored at `0x0800C38C`, in the OK key's routine, when `ms[0xE1B]` is not 0. Not characterised. |
 | 7 | USB Sharing: full-screen image `3:/System file/87.jpg`, mass storage, no measuring. Stored in one place: the fifth row of the settings screen's OK key (`0x0800C56C`, case 4 of the `tbh` at `0x0800BEB8`). |
 | 8 | Set at power-on when the settings page does not start with `0x55` (code, `0x0802CD9A`): a first start. Its up and down keys step the language byte. Not seen on the unit. |
-| 9 | Stored over mode 2 at `0x0800A01E`, in a routine that switches on the mode (`tbb` at `0x08009FFC`). Not characterised. |
+| 9 | The oscilloscope with a panel up. Four key handlers, entries 2, 5, 6 and 7 of the key table at `0x08046548`, store one word over the mode and the three bytes after it, `0x000N0109` with N 3, 5, 2 and 4 (`0x0800D03C`, `0x0800D456`, `0x0800D580`, `0x0800D728`: `movw #0x109; movt #N; str.w [ms, #0xf68]`), each followed by a 1 in `ms[0x355]`: the mode 9, `ms[0xF69]` 1 and `ms[0xF6A]` N. A fifth place stores the byte alone (`0x0800A01E`, in entry 9's handler, which switches on the mode with a `tbb` at `0x08009FFC`). On the unit the link was lost after CH1, CH2, TRIGGER or PRM up to patch 6 and came back when MENU closed the panel (2026-11-26), and patch 7, which held the bus in 0 and 5, lost it at CH1 (2026-12-02). The byte has not been read on the unit with a panel up; from patch 8 the link stays there for a host that asks. (code; the losses, unit) |
+| 10 | Stored at `0x0801C848`, after `0xFF` in `ms[0xE10]`. Not characterised. |
 | 11, 12 | Stored at `0x0800C340` and `0x0800C1DC`, each after a call to `0x08012908` made with the mode at 5 for its duration. Not characterised. |
 | bit 7 | Set over whatever the mode is at `0x08009EA6` and taken off at `0x08009DA2`. Not characterised. |
+
+At start-up the mode is the byte `ms[0xF64]` when that is not 0 (`0x0802DF50`: `ldrb r0,
+[ms, #0xf64]; cbz; strb r0, [ms, #0xf68]`). (code)
+
+A search for where the mode is stored has to take words as well as bytes, and any register
+as the base: the first one made here (2026-12-02) looked for byte stores and missed the
+four of mode 9, which is how patch 7 came to hold the link in 5 and not under a panel.
 
 The OK key's routine dispatches on this byte with a table of ten entries (`tbh` at
 `0x0800BD78`; its case 4 is the settings screen, where `--languages` hooks the Language
@@ -70,7 +78,9 @@ Stock uses Artery's usbd core. (code, emu)
 - `usbd_ept_open(udev, addr, type)` `0x08040B24` (max packet fixed at 64),
   `usbd_ept_close` `0x08040874`, `usbd_ept_send(udev, addr, buf, len)` `0x08040EB4`.
 - The peripheral is initialised at boot (`0x0802CB86` onwards) and then left
-  disconnected. Stock connects only at `0x080106B6`, when the mode is 7.
+  disconnected. Stock connects only at `0x080106B6`, when the mode is 7. (The
+  initialisation itself clears the two bits a connect clears, `0x0802CBD8` to `0x0802CBE6`,
+  and sets them again in the seven instructions that follow, to `0x0802CBF8`.)
 - Stock disconnects in five places and connects in the one above: seven places load the
   address of the USB control register, the seventh being the initialisation. The five:
   on storing mode 4 (`0x0800BF0E`), always; in the routines that enter modes 1, 2 and 3
@@ -150,7 +160,10 @@ rev r0, r0; lsrs r0, r0, #0x10; strh.w r0, [r7, #0xf3a]`). In the 4294 AC frames
 sweeps of 2026-12-02 those two bytes are zero in 3606, every one a reading of 0.9505 V or
 less, and not zero in 688, every one 1.0108 V or more (`test/test_sweep.py`). So the 0 Hz
 that stock shows under about 1 V is what the chip sends, and nothing in this firmware
-decides it. (code, unit)
+decides it. (code, unit) In a sweep of frequency at 1.05 V the same evening the two bytes
+are within two hertz of the frequency set up to 1694 Hz, and zero from 2640 Hz up, where
+the 2C53T's reading is itself under 1 V (0.9972 to 0.0514 V): that sweep does not say
+whether the chip also stops at a frequency.
 
 Meter state, from `0x20001020` (unit; details in `formats.md`): menu entry `+5`, function
 `+6`, variant inside the entry `+14`, screen status `+13`, unit code `+16`, AC frequency `+18`,
@@ -389,6 +402,13 @@ subtracts and can reach 0, which stops the output.
 Patch 7's `FREQ` request stores the frequency in the same word and gives the timer the same
 two numbers, in integers, except at 1 Hz, where it halves the divider and doubles the
 period (59999 and 39). `--generator-1hz` does the same at the end of stock's routine.
+
+On the unit (2026-12-02, [`hardware_results_2026-12-02.md`](hardware_results_2026-12-02.md)):
+with `FREQ` at fifteen frequencies from 20 Hz to 10 kHz, dividers from 59999 to 119 with a
+period of 1, a Brymen BM869s showed the frequency this arithmetic gives to its four digits
+or one count under it, which is the 240 MHz measured at each; and with `--generator-1hz`
+the generator set to 1 Hz with the keys played 1.0000 Hz (1.00005 and 1.00002 Hz in two
+logs of the same meter, by the host's clock). The 35.294 kHz is still arithmetic alone.
 
 Who rewrites the table (code): the builder `0x08029E14` is called from five places and no
 other: at start-up (`0x0802E284`), and from the two key handlers after a change of waveform
