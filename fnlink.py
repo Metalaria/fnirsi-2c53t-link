@@ -46,6 +46,9 @@ FEATURE_WAVE = 0x02                     # INFO feature bit: the link can store t
 FEATURE_MENU = 0x04                     # INFO feature bit: entries were added to the generator's menu (patch 5)
 FEATURE_FREQ = 0x08                     # INFO feature bit: the link can set the generator's frequency (patch 7)
 FEATURE_HOLD = 0x10                     # INFO feature bit: STREAM takes STREAM_HOLD (patch 7)
+FEATURE_GEN_SHOWN = 0x20                # INFO feature bit: the generator's screen shows the frequency played
+                                        # where it is not the one set (--generator-real-frequency)
+FEATURE_AC_NOTE = 0x40                  # INFO feature bit: the AC V screen marks its frequency (--meter-ac-note)
 STOCK_WAVEFORMS = 13                    # entries 0..12 of the generator's list are stock's
 # Sub-kinds of a status event: which block of stock's SRAM it carries.
 STATUS_GENERATOR, STATUS_SCOPE_CH1, STATUS_SCOPE_CH2, STATUS_METER = 1, 2, 3, 4
@@ -1381,6 +1384,10 @@ def cmd_info(link: Link, args) -> int:
         print("hold         a host that asks keeps the link on the screen of the modes%s"
               % (" and under the oscilloscope's panels and its menu" if i["patch"] >= PATCH_HOLDS_PANELS
                  else "; under the oscilloscope's panels and its menu it takes patch %d" % PATCH_HOLDS_PANELS))
+    if i["features"] & FEATURE_GEN_SHOWN:
+        print("screen       the generator's shows the frequency played where it is not the one set")
+    if i["features"] & FEATURE_AC_NOTE:
+        print("screen       AC volts: the frequency in orange from 1000 Hz up, \"? Hz\" for stock's \"0 Hz\" beside a reading")
     for index, label in link.menu_names(i).items():
         print("menu         entry %d of the generator's list: %s%s" % (
             index + 1, label, " (plays what `wave` sent last)" if index == i["menu_usb_index"] else ""))

@@ -22,6 +22,8 @@ that can stream what it measures.
 | The same in mode 5 (patch 7), which one key handler stores over the oscilloscope's | in emulation; no key has shown that mode on the unit |
 | Generator's frequency (patch 7): `FREQ`, 1 to 50000 Hz, with the timer programmed as stock's own keys do | yes: at 400 Hz and at fifteen frequencies from 20 Hz to 10 kHz, each as a second meter measured it |
 | The generator at 1 Hz (`--generator-1hz`): stock plays 2.2 Hz there | yes: 1.0000 Hz on a second meter |
+| The generator's screen shows the frequency played where it is not the one set (`--generator-real-frequency`) | in emulation |
+| The AC V screen marks a frequency it does not have, or one from 1 kHz up (`--meter-ac-note`) | in emulation |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -127,10 +129,10 @@ unit under any key.
 
 | | |
 |---|---|
-| Stock bytes changed | 10: 6 at `0x0802A994` (SysTick handler) and 4 at `0x0803E49A` (tail of the `fpga` task loop), each a `b.w` into the cave. With `--generator-1hz`, 6 more at `0x08029DB6` (a `b.w` and a `nop`, in the routine that programs the generator's timer). With `--languages`, 4 more at `0x0800BECA` (a `bl` into the cave). With `--language-menu` instead, 5: 4 at `0x0801CF7E` (a `b.w`) and one byte of data at `0x0800B1D8`. With `--texts`, the pointer of each text replaced (data; 2 bytes differ in each of the thirteen of `texts/es.txt`). With menu entries, 49 more: see below |
-| Code added | ~3.2 KB at `0x080BE700`, after the stock image; ~4.4 KB with five menu entries, ~4.9 KB with the list of languages too, 5.6 KB with the Spanish texts and `--generator-1hz` as well |
+| Stock bytes changed | 10: 6 at `0x0802A994` (SysTick handler) and 4 at `0x0803E49A` (tail of the `fpga` task loop), each a `b.w` into the cave. With `--generator-1hz`, 6 more at `0x08029DB6` (a `b.w` and a `nop`, in the routine that programs the generator's timer). With `--languages`, 4 more at `0x0800BECA` (a `bl` into the cave). With `--language-menu` instead, 5: 4 at `0x0801CF7E` (a `b.w`) and one byte of data at `0x0800B1D8`. With `--texts`, the pointer of each text replaced (data; 2 bytes differ in each of the thirteen of `texts/es.txt`). With `--generator-real-frequency`, the `bl` at `0x08015AF4`, and with `--meter-ac-note`, the `bl` at `0x080162F2`: each goes to the cave instead of to the routine of stock it called. With menu entries, 49 more: see below |
+| Code added | ~3.2 KB at `0x080BE700`, after the stock image; ~4.4 KB with five menu entries, ~4.9 KB with the list of languages too, 5.6 KB with the Spanish texts and `--generator-1hz` as well, 6.1 KB with the two screens' options |
 | SRAM used | `0x20037000`–`0x20037A53`, above stock's stack top and below the factory IAP's RAM magic |
-| Stock SRAM written | the USB core's class and descriptor pointers (`0x20002B28`, `0x20002B2C`) and the endpoint bookkeeping the stock class itself writes. From patch 4, on a `WAVE` request only: the generator's table of samples, `0x20000F5A`–`0x20001021`. From patch 7, on a `FREQ` request only: the generator's frequency, `0x20000F54`–`0x20000F57` |
+| Stock SRAM written | the USB core's class and descriptor pointers (`0x20002B28`, `0x20002B2C`) and the endpoint bookkeeping the stock class itself writes. With `--generator-real-frequency`: the text of the frequency, in the buffer where stock's own `sprintf` writes it (`0x20008360`). From patch 4, on a `WAVE` request only: the generator's table of samples, `0x20000F5A`–`0x20001021`. From patch 7, on a `FREQ` request only: the generator's frequency, `0x20000F54`–`0x20000F57` |
 | Peripheral registers written | the USB device's. From patch 7, on a `FREQ` request with the generator's output on: TMR7's enable, period, divider and update (`0x40001400`, `+0x2C`, `+0x28`, `+0x14`), the five writes stock's own routine makes |
 | Flash written at run time | none |
 
@@ -226,6 +228,37 @@ to English. The list itself still shows two rows, and neither is marked while a 
 language is in use. `tools/language_tables.py` checks the tables and the fonts of your own
 stock image.
 
+**The frequency played, on the generator's screen (`--generator-real-frequency`, optional).**
+Stock's screen shows the frequency that was set. The output plays what the timer's whole
+divider gives: the clock over the two registers and over a hundred, the frequency set or
+the nearest above it that a whole divider makes (4123.7 Hz for 4116 Hz; table in
+[`docs/hardware_results_2026-12-02.md`](docs/hardware_results_2026-12-02.md)). With this
+option the row prints that frequency, read from the timer's registers each time stock
+draws the row: to the tenth of a hertz under 1 kHz and to the hertz from there up, without
+stock's leading zeros, which is how it is told from the one set (`697.3`, `4 124`,
+`35 294`, against stock's `00 697`, `04 116`, `35 000`). Stock's own text stays while the
+digits of the frequency are being set, with the output off, and wherever the played
+frequency, so rounded, is the one set: that is every setting from 2 to 268 Hz, and 1 Hz
+with `--generator-1hz` (without it the row says `2.2`); with it, 1029 of the 50000 settings
+in all, and the other 48971 print the played one. The call to `sprintf` that formats the
+row is the only thing replaced, by a call with the same arguments that writes the text in
+the same buffer. In emulation: every frequency from 1 to 50000 Hz, programmed by stock's
+own routine, against the arithmetic in exact fractions, and stock's routine for the rows
+run whole.
+
+**The AC note (`--meter-ac-note`, optional).** The AC V screen shows the frequency the
+meter chip sends, and the chip sends 0 when it has none: on this unit, under about 1 V
+([`docs/stock_v120_notes.md`](docs/stock_v120_notes.md), "Multimeter"). And the reading
+itself falls off with frequency: against a second meter on a sine of 1.05 V it was within
+0.14 % from 49 to 697 Hz, 0.62 % low at 1087 Hz, 2.19 % low at 1694 Hz and 8.57 % low at
+2640 Hz. With this option the frequency is drawn in orange from 1000 Hz up, and the `0 Hz`
+beside a number of twenty counts or more is drawn as `? Hz`. Nothing else on the screen
+changes, and neither does the reading or what the link streams. The call that draws that
+text is the only thing replaced, by one that passes the same eight arguments on with
+another colour or another text. In emulation: 8316 states of the frequency, the reading
+and its decimals, the pixels against stock's own routine, and the end of stock's routine
+for the screen run whole.
+
 **The list of languages (`--language-menu`, optional, instead of `--languages`).** Settings >
 Language shows the eight languages as eight entries, four to a page: 中文, English, Русский,
 にほんご, Español, Português, Deutsch, 한국어. The cursor moves through them with the keys that
@@ -302,6 +335,8 @@ python3 build_link_image.py --stock APP_2C53T_V1.2.0_251015.bin --out APP_2C53T_
 ```
 
 `--generator-1hz` makes the generator's own keys give 1 Hz at 1 Hz (above).
+`--generator-real-frequency` and `--meter-ac-note` change what two of stock's screens
+print (above).
 `--languages` adds the language call described above, `--language-menu` the list of
 languages (one or the other), `--texts texts/es.txt` the Spanish texts (and
 `--texts texts/es-english-rows.txt` after it, if the unit is to stay in Spanish), and the menu entries
@@ -346,7 +381,9 @@ with `--language-menu` alone.
 For patch 7: `*_patch7.json` without options, `*_patch7_generator_1hz.json` with that
 option alone, and `*_patch7_menu_langmenu_es_english_rows_generator_1hz.json` with every
 option of the example and `--generator-1hz`. For patch 8, the same three as
-`*_patch8*.json`; the last is the image on the unit.
+`*_patch8*.json`, the last of them the image on the unit; `*_patch8_screens.json` with
+`--generator-real-frequency` and `--meter-ac-note` alone, and
+`*_patch8_menu_langmenu_es_english_rows_generator_1hz_screens.json` with every option.
 
 No patched image is distributed: it contains FNIRSI's firmware.
 
@@ -357,6 +394,16 @@ python3 -m pip install unicorn
 python3 test/test_link_emu.py --stock APP_2C53T_V1.2.0_251015.bin --image APP_2C53T_V1.2.0_link.bin
 python3 test/test_decode.py
 ```
+
+`test/test_link_emu.py` runs the image's own code. One thing in it is the emulator's and
+not the image's: unicorn 2.1.4 leaves the IT state of a conditional store behind when a
+memory hook has seen that store, and the next block then runs as if inside an IT block,
+with one of its first two instructions skipped. Up to patch 8 that made the emulated link
+store a wrong kind for the report after a completed scope record, which no check looked
+at; with the code elsewhere it made it send from a wrong address, which is how it was
+found. The harness now clears that state at its hooks (`drop_stale_it` in
+`test/usbemu.py`), and its first check after the image's RAM shows the emulator with and
+without it on eight instructions.
 
 `test/test_decode.py` needs nothing but Python: it decodes the real captures in `test/data/`
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own
@@ -544,7 +591,7 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   count, request count, meter frames seen, scope records captured, scope records skipped.
   From patch 3, a feature byte follows (payload byte 36): bit 0 = the link has the status
   stream, bit 1 (patch 4) = it has `WAVE`, bit 2 (patch 5) = the image added entries to the
-  generator's menu, bit 3 (patch 7) = it has `FREQ`, bit 4 (patch 7) = `STREAM` takes bit 3 (what that bit covers goes by the patch number: see STREAM). A shorter INFO means no features. From patch 5, three more fields follow:
+  generator's menu, bit 3 (patch 7) = it has `FREQ`, bit 4 (patch 7) = `STREAM` takes bit 3 (what that bit covers goes by the patch number: see STREAM). Bits 5 and 6 are not of the protocol: they say the image was built with `--generator-real-frequency` and with `--meter-ac-note`. A shorter INFO means no features. From patch 5, three more fields follow:
   the number of added entries (payload byte 37), the index of the one that plays what `WAVE`
   sent, or 0 (byte 38), and the address of an array of pointers to their names (bytes 40–43),
   which `READ` can follow.

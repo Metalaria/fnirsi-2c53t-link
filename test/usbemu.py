@@ -11,7 +11,7 @@ from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_MEM_
     UC_HOOK_MEM_UNMAPPED, UC_PROT_READ, UC_PROT_EXEC
 from unicorn import arm_const
 from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, \
-    UC_ARM_REG_R2, UC_ARM_REG_R3
+    UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_XPSR
 
 # What the fpga task must find unchanged when it comes back for its next command: r4-r11,
 # sp and the VFP registers it keeps constants in (s16-s31, callee-saved).
@@ -45,6 +45,28 @@ RET_MAGIC = 0x08000100          # execution stops here (mapped, never executed)
 STACK_TOP = 0x20036F00
 
 STAT_DIS, STAT_STALL, STAT_NAK, STAT_VALID = 0, 1, 2, 3
+
+
+XPSR_IT = 0x0600FC00            # the bits of the IT state in xPSR
+
+
+def drop_stale_it(mu):
+    """To be called from every memory hook. Unicorn 2.1.4 brings the processor state up to
+    date before it calls a memory hook, the IT state included, and goes on with the same
+    translated block, which writes the IT state back only if it ends inside an IT block. A
+    store inside an IT block that a hook sees therefore leaves the IT state of that store
+    behind once the block is over, and the block that runs next is run as if it began
+    inside an IT block: one of its first two instructions is skipped. The cave's
+    `itte hs; movhs; strbhs.w; strhlo; b`, at the end of a scope record, did that to what
+    the branch goes to: with the two in different 1 KB pages, as up to patch 8, the second
+    instruction (`movs r1, #2`, the kind of what is being sent) once the other path had
+    run; with the two in the same page, the first (the buffer's address). Inside a
+    translated block the state is tracked by the translator, not read from here, so
+    clearing it at the hook leaves what the processor would have: test_link_emu.py shows
+    all of this on eight instructions of its own."""
+    xpsr = mu.reg_read(UC_ARM_REG_XPSR)
+    if xpsr & XPSR_IT:
+        mu.reg_write(UC_ARM_REG_XPSR, xpsr & ~XPSR_IT)
 
 
 def initial_ram(image):
@@ -114,6 +136,7 @@ class UsbEmu:
         raise RuntimeError('unmapped access %08X size %d pc %08X' % (addr, size, mu.reg_read(UC_ARM_REG_PC)))
 
     def _audit_wr(self, mu, access, addr, size, value, user):
+        drop_stale_it(mu)
         if self.audit:
             self.writes.append((addr, size, value & ((1 << (8 * size)) - 1), mu.reg_read(UC_ARM_REG_PC)))
 
