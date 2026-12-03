@@ -1146,5 +1146,38 @@ for bad, waves, usb in (("no shape", ["Label"], None), ("an unknown shape", ["A=
         refused = True
     check("menu refused: " + bad, refused)
 
+# ---------------------------------------------------------------- megaohms, 2026-12-03 (sessions/2026-12-03_megaohms)
+# One, three and five 1 MOhm resistors in series: what the write-up of the session says, held against its files.
+MEGAOHMS = HERE.parent / "sessions" / "2026-12-03_megaohms"
+
+
+def median(values: list) -> float:
+    ordered = sorted(values)
+    half = len(ordered) // 2
+    return ordered[half] if len(ordered) % 2 else (ordered[half - 1] + ordered[half]) / 2
+
+
+for name, frames, middle, decimals, bit7 in (("2c53t_resistance_1M", 49, 1.0049, 4, 1), ("2c53t_resistance_3M", 49, 3.006, 3, 0),
+                                             ("2c53t_resistance_5M", 49, 5.004, 3, 0), ("2c53t_automatic_1M", 48, 1.0049, 4, 1),
+                                             ("2c53t_automatic_3M", 49, 3.012, 3, 0), ("2c53t_automatic_5M", 49, 5.012, 3, 0)):
+    events = []
+    for line in (MEGAOHMS / (name + ".txt")).read_text().splitlines():
+        m = LINE.match(line)
+        if m:
+            raw = bytes.fromhex(m.group(3).replace(" ", ""))
+            events.append((raw, fnlink.decode_meter_event(raw, bytes.fromhex(m.group(4)))))
+    check("megaohms %s: every line is a frame, and megaohms" % name,
+          len(events) == frames and all(e["unit"] == "Ohm" and e["prefix"] == "M" for _, e in events), str(len(events)))
+    check("megaohms %s: frame[7] is 0x24 and frame[8] bit 7 is %d in every frame" % (name, bit7),
+          all(raw[7] == 0x24 and raw[8] >> 7 == bit7 for raw, _ in events))
+    check("megaohms %s: %d decimals, and the median of the write-up" % (name, decimals),
+          all(len(e["text"].strip().split(".")[1]) == decimals for _, e in events)
+          and abs(median([float(e["text"]) for _, e in events]) - middle) < 1e-9)
+for name, middle in (("brymen_1M", 1.0059), ("brymen_3M", 3.0064), ("brymen_5M", 5.0290)):
+    values = [float(m.group(1)) for m in (re.search(r"\s([0-9.]+) MOhm\s*$", line)
+                                         for line in (MEGAOHMS / (name + ".txt")).read_text().splitlines()) if m]
+    check("megaohms %s: twenty readings and the median of the write-up" % name,
+          len(values) == 20 and abs(median(values) - middle) < 1e-9, "%d, %r" % (len(values), median(values) if values else None))
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
