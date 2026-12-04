@@ -26,6 +26,8 @@ that can stream what it measures.
 | The AC V screen marks a frequency it does not have, or one from 1 kHz up (`--meter-ac-note`) | yes: `1696 Hz` in orange, `? Hz` at 0.9611 V with 2643 Hz on a second meter, `400 Hz` and `49 Hz` as stock's |
 | Key orders (patch 9, `--key-orders`): a host has stock's own key scan send one of a short list of keys | yes: 51 keys sent in the multimeter, the generator and the oscilloscope. With 1.5 V DC or 1.05 V AC on the leads, a held reading or a relative one, the keys that leave the multimeter's voltage entry were refused in all eleven orders of them |
 | Stock's `dvom_RX` task with 768 bytes of stack where it has 512 (`--meter-stack`): with the reference of PRM on, stock goes under its own stack | yes. Stock's overrun first: from a fresh start, with the reference on in DC volts, the size in the header of the stack's heap block read `0x3FF00000` at the first reading. With the option: eight tasks where the emulation has them, the task 516 bytes deep with the reference on and the header as it was |
+| AUTO held asked for twice (`--calibration-twice`, with `--key-orders`): in stock one long press starts the oscilloscope's calibration, which rewrites the tables stock saves | in emulation |
+| SAVE in the multimeter empties its MAX, MEAN and MIN boxes (`--boxes-reset`, with `--key-orders`), and so does `fnlink.py boxes` | in emulation |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -197,6 +199,24 @@ task is the last stock creates before the scheduler's own two, stock allocates n
 after start-up, and its heap ends in 968 bytes it never uses: the 256 come out of those,
 and no queue or task created before it moves. `test/test_meter_stack.py` has stock's own
 code lay the heap out, for stock where the unit has it and for the image as said here.
+
+**Two things at the keyboard (`--calibration-twice`, `--boxes-reset`; optional, each needs
+`--key-orders`).** Both stand where the key orders do, between stock's key scan and what
+it sends, and add no byte of stock's to the four of that hook.
+AUTO held for 0.7 s starts the oscilloscope's calibration: its handler sets a flag, the
+key task takes no key while that flag is set, and the routine that works through the
+calibration stores into stock's calibration tables in RAM, which stock's settings saver
+copies to the flash ([`docs/stock_v120_notes.md`](docs/stock_v120_notes.md); read from
+the code, never run on the unit). With `--calibration-twice` the first such key is kept
+back and nothing is sent; a second within 3 s, in the same mode, goes as stock would
+have sent the first. It is so in every mode, and in the multimeter and the generator
+stock's handler does nothing with the key, which is where it can be tried.
+The multimeter's three boxes keep the highest and lowest reading since the function was
+chosen, and stock has no key to start them again. With `--boxes-reset`, SAVE, which does
+nothing in the multimeter, stores in the three the empty value stock's own keys store
+when the function changes; the key is then sent as always. `fnlink.py boxes` does the
+same by USB. SAVE in the oscilloscope is stock's, untouched, and is still not a key a
+host can order.
 
 **Meter.** No stock code is hooked. The class's start-of-frame callback (1 kHz while a host
 is attached) watches the receive index of stock's USART2 handler and copies the 12 bytes
@@ -496,6 +516,8 @@ python3 build_link_image.py --stock APP_2C53T_V1.2.0_251015.bin --out APP_2C53T_
 print (above).
 `--key-orders` adds the `KEY` request (above). Without it the image has no such request
 and its key scan is stock's, byte for byte.
+`--calibration-twice` and `--boxes-reset` add to it what is said above; without them the
+image is the one `--key-orders` alone gives.
 `--languages` adds the language call described above, `--language-menu` the list of
 languages (one or the other), `--texts texts/es.txt` the Spanish texts (and
 `--texts texts/es-english-rows.txt` after it, if the unit is to stay in Spanish), and the menu entries
@@ -547,6 +569,10 @@ For patch 9: `*_patch9.json`, `*_patch9_generator_1hz.json` and `*_patch9_screen
 before, `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens.json` with every
 option but the key orders, `*_patch9_keys.json` with `--key-orders` alone and
 `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys.json` with every option.
+With `--calibration-twice` and `--boxes-reset`, which do not change it either:
+`*_patch9_keys_calibration_twice_boxes_reset.json` with `--key-orders` and the two, and
+`*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_boxes_reset.json`
+with every option.
 With `--meter-stack`, which does not change the patch number: `*_patch9_meter_stack.json`
 with it alone and `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack.json`
 with every option.
@@ -560,7 +586,7 @@ python3 -m pip install unicorn
 python3 test/test_link_emu.py --stock APP_2C53T_V1.2.0_251015.bin --image APP_2C53T_V1.2.0_link.bin
 python3 test/test_decode.py
 python3 test/test_meter_stack.py --stock APP_2C53T_V1.2.0_251015.bin --image APP_2C53T_V1.2.0_link.bin
-python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin   # about 20 minutes: see below
+python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin   # about half an hour: see below
 ```
 
 `test/test_link_emu.py` runs the image's own code. One thing in it is the emulator's and
@@ -581,7 +607,10 @@ key orders' part of `test/test_link_emu.py` on each. Every one has to make a che
 a change that no check notices is a condition nothing tests, and the script says which.
 It found three such gaps while the key orders were being written (a limit of 100 ticks
 that 101 passed, a register the stub was not shown to restore, and a count of frames only
-the long random run met), and each now has its check.
+the long random run met), and each now has its check. After those it builds fifteen more
+with `--calibration-twice` and `--boxes-reset`, each with one thing wrong in their code
+(the first AUTO held let through, the mode or the 3 s not looked at, MOVE held kept back
+too, the boxes emptied in any mode, SAVE not sent...), against the same image built right.
 
 `test/test_shown_value.py` recounts, from the logs of `sessions/`, the two facts about
 stock's multimeter that the key orders' rule is built on: how often the number stock
@@ -810,6 +839,13 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   carries six bytes: the divider given to the timer (32 bits), its period, and 1 if the
   generator's output is on, 0 if it is off, in which case the frequency is stored and the
   timer left alone. Status 2 for 0 or above 50000. A link without it answers status 1.
+- INFO's byte 47, in an image built with `--calibration-twice` or `--boxes-reset` (0
+  otherwise): bit 0 = AUTO held is asked for twice, bit 1 = SAVE and the request below
+  empty the multimeter's boxes. Such an image answers KEY with twenty bytes: after the
+  sixteen, the mode a long press of AUTO is waiting for its second in (0 for none), how
+  many were kept back and how many let through, and how many times the boxes were
+  emptied, each since power-on and up to 255. With bit 1, a KEY request for no key
+  (byte 2 = 0) with `0x42` in byte 3 empties the boxes if the mode is 1.
 - `0x06` KEY (patch 9, and only an image built with `--key-orders`: feature bit 7): byte 2
   is one of stock's key codes, or 0 to ask how the last order stands; bytes 4–7 have to be
   `0x3159454B` (`"KEY1"`), or the answer is status 2. The response carries sixteen bytes:

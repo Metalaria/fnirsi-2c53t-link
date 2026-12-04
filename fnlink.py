@@ -52,6 +52,9 @@ FEATURE_GEN_SHOWN = 0x20                # INFO feature bit: the generator's scre
                                         # where it is not the one set (--generator-real-frequency)
 FEATURE_AC_NOTE = 0x40                  # INFO feature bit: the AC V screen marks its frequency (--meter-ac-note)
 FEATURE_KEYS = 0x80                     # INFO feature bit: the KEY request (--key-orders)
+FEATURE2_CAL_TWICE = 0x01               # INFO, second byte of features: AUTO held calibrates at its second (--calibration-twice)
+FEATURE2_BOXES = 0x02                   # ... SAVE in the multimeter, and `boxes`, empty MAX, MEAN and MIN (--boxes-reset)
+KEY_BOXES = 0x42                        # fourth byte of a KEY request for no key: empty the multimeter's boxes
 # The keys an order may be: the name `press` takes, stock's code, and what the key is on the instrument.
 KEYS = {"auto": (2, "AUTO"), "move": (4, "MOVE"), "select": (5, "SELECT"), "menu": (10, "MENU"),
         "up": (11, "the up arrow"), "down": (12, "the down arrow"), "left": (13, "the left arrow"),
@@ -1255,9 +1258,10 @@ class Link:
         self.held = 0
         self.on_event = on_event
 
-    def _request(self, cmd: int, length: int = 0, addr: int = 0, timeout_ms: int = 1000, data: bytes = b"") -> bytes:
+    def _request(self, cmd: int, length: int = 0, addr: int = 0, timeout_ms: int = 1000, data: bytes = b"",
+                 flag: int = 0) -> bytes:
         self.seq = (self.seq + 1) & 0xFF
-        rq = bytes([cmd, self.seq, length, 0]) + struct.pack("<I", addr) + data
+        rq = bytes([cmd, self.seq, length, flag]) + struct.pack("<I", addr) + data
         if len(rq) > REPORT_LEN:
             raise LinkError("request does not fit in a report")
         self.t.write(rq + bytes(REPORT_LEN - len(rq)))
@@ -1291,6 +1295,7 @@ class Link:
         if len(p) >= 36:
             d["meter_frames"], d["scope_records"], d["scope_skipped"] = struct.unpack_from("<III", p, 24)
         d["features"] = p[36] if len(p) >= 37 else 0
+        d["features2"] = p[39] if len(p) >= 40 else 0
         # patch 5: how many entries the image added to the generator's menu, which of them (if any)
         # plays what `wave` sent, and where the pointers to their names are
         d["menu_count"], d["menu_usb_index"] = (p[37], p[38]) if len(p) >= 44 else (0, 0)
@@ -1379,19 +1384,24 @@ class Link:
         return {"divider": divider, "period": period, "on": bool(p[5]),
                 "hertz": GENERATOR_CLOCK / ((divider + 1) * (period + 1)) / WAVE_POINTS}
 
-    def key(self, code: int = 0) -> dict:
+    def key(self, code: int = 0, flag: int = 0) -> dict:
         """Order a key (patch 9, --key-orders), or with 0 ask how the last order ended. The answer is
         about the order "seq": its code, how it stands (KEY_*), the mode at the time of the answer
         and how many orders the instrument's scan has sent since power-on."""
-        p = self._request(CMD_KEY, int(code), KEY_WORD)
-        if len(p) != 16:
+        p = self._request(CMD_KEY, int(code), KEY_WORD, flag=flag)
+        if len(p) not in (16, 20):
             raise LinkError("unexpected answer to a key request")
         dc, ac = struct.unpack_from("<HH", p, 8)
+        # an image with --calibration-twice or --boxes-reset adds four bytes: the mode a long press
+        # of AUTO is waiting for its second in (0: none), how many were kept back and let through,
+        # and how many times the boxes were emptied, each since power-on and up to 255
+        gate = {"cal_waiting": p[16], "cal_kept": p[17], "cal_let": p[18], "boxes": p[19]} if len(p) == 20 else {}
         # the multimeter's two looks: seconds each still counts for (0: none), the voltage function
         # being watched (1 DC, 2 AC, 0 none), and of the run under 1 V it is in: scans, frames of the
         # meter chip in them, and scans since the last frame
         return {"seq": p[0], "result": p[1], "code": p[2], "mode": p[3], "sent": struct.unpack_from("<I", p, 4)[0],
-                "look_dc": dc / 100.0, "look_ac": ac / 100.0, "watching": p[12], "run": p[13], "frames": p[14], "idle": p[15]}
+                "look_dc": dc / 100.0, "look_ac": ac / 100.0, "watching": p[12], "run": p[13], "frames": p[14], "idle": p[15],
+                **gate}
 
     def events(self, timeout_ms: int = 500):
         """Yield event reports until the transport stays silent for timeout_ms."""
@@ -1461,6 +1471,10 @@ def cmd_info(link: Link, args) -> int:
         print("screen       the generator's shows the frequency played where it is not the one set")
     if i["features"] & FEATURE_KEYS:
         print("keys         a host can order one of a short list of keys, by mode (press)")
+    if i.get("features2", 0) & FEATURE2_CAL_TWICE:
+        print("keys         AUTO held starts the oscilloscope's calibration only when held a second time within 3 s")
+    if i.get("features2", 0) & FEATURE2_BOXES:
+        print("keys         SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so does `boxes`")
     if i["features"] & FEATURE_AC_NOTE:
         print("screen       AC volts: the frequency in orange from 1000 Hz up, \"? Hz\" for stock's \"0 Hz\" beside a reading")
     for index, label in link.menu_names(i).items():
@@ -3084,6 +3098,23 @@ def make_looks(link: Link) -> bool:
     return st["look_dc"] > 0 and st["look_ac"] > 0
 
 
+def cmd_boxes(link: Link, args) -> int:
+    """Empty the multimeter's MAX, MEAN and MIN boxes, as SAVE does on an image with --boxes-reset."""
+    info = link.info()
+    if not info.get("features2", 0) & FEATURE2_BOXES:
+        raise LinkError("this image does not empty the boxes: it needs --key-orders with --boxes-reset")
+    if info["mode"] != 1:
+        print("mode         %d (%s): the boxes are the multimeter's, nothing was done" % (info["mode"], MODES.get(info["mode"], "unknown")))
+        return 1
+    before = link.key(0)["boxes"]
+    after = link.key(0, flag=KEY_BOXES)["boxes"]
+    if after == before and before != 255:
+        print("boxes        not emptied: the instrument left the multimeter between the two requests")
+        return 1
+    print("boxes        MAX, MEAN and MIN emptied (%d since power-on)" % after)
+    return 0
+
+
 def cmd_press(link: Link, args) -> int:
     """Have the instrument's own key scan send one key, or list what it would take."""
     info = link.info()
@@ -3102,6 +3133,13 @@ def cmd_press(link: Link, args) -> int:
         print("last order   %s" % ("none since power-on" if last["result"] == KEY_NONE else "number %d, code %d: %s" % (
             last["seq"], last["code"], KEY_RESULTS.get(last["result"], "result %d" % last["result"]))))
         print("sent         %d since power-on" % last["sent"])
+        if "cal_kept" in last:
+            if info.get("features2", 0) & FEATURE2_CAL_TWICE:
+                print("AUTO held    kept back %d, let through %d since power-on; %s" % (
+                    last["cal_kept"], last["cal_let"], "one is waiting for its second, in mode %d" % last["cal_waiting"]
+                    if last["cal_waiting"] else "none waiting for a second"))
+            if info.get("features2", 0) & FEATURE2_BOXES:
+                print("boxes        emptied %d since power-on" % last["boxes"])
         return 0
     if args.code is not None:
         # for testing the image's own refusals: the tool's copy of the list is not consulted, and
@@ -3356,6 +3394,8 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("--code", type=int, metavar="N", help="send stock's key code N instead of a name, without consulting the tool's "
                                                          "copy of the list: for testing that the image refuses what its list does not have")
     p.set_defaults(fn=cmd_press)
+    p = sub.add_parser("boxes", help="empty the multimeter's MAX, MEAN and MIN boxes (an image built with --boxes-reset)")
+    p.set_defaults(fn=cmd_boxes)
     p = sub.add_parser("freq", help="set the signal generator's frequency in whole hertz, 1 to 50000 (patch 7), or show it")
     p.add_argument("hertz", nargs="?", type=int)
     p.set_defaults(fn=cmd_freq)

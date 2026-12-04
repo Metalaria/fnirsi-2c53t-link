@@ -628,6 +628,30 @@ its own takes it from there. (code)
   oscilloscope (2) from the other two. TRIGGER: to the generator (3) from the other two.
   MENU: the screen of the modes (0). AUTO, in the oscilloscope: `ms[0x30]` to 1, the
   calibration the `fpga` task then runs (`0x08020E98`). SAVE, in the oscilloscope: mode 5.
+  AUTO held does nothing in the multimeter and in the generator, and neither does SAVE
+  pressed there (the handlers run on RAM of the unit in each mode: no byte of the state
+  written, nothing sent).
+- What AUTO held sets going. Its handler, run on RAM of the unit in the oscilloscope,
+  changes a range, the positions, the trigger level and the time base and sets `ms[0x30]`,
+  one of the bytes the key task looks at before it takes a key (above): while it is not 0
+  no key is handled. The rest is from the code and has not been run, in emulation or on
+  the unit. The routine at `0x08020E98`, called from
+  `0x080400B2`, reads `ms[0x30]` in 24 places and stores it in 11, from `0x08022AF0` to
+  `0x08024098`, and in that stretch are six of its stores at offsets of stock's
+  calibration tables (`ms[0x260]` to `ms[0x352]`: at `0x08022CF6`, `0x08022DC2`,
+  `0x08023240`, `0x080238A4`, `0x080238E2` and `0x08023C1A`); the routine works out
+  addresses in those tables in 97 places. The tables are what the settings saver
+  `0x080293BC` reads, in 123 places, and it is the only caller of the routine that
+  programs the flash (`0x08035AFC`); it is called from four places, `0x08009F8C`,
+  `0x08009FE2`, `0x0800CB4A` and `0x0804072E`. So a calibration started by that key
+  changes what the next save writes to the page at `0x08006000`. (code)
+  `build_link_image.py --calibration-twice` keeps the first AUTO held back.
+- The multimeter's MAX, MEAN and MIN (`ms[0xF48]`, `ms[0xF4C]`, `ms[0xF50]`) are emptied
+  by stock with three stores of `0x7FC00000`, a NaN, and nothing else: in the code of
+  the key handlers (`0x0800B36C`, `0x0800B944`, `0x0800BDFA` and `0x0800CBE2`) and at
+  start-up (`0x0802DFD2`). Run on RAM built by the image, with the three so
+  emptied, the task's next frame left the reading in all three. (code, emulation)
+  `build_link_image.py --boxes-reset` has SAVE store the same three.
   The blue key: in the generator `ms[0xE58]` from 1 to 0 with TMR7 stopped, in the
   oscilloscope the positions to 0. PRM, in the oscilloscope: `ms[0x48]` from 0 to 1.
   The three that change the mode call two routines of the scheduler with the handles of
