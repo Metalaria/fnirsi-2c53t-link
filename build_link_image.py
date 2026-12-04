@@ -40,7 +40,7 @@ APP_BASE = 0x08007000
 STOCK_SHA256 = "a17c5c35c97bb898f15672a1747bc1041d8ed507c16999ddba0d1e4e2ec0c760"
 STOCK_LEN = 0xB7680
 CAVE_ADDR = 0x080BE700
-CAVE_MAX = 0x1900
+CAVE_MAX = 0x2000
 NOP = bytes.fromhex("00bf")
 
 # (address, original bytes it replaces, stub symbol, address the stub resumes at)
@@ -74,6 +74,38 @@ LANGUAGE_FACTS = (
     (0x0800BD60, bytes.fromhex("2de9f04186b040f2f805c2f20005"), "settings OK handler: push {r4-r8, lr}; r5 = state base"),
     (0x0800BECE, bytes.fromhex("42f66c56013042f65354c2f2000685f8600f"),
      "settings OK handler: adds r0, #1 and strb.w r0, [r5, #0xf60] after the call"),
+)
+
+# ---- key orders over USB (--key-orders) ------------------------------------------------------
+# One instruction of stock's key scan, the load of the key it has found, becomes
+# `b.w link_stub_key`; the stub returns to the instruction after it. The code of an order is
+# sent by the scan's own call. link.c has the rules, and the list below is the same one as
+# its key_list(): the emulator tests go through every mode and code against it.
+KEY_HOOK = (0x080404EE, bytes.fromhex("9df80a00"), "link_stub_key", 0x080404F2)
+KEY_LIST = {                    # mode: the key codes an order may be
+    1: (2, 4, 13, 14, 15, 18, 19),
+    2: (2, 4, 5, 11, 12, 13, 14, 15, 17, 19),
+    3: (10, 11, 12, 13, 14, 15, 17, 18),
+    9: (10,),
+}
+KEY_NAMES = {2: "auto", 4: "move", 5: "select", 10: "menu", 11: "up", 12: "down", 13: "left", 14: "right", 15: "ok",
+             17: "meter", 18: "scope", 19: "generator"}
+KEY_FACTS = (
+    (0x0802CC80, bytes.fromhex("40f2b902c8f800000ff6b060c0f604020a2116f079f8"),
+     "start-up: the timer \"Timer1\", every 10 ticks, calls 0x080400B9"),
+    (0x080400B8, bytes.fromhex("2de9f04f85b0"), "key scan: push {r4-r11, lr}; sub sp, #0x14"),
+    (0x080404E0, bytes.fromhex("d0b241f208040128c4f201040cd89df80a0048b142f67050c2f2000000680df10a01002201f0f4fb"),
+     "key scan: with one event or none, the code at [sp, #10], if not 0, goes to the queue at 0x20002D70 with no wait"),
+    (0x08041CF0, bytes.fromhex("80b58eb0"), "the send: push {r7, lr}; sub sp, #0x38"),
+    (0x08046528, bytes.fromhex("0102030405060708090a0b0c0d0e0f001000111213140015160000000017"),
+     "key scan: the codes of the fifteen keys, pressed (1 to 15) and held (16 to 23)"),
+    (0x08046548, bytes.fromhex("e19f000851cb0008cdcf000821d10008f9d2000819d4000849d50008add60008e5d70008e99f000849a1000801a90008"
+                               "f9b10008cdb7000861bd000859df0008f5e20008e5e30008f5e400080de6000831e6000835d8000855d90008"),
+     "key task: its table of twenty-three handlers"),
+    (0x08040048, bytes.fromhex("306821464ff0ff3202f0c2f80128f7d197f8100e00f0fe01022903d187f8105e04e000bf0128e3d0ff28e1d0"
+                               "97f82f0097f8301097f83320084397f82c1f10430843d5d19df8070008eb800050f8040c8047cde7"),
+     "key task: it waits on the queue for ever, drops the key while a capture is saved or one of four flags is up, "
+     "and calls the handler of the code"),
 )
 
 # ---- the frequency the generator plays, on its own screen (--generator-real-frequency) ------
@@ -560,7 +592,7 @@ def dec_bw(src: int, code: bytes, link: bool = False) -> int:
 
 # --- the stock image ------------------------------------------------------------------------
 
-def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts=False, gen1hz=False) -> None:
+def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts=False, gen1hz=False, keys=False) -> None:
     got = sha256(stock)
     if got != STOCK_SHA256:
         raise BuildError("stock image sha256 is %s, not V1.2.0 (%s): refusing" % (got, STOCK_SHA256))
@@ -574,6 +606,11 @@ def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts
         off = addr - APP_BASE
         if stock[off:off + len(orig)] != orig:
             raise BuildError("call %#010x: found %s, expected %s" % (addr, stock[off:off + len(orig)].hex(), orig.hex()))
+    if keys:
+        addr, orig = KEY_HOOK[:2]
+        if stock[addr - APP_BASE:addr - APP_BASE + len(orig)] != orig:
+            raise BuildError("key scan %#010x: found %s, expected %s" % (
+                addr, stock[addr - APP_BASE:addr - APP_BASE + len(orig)].hex(), orig.hex()))
     if menu:
         for addr, orig, _ in (MENU_BUILDER,) + MENU_CALLS:
             off = addr - APP_BASE
@@ -594,6 +631,7 @@ def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts
     for addr, want, what in (STOCK_FACTS + (LANGUAGE_FACTS if LANGUAGE_CALLS[0] in calls else ())
                              + (GENFREQ_FACTS if GENFREQ_CALLS[0] in calls else ())
                              + (ACNOTE_FACTS if ACNOTE_CALLS[0] in calls else ()) + (MENU_FACTS if menu else ())
+                             + (KEY_FACTS if keys else ())
                              + (LANGMENU_FACTS if langmenu else ()) + (TEXT_FACTS if texts else ())
                              + (GEN1HZ_FACTS if gen1hz else ())):
         off = addr - APP_BASE
@@ -621,7 +659,8 @@ def run(cmd: list[str]) -> str:
     return r.stdout
 
 
-def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), langmenu=False, gen1hz=False) -> tuple[bytes, dict[str, int]]:
+def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), langmenu=False, gen1hz=False,
+               keys=False) -> tuple[bytes, dict[str, int]]:
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         defs = ["-DLINK_USB_VID=%#x" % vid, "-DLINK_USB_PID=%#x" % pid]
@@ -629,6 +668,8 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
             defs += ["-DLINK_GEN_SHOWN"]
         if ACNOTE_CALLS[0] in calls:
             defs += ["-DLINK_AC_NOTE"]
+        if keys:
+            defs += ["-DLINK_KEYS"]
         if menu:
             (t / "menu_waves.h").write_text(menu_header(menu))
             defs += ["-DLINK_MENU", "-I", str(t)]
@@ -650,6 +691,9 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
             run([tools["gcc"], *[f for f in CFLAGS if f not in ("-mfloat-abi=soft", "-mgeneral-regs-only")],
                  "-c", str(HERE / "gen.S"), "-o", str(t / "gen.o")])
             objects.append(str(t / "gen.o"))
+        if keys:                                        # ... and the key orders
+            run([tools["gcc"], *CFLAGS, "-c", str(HERE / "keys.S"), "-o", str(t / "keys.o")])
+            objects.append(str(t / "keys.o"))
         run([tools["ld"], "-T", str(HERE / "cave.ld"), "--gc-sections", "-o", str(t / "cave.elf"), *objects])
         run([tools["objcopy"], "-O", "binary", str(t / "cave.elf"), str(t / "cave.bin")])
         syms = {}
@@ -671,6 +715,12 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
         cave = cave[:at] + enc_bw(CAVE_ADDR + at, MENU_BUILDER_RESUME) + cave[at + 4:]
     if gen1hz:
         needed += [GEN1HZ_HOOK[2]]
+    if keys:
+        needed += [KEY_HOOK[2], "link_stub_key_resume", "link_key_scan"]
+        at = syms.get("link_stub_key_resume", 0) - CAVE_ADDR
+        if not 0 <= at <= len(cave) - 4 or cave[at:at + 4] != bytes.fromhex("aff30080"):
+            raise BuildError("link_stub_key_resume is not the nop.w placeholder")
+        cave = cave[:at] + enc_bw(CAVE_ADDR + at, KEY_HOOK[3]) + cave[at + 4:]
     if langmenu:
         needed += [LANGMENU_SITE[2], "link_stub_langpanel_resume", "link_language_panel"]
         at = syms.get("link_stub_langpanel_resume", 0) - CAVE_ADDR
@@ -687,7 +737,8 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
 
 # --- assembling and self-checking the image -------------------------------------------------
 
-def assemble(stock: bytes, cave: bytes, syms: dict[str, int], hooks, calls=(), menu=(), langmenu=False, texts=()) -> bytes:
+def assemble(stock: bytes, cave: bytes, syms: dict[str, int], hooks, calls=(), menu=(), langmenu=False, texts=(),
+             keys=False) -> bytes:
     img = bytearray(stock)
     for addr, orig, stub, _ in hooks:
         off = addr - APP_BASE
@@ -711,6 +762,9 @@ def assemble(stock: bytes, cave: bytes, syms: dict[str, int], hooks, calls=(), m
         addr, _, stub = LANGMENU_SITE
         img[addr - APP_BASE:addr - APP_BASE + 4] = enc_bw(addr, syms[stub])
         img[LANGMENU_LIMIT[0] - APP_BASE] = LANGMENU_LIMIT[2]
+    if keys:
+        addr, _, stub, _ = KEY_HOOK
+        img[addr - APP_BASE:addr - APP_BASE + 4] = enc_bw(addr, syms[stub])
     for t in texts:
         struct.pack_into("<I", img, t["slot"] - APP_BASE, t["at"])
     img += b"\xff" * (CAVE_ADDR - APP_BASE - len(img))
@@ -718,7 +772,8 @@ def assemble(stock: bytes, cave: bytes, syms: dict[str, int], hooks, calls=(), m
     return bytes(img)
 
 
-def self_check(stock: bytes, image: bytes, cave: bytes, syms: dict[str, int], hooks, calls=(), menu=(), langmenu=False, texts=()) -> list[int]:
+def self_check(stock: bytes, image: bytes, cave: bytes, syms: dict[str, int], hooks, calls=(), menu=(), langmenu=False, texts=(),
+               keys=False) -> list[int]:
     if image[CAVE_ADDR - APP_BASE:] != cave:
         raise BuildError("cave bytes are not where they should be")
     if set(image[len(stock):CAVE_ADDR - APP_BASE]) - {0xFF}:
@@ -731,6 +786,8 @@ def self_check(stock: bytes, image: bytes, cave: bytes, syms: dict[str, int], ho
         allowed |= {addr for addr, _, _ in MENU_IMMEDIATES}
     if langmenu:
         allowed |= {LANGMENU_SITE[0] + i for i in range(4)} | {LANGMENU_LIMIT[0]}
+    if keys:
+        allowed |= {KEY_HOOK[0] + i for i in range(4)}
     for t in texts:
         if allowed & {t["slot"] + i for i in range(4)}:
             raise BuildError("text slot %#010x is in something else this image changes" % t["slot"])
@@ -751,6 +808,13 @@ def self_check(stock: bytes, image: bytes, cave: bytes, syms: dict[str, int], ho
         off = addr - APP_BASE
         if dec_bw(addr, image[off:off + 4], link=True) != syms[stub]:
             raise BuildError("call %#010x does not reach %s" % (addr, stub))
+    if keys:
+        addr, _, stub, resume = KEY_HOOK
+        if dec_bw(addr, image[addr - APP_BASE:addr - APP_BASE + 4]) != syms[stub]:
+            raise BuildError("the key scan does not branch to %s" % stub)
+        back = syms["link_stub_key_resume"]
+        if dec_bw(back, image[back - APP_BASE:back - APP_BASE + 4]) != resume:
+            raise BuildError("the key stub does not go back to %#x" % resume)
     if menu:
         addr, _, stub = MENU_BUILDER
         if dec_bw(addr, image[addr - APP_BASE:addr - APP_BASE + 4]) != syms[stub]:
@@ -796,6 +860,10 @@ def main() -> int:
     ap.add_argument("--generator-1hz", action="store_true",
                     help="make the generator give 1 Hz when set to 1 Hz (stock gives 2.2 Hz: the timer's divider does not "
                          "fit its 16 bits); changes 6 more bytes of stock, in the routine that programs the timer")
+    ap.add_argument("--key-orders", action="store_true",
+                    help="the KEY request: a host can have stock's own key scan send one of a short list of keys, "
+                         "by mode (see the README before using it: it presses keys on an instrument that may be "
+                         "connected to something). 4 more bytes of stock, a branch in the scan")
     ap.add_argument("--generator-real-frequency", action="store_true",
                     help="the generator's screen shows the frequency the output plays when it is not the one set: "
                          "\"4 124\" for 4116 Hz, \"697.3\" for 697 Hz (the timer's divider is a whole number). "
@@ -838,17 +906,17 @@ def main() -> int:
             raise BuildError("--language-menu and --languages are two ways of choosing the language: give one")
         menu = parse_menu(args.menu_wave, args.menu_usb_wave)
         stock = args.stock.read_bytes()
-        validate_stock(stock, hooks, calls, menu, langmenu, bool(args.texts), gen1hz)
+        validate_stock(stock, hooks, calls, menu, langmenu, bool(args.texts), gen1hz, args.key_orders)
         texts = parse_texts(args.texts, stock)
         if args.menu_names and not menu:
             raise BuildError("--menu-names without --menu-wave or --menu-usb-wave: there is no entry to name")
         parse_menu_names(args.menu_names, menu, stock)
-        cave, syms = build_cave(find_tools(), args.vid, args.pid, calls, menu, langmenu, gen1hz)
+        cave, syms = build_cave(find_tools(), args.vid, args.pid, calls, menu, langmenu, gen1hz, args.key_orders)
         cave = place_texts(cave, texts)
         if len(cave) > CAVE_MAX:
             raise BuildError("cave of %d bytes with the texts: the limit is %d" % (len(cave), CAVE_MAX))
-        image = assemble(stock, cave, syms, hooks, calls, menu, langmenu, texts)
-        diff = self_check(stock, image, cave, syms, hooks, calls, menu, langmenu, texts)
+        image = assemble(stock, cave, syms, hooks, calls, menu, langmenu, texts, args.key_orders)
+        diff = self_check(stock, image, cave, syms, hooks, calls, menu, langmenu, texts, args.key_orders)
     except (BuildError, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 1
@@ -865,6 +933,9 @@ def main() -> int:
         "generator_1hz": gen1hz,
         "generator_real_frequency": bool(args.generator_real_frequency),
         "meter_ac_note": bool(args.meter_ac_note),
+        "key_orders": bool(args.key_orders),
+        "key_site": "%#010x" % KEY_HOOK[0] if args.key_orders else "",
+        "key_list": {str(mode): list(codes) for mode, codes in KEY_LIST.items()} if args.key_orders else {},
         "menu": [dict({"index": e["index"], "label": e["label"], "icon": e["icon"], "source": e["source"]},
                       **({"names": e["names"]} if e.get("names") else {})) for e in menu],
         "menu_sites": (["%#010x" % MENU_BUILDER[0]] + ["%#010x" % c[0] for c in MENU_CALLS]
@@ -881,6 +952,9 @@ def main() -> int:
     print("stock   %s (%d bytes)" % (STOCK_SHA256, len(stock)))
     print("cave    %d bytes at %#010x (limit %d)" % (len(cave), CAVE_ADDR, CAVE_MAX))
     print("hooks   %s: %d stock bytes changed" % (", ".join("%#010x" % h[0] for h in hooks + calls), len(diff)))
+    if args.key_orders:
+        print("keys    %#010x in stock's key scan; the list: %s" % (KEY_HOOK[0], "; ".join(
+            "mode %d: %s" % (mode, " ".join(KEY_NAMES[c] for c in codes)) for mode, codes in sorted(KEY_LIST.items()))))
     if langmenu:
         print("language %s" % ", ".join(LANGMENU_NAMES))
     for t in texts:

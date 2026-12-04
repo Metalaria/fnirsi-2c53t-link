@@ -22,8 +22,9 @@ that can stream what it measures.
 | The same in mode 5 (patch 7), which one key handler stores over the oscilloscope's | in emulation; no key has shown that mode on the unit |
 | Generator's frequency (patch 7): `FREQ`, 1 to 50000 Hz, with the timer programmed as stock's own keys do | yes: at 400 Hz and at fifteen frequencies from 20 Hz to 10 kHz, each as a second meter measured it |
 | The generator at 1 Hz (`--generator-1hz`): stock plays 2.2 Hz there | yes: 1.0000 Hz on a second meter |
-| The generator's screen shows the frequency played where it is not the one set (`--generator-real-frequency`) | in emulation |
-| The AC V screen marks a frequency it does not have, or one from 1 kHz up (`--meter-ac-note`) | in emulation |
+| The generator's screen shows the frequency played where it is not the one set (`--generator-real-frequency`) | yes: `4 124`, `697.3` and `35 294` for 4116, 697 and 35000 Hz, stock's `01 000` at 1000 Hz and `04 116` while the digits are being set |
+| The AC V screen marks a frequency it does not have, or one from 1 kHz up (`--meter-ac-note`) | yes: `1696 Hz` in orange, `? Hz` at 0.9611 V with 2643 Hz on a second meter, `400 Hz` and `49 Hz` as stock's |
+| Key orders (patch 9, `--key-orders`): a host has stock's own key scan send one of a short list of keys | in emulation |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -129,10 +130,10 @@ unit under any key.
 
 | | |
 |---|---|
-| Stock bytes changed | 10: 6 at `0x0802A994` (SysTick handler) and 4 at `0x0803E49A` (tail of the `fpga` task loop), each a `b.w` into the cave. With `--generator-1hz`, 6 more at `0x08029DB6` (a `b.w` and a `nop`, in the routine that programs the generator's timer). With `--languages`, 4 more at `0x0800BECA` (a `bl` into the cave). With `--language-menu` instead, 5: 4 at `0x0801CF7E` (a `b.w`) and one byte of data at `0x0800B1D8`. With `--texts`, the pointer of each text replaced (data; 2 bytes differ in each of the thirteen of `texts/es.txt`). With `--generator-real-frequency`, the `bl` at `0x08015AF4`, and with `--meter-ac-note`, the `bl` at `0x080162F2`: each goes to the cave instead of to the routine of stock it called. With menu entries, 49 more: see below |
-| Code added | ~3.2 KB at `0x080BE700`, after the stock image; ~4.4 KB with five menu entries, ~4.9 KB with the list of languages too, 5.6 KB with the Spanish texts and `--generator-1hz` as well, 6.1 KB with the two screens' options |
-| SRAM used | `0x20037000`–`0x20037A53`, above stock's stack top and below the factory IAP's RAM magic |
-| Stock SRAM written | the USB core's class and descriptor pointers (`0x20002B28`, `0x20002B2C`) and the endpoint bookkeeping the stock class itself writes. With `--generator-real-frequency`: the text of the frequency, in the buffer where stock's own `sprintf` writes it (`0x20008360`). From patch 4, on a `WAVE` request only: the generator's table of samples, `0x20000F5A`–`0x20001021`. From patch 7, on a `FREQ` request only: the generator's frequency, `0x20000F54`–`0x20000F57` |
+| Stock bytes changed | 10: 6 at `0x0802A994` (SysTick handler) and 4 at `0x0803E49A` (tail of the `fpga` task loop), each a `b.w` into the cave. With `--generator-1hz`, 6 more at `0x08029DB6` (a `b.w` and a `nop`, in the routine that programs the generator's timer). With `--languages`, 4 more at `0x0800BECA` (a `bl` into the cave). With `--language-menu` instead, 5: 4 at `0x0801CF7E` (a `b.w`) and one byte of data at `0x0800B1D8`. With `--texts`, the pointer of each text replaced (data; 2 bytes differ in each of the thirteen of `texts/es.txt`). With `--generator-real-frequency`, the `bl` at `0x08015AF4`, and with `--meter-ac-note`, the `bl` at `0x080162F2`: each goes to the cave instead of to the routine of stock it called. With `--key-orders`, 4 at `0x080404EE`, in the key scan: the load of the key the scan has found becomes a `b.w` into the cave, which comes back to the next instruction. With menu entries, 49 more: see below |
+| Code added | ~3.2 KB at `0x080BE700`, after the stock image; ~4.4 KB with five menu entries, ~4.9 KB with the list of languages too, 5.6 KB with the Spanish texts and `--generator-1hz` as well, 6.1 KB with the two screens' options, 7.0 KB with the key orders |
+| SRAM used | `0x20037000`–`0x20037A73`, above stock's stack top and below the factory IAP's RAM magic |
+| Stock SRAM written | the USB core's class and descriptor pointers (`0x20002B28`, `0x20002B2C`) and the endpoint bookkeeping the stock class itself writes. With `--generator-real-frequency`: the text of the frequency, in the buffer where stock's own `sprintf` writes it (`0x20008360`). From patch 4, on a `WAVE` request only: the generator's table of samples, `0x20000F5A`–`0x20001021`. From patch 7, on a `FREQ` request only: the generator's frequency, `0x20000F54`–`0x20000F57`. With `--key-orders`, for an order that is sent: the byte of the key scan's own frame that carries the key it sends |
 | Peripheral registers written | the USB device's. From patch 7, on a `FREQ` request with the generator's output on: TMR7's enable, period, divider and update (`0x40001400`, `+0x2C`, `+0x28`, `+0x14`), the five writes stock's own routine makes |
 | Flash written at run time | none |
 
@@ -259,6 +260,126 @@ another colour or another text. In emulation: 8316 states of the frequency, the 
 and its decimals, the pixels against stock's own routine, and the end of stock's routine
 for the screen run whole.
 
+**Key orders (patch 9, `--key-orders`, optional).** Everything above reads the instrument,
+or writes the generator. This presses its keys, and an instrument's keys change what its
+inputs are connected to. So it is off unless the image is built for it, and what it can do
+is a short list written into the image, not something a host chooses.
+
+How a key goes. Stock scans its fifteen keys every 10 ms, in the callback of a timer, and
+sends the code of the one it finds, 1 to 23, to a queue; a task of its own takes it from
+there and calls the handler of that code. `KEY` sends nothing itself: it stores an order,
+and one instruction of that scan, the load of the key it has found, goes through the cave,
+which hands the scan the order's code when the scan found no key. The scan then sends it
+with its own call, to its own queue, and stock's own handler does the rest. Nothing of
+stock's is called from the link, and no handler is entered that a key of the keyboard
+would not have entered.
+
+The list, by the mode the instrument is in:
+
+| Mode | Keys an order may be |
+|---|---|
+| Multimeter | AUTO, MOVE, left, right, the blue key (HOLD), and the two that change mode: to the oscilloscope, to the generator |
+| Oscilloscope | AUTO, MOVE, SELECT, the four arrows, the blue key (run and stop), to the multimeter, to the generator |
+| Generator | MENU, the four arrows, the blue key, to the multimeter, to the oscilloscope |
+| Oscilloscope with a panel or its menu up | MENU, which closes it |
+| Any other | none |
+
+The three that change mode are stock's own: MOVE, SELECT and TRIGGER, held, take it to the
+multimeter, the oscilloscope and the generator without the screen of the modes. What is
+not on the list in any mode: the power key (stock saves its settings to flash and switches
+off), SAVE and SAVE held (a capture is written), AUTO held (the oscilloscope calibrates
+itself against whatever is at its inputs), MENU held (the screen of the modes, where
+Settings, with its factory reset and USB Sharing, is one key away), PRM held and the blue
+key held, PRM in the multimeter (it makes the reading relative to the one it has at the
+key, so that the screen stops saying what is on the leads), and the keys that open the
+oscilloscope's panels, whose inside is not on the list either.
+
+An order is sent only if all of this holds when the scan gets to it, and is refused or
+dropped, with the reason, if not:
+
+- it is on the list for the mode the instrument is in at that moment;
+- stock would take a key: its key task throws keys away while AUTO's sequence, a
+  calibration, a change into the multimeter or a save is under way;
+- in the multimeter, for the keys that could put the instrument's own source on leads
+  that are on a voltage: the multimeter has looked at them, in DC and in AC, and shows
+  nothing (below);
+- no key is down, and none has been, nor an order sent, for 300 ms;
+- the queue is empty and the key task is waiting on it, so that the handler runs in the
+  mode that was checked;
+- the order is not a second old. One that is, is dropped: an order acts at once or never.
+
+One order at a time; a second one while the first waits is refused. The request has to
+carry a fixed word, and the order is stored with its complement.
+
+The multimeter. Three of its functions put the instrument's own source on the leads:
+continuity and diode, resistance, capacitance. Left and right go round its menu one entry
+at a time (Automatic, voltage, continuity and diode, resistance, capacitance, temperature,
+milliamperes, amperes) and AUTO goes to Automatic from any of them: that is what stock's
+handlers do, each run from each entry in emulation, and what the keys did on the unit.
+So there are two ways into the three from outside them, and each has its rule:
+
+- right, in the voltage entry. It goes only if the image has *looked* at the leads in DC
+  volts and in AC volts, and they are quiet now. A look is a second and a half in a row of
+  the screen showing a number under 1 V, in volts, not held and not relative (PRM), with
+  at least six frames of the meter chip arriving in that time, and it counts for four
+  seconds. Two looks, because each function is blind to what the other measures: the mains
+  on the leads read as nothing in DC volts, a battery as nothing in AC volts. And at the
+  moment of the key the function the multimeter is on has to have been under 1 V for the
+  last 200 ms. MOVE goes between DC and AC and is never refused there, so the second look
+  is one MOVE and a second and a half away; `fnlink.py press` makes both by itself;
+- left, in the temperature entry, which would go to capacitance. It is always refused:
+  nothing can be known of a voltage there. The way to capacitance is round by the voltage
+  entry.
+
+Left and AUTO in the voltage entry go to Automatic, where it is the meter chip that
+decides what to do with the leads; stock itself starts the multimeter in Automatic
+whatever is on them. They are asked for the two looks all the same. Every other key of
+the list leaves the leads as they are or takes the source off them, and goes: MOVE, the
+blue key, the two that change mode, right and left between the other entries, anything in
+Automatic. With an entry beyond the eight (the chip's calibration screen) nothing goes.
+
+The looks are kept by the scan itself, 100 times a second, order or no order, and are
+lost when the multimeter leaves the voltage entry, when the instrument leaves the
+multimeter, after ten scans missed, and at a reset. A key refused for want of a look
+answers 8; one that had the looks and found a voltage on the screen during its second
+answers 5.
+
+What it is not. The looks are what the screen says, twice. They do not protect the input,
+which is as protected as stock's hardware makes it and no more. They say nothing of a
+voltage the meter does not show: an alternating one above its band (1.05 V at 2640 Hz
+read 0.96 V on the unit, and less above that), or one on leads that were moved in the
+four seconds a look counts for. And nothing puts a look between a key and the leads in
+the other entries. **Do not use key orders with the multimeter's leads on anything that
+could hurt it or you in another function.** A key order also sounds the key click and
+restarts stock's count towards its automatic power-off, as a key does.
+
+In emulation (`test/test_link_emu.py`): every mode with every code (65536 pairs) through
+the request's check and through the scan's; each condition above on its own; the scan run
+for real with the fifteen keys pressed, held and combined, the same from stock's image
+and from this one; stock's handler for every key of the list over settings of its mode.
+For the multimeter: 120 000 scans of a screen whose function, number, unit, HOLD,
+reference, frames and clock change at random, the image compared after each with the rule
+written a second time, and every key that wanted the looks compared with what the record
+of the scans themselves says; 113 400 states of the menu, the key and the looks; leads
+"on" the mains, a battery, 12 V with ripple and -48 V, through DC, MOVE, AC and back, with
+stock's scan run for real, orders by request and frames through stock's own USART
+handler: the key was refused every time; 90 000 scans more with the leads going on and
+off voltages at random under a host that follows the procedure three times in four and
+orders keys blindly the fourth: right, left and AUTO left the voltage entry 14, 12 and 10
+times, each with both looks and the quiet 200 ms in the record of the scans before it;
+and `fnlink.py press` making the looks.
+`test/test_key_mutants.py` then takes the conditions out one at a time: 79 copies of the
+code of the key orders, each with one condition removed or one limit moved by one, and
+the tests fail on every one of them.
+
+Away from the repository, on RAM read from the unit, with stock's queue, its send and its
+handlers run for real: an order arrives in the queue as a key does and wakes the key
+task, the scan uses 156 bytes of stack with an order as with a key, and 1.15 million keys
+of the list in random order never reached the routine that saves, the one that programs
+flash, the calibration or a mode off the list. On the same RAM, stock's frame handler
+with the reference of PRM on turns 9.199 V on the leads into 0.000 on the screen, which
+is why a relative reading is no look.
+
 **The list of languages (`--language-menu`, optional, instead of `--languages`).** Settings >
 Language shows the eight languages as eight entries, four to a page: 中文, English, Русский,
 にほんご, Español, Português, Deutsch, 한국어. The cursor moves through them with the keys that
@@ -337,6 +458,8 @@ python3 build_link_image.py --stock APP_2C53T_V1.2.0_251015.bin --out APP_2C53T_
 `--generator-1hz` makes the generator's own keys give 1 Hz at 1 Hz (above).
 `--generator-real-frequency` and `--meter-ac-note` change what two of stock's screens
 print (above).
+`--key-orders` adds the `KEY` request (above). Without it the image has no such request
+and its key scan is stock's, byte for byte.
 `--languages` adds the language call described above, `--language-menu` the list of
 languages (one or the other), `--texts texts/es.txt` the Spanish texts (and
 `--texts texts/es-english-rows.txt` after it, if the unit is to stay in Spanish), and the menu entries
@@ -384,6 +507,10 @@ option of the example and `--generator-1hz`. For patch 8, the same three as
 `*_patch8*.json`, the last of them the image on the unit; `*_patch8_screens.json` with
 `--generator-real-frequency` and `--meter-ac-note` alone, and
 `*_patch8_menu_langmenu_es_english_rows_generator_1hz_screens.json` with every option.
+For patch 9: `*_patch9.json`, `*_patch9_generator_1hz.json` and `*_patch9_screens.json` as
+before, `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens.json` with every
+option but the key orders, `*_patch9_keys.json` with `--key-orders` alone and
+`*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys.json` with every option.
 
 No patched image is distributed: it contains FNIRSI's firmware.
 
@@ -393,6 +520,7 @@ No patched image is distributed: it contains FNIRSI's firmware.
 python3 -m pip install unicorn
 python3 test/test_link_emu.py --stock APP_2C53T_V1.2.0_251015.bin --image APP_2C53T_V1.2.0_link.bin
 python3 test/test_decode.py
+python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin   # about 20 minutes: see below
 ```
 
 `test/test_link_emu.py` runs the image's own code. One thing in it is the emulator's and
@@ -404,6 +532,21 @@ at; with the code elsewhere it made it send from a wrong address, which is how i
 found. The harness now clears that state at its hooks (`drop_stale_it` in
 `test/usbemu.py`), and its first check after the image's RAM shows the emulator with and
 without it on eight instructions.
+
+`test/test_key_mutants.py` tests the tests of the key orders. It builds the image 79 times,
+each time with one thing wrong in the code of the key orders (a condition an order has to
+meet taken out, or a limit moved by one: a look of 149 scans, the DC look not asked for,
+a held reading counted as quiet, an order sent over a key of the keyboard...), and runs the
+key orders' part of `test/test_link_emu.py` on each. Every one has to make a check fail;
+a change that no check notices is a condition nothing tests, and the script says which.
+It found three such gaps while the key orders were being written (a limit of 100 ticks
+that 101 passed, a register the stub was not shown to restore, and a count of frames only
+the long random run met), and each now has its check.
+
+`test/test_shown_value.py` recounts, from the logs of `sessions/`, the two facts about
+stock's multimeter that the key orders' rule is built on: how often the number stock
+keeps for the screen is the count before its decimal point, and for how many frames a
+reading stays.
 
 `test/test_decode.py` needs nothing but Python: it decodes the real captures in `test/data/`
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own
@@ -461,6 +604,11 @@ python fnlink.py pairs log.txt --csv log.csv     # what each meter read in a log
 python fnlink.py steps log.txt --csv steps.csv   # the levels a stepped source stayed on in a log, and both meters at each (no device)
 python fnlink.py sweep dc --second-meter --out dc.txt   # patch 4: the generator steps its own output while both meters are logged
 python fnlink.py freq 1000                       # patch 7: the generator's frequency, 1 to 50000 Hz; alone, it shows it
+python fnlink.py press                           # patch 9 with --key-orders: the keys the mode takes and how the last order ended
+python fnlink.py press right                     # one key, sent by the instrument's own scan; then what the mode shows.
+                                                 # In the multimeter's voltage entry the tool first has it look at the leads
+                                                 # in DC and in AC (with MOVE), and sends nothing if either is not under 1 V
+python fnlink.py press --code 14                 # a key by stock's code, with no help from the tool: to see the image refuse
 python fnlink.py sweep frequency --second-meter --out f.txt   # patch 7: one sine at 15 frequencies from 20 Hz to 10 kHz
 python fnlink.py sweep-read dc.txt --csv dc.csv  # what such a log says, again (no device)
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
@@ -575,7 +723,8 @@ the waveform; changing the waveform, the duty or the amplitude brings stock's ow
 Version 1. Patch 3 adds to it without changing anything a patch 2 host relies on: one more
 subscription bit, one more event type, and four more bytes at the end of INFO. Patch 4 adds
 one request and one feature bit, patch 5 one feature bit and four more bytes of INFO, patch
-7 one request, one more bit of the subscription mask and two feature bits.
+7 one request, one more bit of the subscription mask and two feature bits, patch 9 one
+request and one feature bit.
 
 One 64-byte report each way, no report id.
 
@@ -591,7 +740,7 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   count, request count, meter frames seen, scope records captured, scope records skipped.
   From patch 3, a feature byte follows (payload byte 36): bit 0 = the link has the status
   stream, bit 1 (patch 4) = it has `WAVE`, bit 2 (patch 5) = the image added entries to the
-  generator's menu, bit 3 (patch 7) = it has `FREQ`, bit 4 (patch 7) = `STREAM` takes bit 3 (what that bit covers goes by the patch number: see STREAM). Bits 5 and 6 are not of the protocol: they say the image was built with `--generator-real-frequency` and with `--meter-ac-note`. A shorter INFO means no features. From patch 5, three more fields follow:
+  generator's menu, bit 3 (patch 7) = it has `FREQ`, bit 4 (patch 7) = `STREAM` takes bit 3 (what that bit covers goes by the patch number: see STREAM). Bits 5 and 6 are not of the protocol: they say the image was built with `--generator-real-frequency` and with `--meter-ac-note`. Bit 7 (patch 9) = it has `KEY`. A shorter INFO means no features. From patch 5, three more fields follow:
   the number of added entries (payload byte 37), the index of the one that plays what `WAVE`
   sent, or 0 (byte 38), and the address of an array of pointers to their names (bytes 40–43),
   which `READ` can follow.
@@ -612,6 +761,23 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   carries six bytes: the divider given to the timer (32 bits), its period, and 1 if the
   generator's output is on, 0 if it is off, in which case the frequency is stored and the
   timer left alone. Status 2 for 0 or above 50000. A link without it answers status 1.
+- `0x06` KEY (patch 9, and only an image built with `--key-orders`: feature bit 7): byte 2
+  is one of stock's key codes, or 0 to ask how the last order stands; bytes 4–7 have to be
+  `0x3159454B` (`"KEY1"`), or the answer is status 2. The response carries sixteen bytes:
+  the number of the order it is about, its result, its code, the system mode, how many
+  orders the scan has sent since power-on (32 bits), and the multimeter's looks: the scans
+  (of 10 ms) the look in DC volts still counts for, and the one in AC volts (16 bits each,
+  0 for none), the voltage function being watched (1 DC, 2 AC, 0 none), and of the run
+  under 1 V it is in: its scans (up to 150), the frames of the meter chip in it and the
+  scans since the last frame. Results: 0 no order yet, 1 waiting for the scan, 2 sent,
+  3 not on the list for the mode, 4 stock busy, 5 the looks were there and the multimeter
+  did not stay under 1 V for 200 ms in the order's second, 6 dropped after a second,
+  7 refused because another is waiting (nothing stored: the number is the waiting one's),
+  8 the key wants the two looks of the multimeter and they are not both there. Codes: 2 AUTO, 4 MOVE, 5 SELECT, 10 MENU, 11
+  up, 12 down, 13 left, 14 right, 15 the blue key, 17, 18 and 19 to the multimeter, the
+  oscilloscope and the generator. A change of mode takes the bus away for a second, as it
+  does when the key is pressed by hand; the order's number and result are still there
+  when the link is back.
 - Status: 0 ok, 1 unknown command, 2 range refused, 3 bad length.
 - `0x90` meter event: kind 1 (12-byte `5A A5` frame) or 2 (10-byte `AA 55` echo); payload =
   frame (12), last function word sent to the meter chip, system mode, 2 spare, 40 bytes of
@@ -751,6 +917,16 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
 - **Back up the settings/calibration page before changing any setting** after the first
   flash: `python fnlink.py dump-cal cal_0x08006000.bin`. Flash the `--without-scope-hook`
   image first for this.
+
+- **Key orders press keys on an instrument that may be connected to something.** An image
+  has them only if it was built with `--key-orders`. The list of keys is short and fixed
+  in the image, and the keys that would put the multimeter's own source on the leads are
+  refused unless its screen has shown under 1 V in DC and in AC just before, but that is
+  a check of the screen, not a protection: keep the leads off anything that another
+  function of the multimeter should not be put on while a host can send keys. And
+  nothing here has established that the multimeter's input is isolated from the USB
+  cable's ground: with the cable in, treat the leads as if it were not, and put nothing
+  on them that is not isolated from the mains.
 
 There is no warranty of any kind. You are modifying the firmware of a measuring instrument
 at your own risk.

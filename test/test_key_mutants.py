@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Do the tests of the key orders notice when a condition is taken out?
+
+Each "mutant" below is the code of the key orders (link.c, keys.S) with one thing wrong: one
+of the conditions an order has to meet removed, or one of the limits moved by one. For each,
+a copy of this repository is made in a temporary directory, the change applied, the image
+built with --key-orders, and the key-order section of test_link_emu.py run on it up to its
+first failed check. A mutant the tests fail on is "killed". One they pass on has "survived",
+and is a condition nothing tests: this script then exits with 1.
+
+    python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin [--jobs 2] [name ...]
+
+It needs what the builder and test_link_emu.py need (arm-none-eabi-gcc, unicorn), builds
+and runs once per mutant, and takes about a quarter of an hour on two cores.
+
+Changes that are not in the list because no test can tell them from the code as it is:
+  - taking `physical != 0u` out of the scan's wait: a key in the scan has already put the
+    count of quiet scans to 0 two lines above, and that makes the order wait too;
+  - raising the bound on the code from 23 to 31: the list has no bit set from 24 up, so
+    those codes are refused all the same. The bound is there for 32 and over, where the
+    shift by the code would be undefined in C.
+And one that does not build: the stub without its call, because the builder asks for the
+symbol of the function it calls.
+"""
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+# (what is wrong, the text as it is, the text of the mutant, the file)
+MUTANTS = [
+    ('gap: never',
+     'if ((uint32_t)(now - S->volts_tick) > VOLTS_GAP_TICKS) {',
+     'if (0) {', 'link.c'),
+    ('gap: 101 ticks',
+     '#define VOLTS_GAP_TICKS      100u',
+     '#define VOLTS_GAP_TICKS      101u', 'link.c'),
+    ('idle: not looked at',
+     ' || S->volts_idle > VOLTS_IDLE_SCANS) {',
+     ') {', 'link.c'),
+    ('idle: 51 scans',
+     '#define VOLTS_IDLE_SCANS     50u',
+     '#define VOLTS_IDLE_SCANS     51u', 'link.c'),
+    ('idle: never reset to stale after a gap',
+     '        S->volts_idle = 0xFFu;\n',
+     '', 'link.c'),
+    ('dc look never ages',
+     '        S->volts_dc = (uint16_t)(S->volts_dc - 1u);',
+     '        S->volts_dc = (uint16_t)(S->volts_dc);', 'link.c'),
+    ('ac look never ages',
+     '        S->volts_ac = (uint16_t)(S->volts_ac - 1u);',
+     '        S->volts_ac = (uint16_t)(S->volts_ac);', 'link.c'),
+    ('looks kept out of the voltage entry',
+     'if (SYSTEM_MODE != MODE_METER || METER_POSITION != METER_ENTRY_VOLTAGE || (measured != 1u && measured != 2u)) {',
+     'if (SYSTEM_MODE != MODE_METER || (measured != 1u && measured != 2u)) {', 'link.c'),
+    ('looks kept out of the multimeter',
+     'if (SYSTEM_MODE != MODE_METER || METER_POSITION != METER_ENTRY_VOLTAGE || (measured != 1u && measured != 2u)) {',
+     'if (METER_POSITION != METER_ENTRY_VOLTAGE || (measured != 1u && measured != 2u)) {', 'link.c'),
+    ('looks kept when not measuring volts',
+     'if (SYSTEM_MODE != MODE_METER || METER_POSITION != METER_ENTRY_VOLTAGE || (measured != 1u && measured != 2u)) {',
+     'if (SYSTEM_MODE != MODE_METER || METER_POSITION != METER_ENTRY_VOLTAGE) {', 'link.c'),
+    ('out of the entry: dc look kept',
+     '        S->volts_dc = 0u;\n        S->volts_ac = 0u;\n        S->volts_fn = 0u;\n        S->volts_run = 0u;\n        S->volts_got = 0u;\n        return;',
+     '        S->volts_ac = 0u;\n        S->volts_fn = 0u;\n        S->volts_run = 0u;\n        S->volts_got = 0u;\n        return;', 'link.c'),
+    ('out of the entry: ac look kept',
+     '        S->volts_dc = 0u;\n        S->volts_ac = 0u;\n        S->volts_fn = 0u;\n        S->volts_run = 0u;\n        S->volts_got = 0u;\n        return;',
+     '        S->volts_dc = 0u;\n        S->volts_fn = 0u;\n        S->volts_run = 0u;\n        S->volts_got = 0u;\n        return;', 'link.c'),
+    ('change of function keeps the run',
+     '        S->volts_fn = (uint8_t)measured;\n        S->volts_run = 0u;\n        S->volts_got = 0u;',
+     '        S->volts_fn = (uint8_t)measured;', 'link.c'),
+    ('change of function keeps the frames',
+     '        S->volts_fn = (uint8_t)measured;\n        S->volts_run = 0u;\n        S->volts_got = 0u;',
+     '        S->volts_fn = (uint8_t)measured;\n        S->volts_run = 0u;', 'link.c'),
+    ('special screen counts as quiet',
+     'if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || METER_RELATIVE',
+     'if (METER_HOLD != 0u || METER_RELATIVE', 'link.c'),
+    ('HOLD counts as quiet',
+     'if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || METER_RELATIVE != 0u',
+     'if (METER_SHOWN_SPECIAL != 0u || METER_RELATIVE != 0u', 'link.c'),
+    ('any unit counts as quiet',
+     ' || METER_RELATIVE != 0u || METER_UNIT != 1u\n',
+     ' || METER_RELATIVE != 0u\n', 'link.c'),
+    ('1 V exactly is quiet',
+     '|| (METER_SHOWN_VALUE & 0x7FFFFFFFu) >= KEY_VOLTS_BITS',
+     '|| (METER_SHOWN_VALUE & 0x7FFFFFFFu) > KEY_VOLTS_BITS', 'link.c'),
+    ('negative volts are quiet',
+     '|| (METER_SHOWN_VALUE & 0x7FFFFFFFu) >= KEY_VOLTS_BITS',
+     '|| ((int32_t)METER_SHOWN_VALUE >= (int32_t)KEY_VOLTS_BITS)', 'link.c'),
+    ('a loud scan keeps the run',
+     '        || (METER_SHOWN_VALUE & 0x7FFFFFFFu) >= KEY_VOLTS_BITS || S->volts_idle > VOLTS_IDLE_SCANS) {\n        S->volts_run = 0u;\n        S->volts_got = 0u;\n        return;',
+     '        || (METER_SHOWN_VALUE & 0x7FFFFFFFu) >= KEY_VOLTS_BITS || S->volts_idle > VOLTS_IDLE_SCANS) {\n        return;', 'link.c'),
+    ('a loud scan keeps the frames',
+     '        || (METER_SHOWN_VALUE & 0x7FFFFFFFu) >= KEY_VOLTS_BITS || S->volts_idle > VOLTS_IDLE_SCANS) {\n        S->volts_run = 0u;\n        S->volts_got = 0u;\n        return;',
+     '        || (METER_SHOWN_VALUE & 0x7FFFFFFFu) >= KEY_VOLTS_BITS || S->volts_idle > VOLTS_IDLE_SCANS) {\n        S->volts_run = 0u;\n        return;', 'link.c'),
+    ('look: 149 scans',
+     '#define VOLTS_LOOK_SCANS     150u',
+     '#define VOLTS_LOOK_SCANS     149u', 'link.c'),
+    ('look: 5 frames',
+     '#define VOLTS_LOOK_FRAMES    6u',
+     '#define VOLTS_LOOK_FRAMES    5u', 'link.c'),
+    ('look: frames not asked',
+     'if (S->volts_run >= VOLTS_LOOK_SCANS && S->volts_got >= VOLTS_LOOK_FRAMES) {',
+     'if (S->volts_run >= VOLTS_LOOK_SCANS) {', 'link.c'),
+    ('look: scans not asked',
+     'if (S->volts_run >= VOLTS_LOOK_SCANS && S->volts_got >= VOLTS_LOOK_FRAMES) {',
+     'if (S->volts_got >= VOLTS_LOOK_FRAMES) {', 'link.c'),
+    ('frames counted from the first scan',
+     '    if (S->volts_run != 0u) {                       /* the frames of a run come after its start */',
+     '    if (1) {', 'link.c'),
+    ('look: 401 scans valid',
+     '#define VOLTS_VALID_SCANS    400u',
+     '#define VOLTS_VALID_SCANS    401u', 'link.c'),
+    ('look marked for the other function',
+     '        if (measured == 1u) {\n            S->volts_dc = VOLTS_VALID_SCANS;',
+     '        if (measured != 1u) {\n            S->volts_dc = VOLTS_VALID_SCANS;', 'link.c'),
+    ('a look marks both',
+     '            S->volts_dc = VOLTS_VALID_SCANS;\n        } else {',
+     '            S->volts_dc = VOLTS_VALID_SCANS;\n            S->volts_ac = VOLTS_VALID_SCANS;\n        } else {', 'link.c'),
+    ('echo frames counted',
+     '    if (kind == METER_KIND_DATA) {\n        S->volts_frames',
+     '    if (1) {\n        S->volts_frames', 'link.c'),
+    ('one look is enough',
+     'if (S->volts_dc == 0u || S->volts_ac == 0u) {',
+     'if (S->volts_dc == 0u && S->volts_ac == 0u) {', 'link.c'),
+    ('dc look not asked',
+     'if (S->volts_dc == 0u || S->volts_ac == 0u) {',
+     'if (S->volts_ac == 0u) {', 'link.c'),
+    ('ac look not asked',
+     'if (S->volts_dc == 0u || S->volts_ac == 0u) {',
+     'if (S->volts_dc == 0u) {', 'link.c'),
+    ('right not guarded',
+     '(code == KEY_AUTO || code == KEY_LEFT || code == KEY_RIGHT)) {',
+     '(code == KEY_AUTO || code == KEY_LEFT)) {', 'link.c'),
+    ('left not guarded',
+     '(code == KEY_AUTO || code == KEY_LEFT || code == KEY_RIGHT)) {',
+     '(code == KEY_AUTO || code == KEY_RIGHT)) {', 'link.c'),
+    ('AUTO not guarded',
+     '(code == KEY_AUTO || code == KEY_LEFT || code == KEY_RIGHT)) {',
+     '(code == KEY_LEFT || code == KEY_RIGHT)) {', 'link.c'),
+    ('guard in the wrong entry',
+     'if (position == METER_ENTRY_VOLTAGE && (code == KEY_AUTO',
+     'if (position == 0u && (code == KEY_AUTO', 'link.c'),
+    ('temperature: left goes',
+     'if (position == METER_ENTRY_TEMPERATURE && code == KEY_LEFT) {',
+     'if (0) {', 'link.c'),
+    ('temperature: the rule on right',
+     'if (position == METER_ENTRY_TEMPERATURE && code == KEY_LEFT) {',
+     'if (position == METER_ENTRY_TEMPERATURE && code == KEY_RIGHT) {', 'link.c'),
+    ('entry 8 goes',
+     'if (position > METER_LAST_ENTRY) {',
+     'if (0) {', 'link.c'),
+    ('now: run not asked',
+     'if (S->volts_fn != METER_MEASURED || S->volts_run < VOLTS_NOW_SCANS || S->volts_got == 0u) {',
+     'if (S->volts_fn != METER_MEASURED || S->volts_got == 0u) {', 'link.c'),
+    ('now: 19 scans',
+     '#define VOLTS_NOW_SCANS      20u',
+     '#define VOLTS_NOW_SCANS      19u', 'link.c'),
+    ('now: frame not asked',
+     'if (S->volts_fn != METER_MEASURED || S->volts_run < VOLTS_NOW_SCANS || S->volts_got == 0u) {',
+     'if (S->volts_fn != METER_MEASURED || S->volts_run < VOLTS_NOW_SCANS) {', 'link.c'),
+    ('now: function not asked',
+     'if (S->volts_fn != METER_MEASURED || S->volts_run < VOLTS_NOW_SCANS || S->volts_got == 0u) {',
+     'if (S->volts_run < VOLTS_NOW_SCANS || S->volts_got == 0u) {', 'link.c'),
+    ('now: not yet goes',
+     '                return KEY_WAITING;\n            }\n        }\n    }\n    return 0u;',
+     '                return 0u;\n            }\n        }\n    }\n    return 0u;', 'link.c'),
+    ('multimeter rule in no mode',
+     '    if (mode == MODE_METER) {\n        position = METER_POSITION;',
+     '    if (mode == MODE_SCOPE) {\n        position = METER_POSITION;', 'link.c'),
+    ('busy: flag 0x2Fu not looked at',
+     'STOCK_STATE(0x2Fu) | ',
+     '', 'link.c'),
+    ('busy: flag 0x30u not looked at',
+     'STOCK_STATE(0x30u) | ',
+     '', 'link.c'),
+    ('busy: flag 0x33u not looked at',
+     'STOCK_STATE(0x33u) | ',
+     '', 'link.c'),
+    ('busy: flag 0xF2Cu not looked at',
+     'STOCK_STATE(0xF2Cu) | ',
+     '', 'link.c'),
+    ('busy: flag 0xE10u not looked at',
+     ' | STOCK_STATE(0xE10u)',
+     '', 'link.c'),
+    ('list: the power key in the oscilloscope',
+     '        return KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_SELECT)',
+     '        return 2u | KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_SELECT)', 'link.c'),
+    ('list: SAVE in the generator',
+     '        return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP)',
+     '        return KEY_BIT(9u) | KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP)', 'link.c'),
+    ('list: AUTO held in the multimeter',
+     '        return KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_LEFT)',
+     '        return KEY_BIT(16u) | KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_LEFT)', 'link.c'),
+    ('list: MENU in every mode',
+     '    default:\n        return 0u;\n    }\n}\n\n/* What the multimeter',
+     '    default:\n        return KEY_BIT(KEY_MENU);\n    }\n}\n\n/* What the multimeter', 'link.c'),
+    ('scan: no magic asked',
+     'uint32_t link_key_scan(uint32_t physical) {\n    uint32_t code, queue, reason;\n\n    if (S->magic != LINK_MAGIC) {',
+     'uint32_t link_key_scan(uint32_t physical) {\n    uint32_t code, queue, reason;\n\n    if (0) {', 'link.c'),
+    ('scan: complement not checked',
+     'if (((code ^ S->key_check) & 0xFFu) != 0xFFu || UDEV_CLASS',
+     'if (UDEV_CLASS', 'link.c'),
+    ('scan: any bus',
+     ' || UDEV_CLASS != (uint32_t)link_class_table) {\n        reason = KEY_EXPIRED;',
+     ') {\n        reason = KEY_EXPIRED;', 'link.c'),
+    ('scan: orders never expire',
+     'if ((uint32_t)(X_TICK_COUNT - S->key_tick) > KEY_TTL_TICKS) {',
+     'if (0) {', 'link.c'),
+    ('scan: 1001 ticks',
+     'if ((uint32_t)(X_TICK_COUNT - S->key_tick) > KEY_TTL_TICKS) {',
+     'if ((uint32_t)(X_TICK_COUNT - S->key_tick) > KEY_TTL_TICKS + 1u) {', 'link.c'),
+    ('scan: not yet is sent',
+     '            if (reason != 0u || physical != 0u || S->key_quiet',
+     '            if (physical != 0u || S->key_quiet', 'link.c'),
+    ('scan: not yet is sent, and counted as sent',
+     '            if (reason != 0u || physical != 0u || S->key_quiet',
+     '            reason = 0u;\n            if (physical != 0u || S->key_quiet', 'link.c'),
+    ('scan: quiet scans not asked',
+     ' || S->key_quiet < KEY_QUIET_SCANS\n',
+     '\n', 'link.c'),
+    ('scan: queue not looked at',
+     '                || QUEUE_MESSAGES(queue) != 0u || QUEUE_RECEIVERS(queue) != 1u) {',
+     '                || QUEUE_RECEIVERS(queue) != 1u) {', 'link.c'),
+    ('scan: key task not looked at',
+     '                || QUEUE_MESSAGES(queue) != 0u || QUEUE_RECEIVERS(queue) != 1u) {',
+     '                || QUEUE_MESSAGES(queue) != 0u) {', 'link.c'),
+    ('scan: a key down does not restart the quiet scans',
+     '    if (physical != 0u || KEY_BITMAP != 0u) {\n        S->key_quiet = 0u;',
+     '    if (physical != 0u) {\n        S->key_quiet = 0u;', 'link.c'),
+    ('scan: sent twice',
+     '    S->key_check = 0u;                              /* a new order only once the code is 0   */\n    S->key_code = 0u;',
+     '    S->key_check = 0u;                              /* a new order only once the code is 0   */', 'link.c'),
+    ('scan: the look runs only with an order',
+     '    volts_watch();\n    if (physical != 0u || KEY_BITMAP != 0u) {',
+     '    if (S->key_code != 0u) {\n        volts_watch();\n    }\n    if (physical != 0u || KEY_BITMAP != 0u) {', 'link.c'),
+    ('request: no word asked',
+     '        if (addr != KEY_WORD) {',
+     '        if (0) {', 'link.c'),
+    ('request: stored whatever the refusal',
+     '                if (result == 0u || result == KEY_WAITING) {\n                    result = KEY_WAITING;',
+     '                if (1) {\n                    result = KEY_WAITING;', 'link.c'),
+    ('request: a second order replaces the first',
+     '            } else if (S->key_code != 0u) {\n                result = KEY_PENDING;',
+     '            } else if (0) {\n                result = KEY_PENDING;', 'link.c'),
+    ('request: no complement stored',
+     '                    S->key_check = (uint8_t)~code;',
+     '                    S->key_check = (uint8_t)code;', 'link.c'),
+    ('relative reading counts as quiet',
+     'if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || METER_RELATIVE != 0u || METER_UNIT != 1u',
+     'if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || METER_UNIT != 1u', 'link.c'),
+    ('scan: only a wait is looked at again',
+     '        reason = key_refusal(code);\n        if ((uint32_t)(X_TICK_COUNT - S->key_tick)',
+     '        reason = key_refusal(code);\n        if (reason != KEY_WAITING) {\n            reason = 0u;\n        }\n        if ((uint32_t)(X_TICK_COUNT - S->key_tick)', 'link.c'),
+    ('scan: 29 quiet scans',
+     '#define KEY_QUIET_SCANS      30u',
+     '#define KEY_QUIET_SCANS      29u', 'link.c'),
+    ('scan: an expired wait is sent',
+     '            reason = (reason == KEY_WAITING) ? KEY_VOLTAGE : KEY_EXPIRED;',
+     '            reason = (reason == KEY_WAITING) ? 0u : KEY_EXPIRED;', 'link.c'),
+    ("stub: the code not put in the scan's frame",
+     '    strb.w  r0, [sp, #(10 + 24)]\n',
+     '', 'keys.S'),
+    ('stub: the code put one byte off',
+     '    strb.w  r0, [sp, #(10 + 24)]',
+     '    strb.w  r0, [sp, #(11 + 24)]', 'keys.S'),
+    ('stub: r12 not put back',
+     '    push    {r0, r1, r2, r3, r12, lr}\n    bl      link_key_scan\n    strb.w  r0, [sp, #(10 + 24)]\n    add     sp, #4\n    pop     {r1, r2, r3, r12, lr}',
+     '    push    {r0, r1, r2, r3, r4, lr}\n    bl      link_key_scan\n    strb.w  r0, [sp, #(10 + 24)]\n    add     sp, #4\n    pop     {r1, r2, r3, r4, lr}', 'keys.S'),
+]
+
+
+def key_section(test_source: str) -> str:
+    """test_link_emu.py with everything between the start of main() and the key orders cut out,
+    but for what that section uses from it, and a check() that ends the run at the first failure."""
+    lines = test_source.split("\n")
+
+    def at(prefix, start=0):
+        return next(i for i in range(start, len(lines)) if lines[i].startswith(prefix))
+
+    head_end = at("    # ---- the emulator itself")
+    transport = at("    class EmuTransport:")
+    transport_end = at("    e.w8(SYSTEM_MODE, 2)", transport)
+    core = at("    allowed_core = {")
+    core_end = at("    bad = []", core)
+    keys = at("    # ---- key orders (--key-orders)")
+    out = "\n".join(lines[:head_end] + ["    from unicorn import arm_const as A", "    import random"]
+                    + lines[transport:transport_end] + lines[core:core_end] + lines[keys:])
+    mark = "def main() -> int:"
+    assert out.count(mark) == 1
+    return out.replace(mark, "_check = check\n\n\ndef check(name, cond, detail=\"\"):\n    _check(name, cond, detail)\n"
+                             "    if not cond:\n        sys.stdout.flush()\n        import os\n        os._exit(3)\n\n\n" + mark)
+
+
+def run_one(item, stock: Path, work: Path):
+    name, old, new, file = item
+    d = work / "".join(c if c.isalnum() else "_" for c in name)[:60]
+    shutil.copytree(REPO, d, ignore=shutil.ignore_patterns(".git", "__pycache__", "sessions", "reference", "docs"))
+    if old is not None:
+        source = (d / file).read_text(encoding="utf-8")
+        if source.count(old) != 1:
+            return name, "DOES NOT APPLY", "the text is %d times in %s" % (source.count(old), file), 0.0
+        (d / file).write_text(source.replace(old, new), encoding="utf-8")
+    t0 = time.time()
+    built = subprocess.run([sys.executable, "build_link_image.py", "--stock", str(stock), "--out", str(d / "out.bin"), "--key-orders"],
+                           cwd=d, capture_output=True, text=True)
+    if built.returncode != 0:
+        return name, "DOES NOT BUILD", ((built.stderr or built.stdout).strip().splitlines() or ["?"])[-1][:160], time.time() - t0
+    test = d / "test" / "_key_section.py"
+    test.write_text(key_section((d / "test" / "test_link_emu.py").read_text(encoding="utf-8")), encoding="utf-8")
+    ran = subprocess.run([sys.executable, str(test), "--stock", str(stock), "--image", str(d / "out.bin")], cwd=d, capture_output=True, text=True)
+    took = time.time() - t0
+    said = ran.stdout.strip().splitlines()
+    shutil.rmtree(d, ignore_errors=True)
+    if ran.returncode == 3:
+        return name, "FAILS" if old is None else "killed", next((line[6:] for line in reversed(said) if line.startswith("FAIL")), "?")[:110], took
+    if ran.returncode == 0:
+        return name, "passes" if old is None else "SURVIVED", said[-1] if said else "", took
+    return name, "ERROR", ((ran.stderr.strip().splitlines() or ["?"])[-1])[:160], took
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--stock", required=True, type=Path)
+    ap.add_argument("--jobs", type=int, default=2)
+    ap.add_argument("--list", action="store_true", help="the names, and nothing else")
+    ap.add_argument("names", nargs="*", help="only these")
+    args = ap.parse_args()
+    if args.list:
+        print("\n".join(m[0] for m in MUTANTS))
+        return 0
+    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS}]
+    if unknown:
+        ap.error("no such mutant: %s" % ", ".join(unknown))
+    # the code as it is goes first: it has to pass, or a "killed" would mean nothing
+    todo = [("the code as it is", None, None, "link.c")] + [m for m in MUTANTS if not args.names or m[0] in args.names]
+    stock = args.stock.resolve()
+    counts = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        with ThreadPoolExecutor(args.jobs) as pool:
+            for name, verdict, detail, took in pool.map(lambda m: run_one(m, stock, Path(tmp)), todo):
+                counts[verdict] = counts.get(verdict, 0) + 1
+                print("%-50s %-14s %4.0f s  %s" % (name, verdict, took, detail), flush=True)
+    print("\n%d mutants: %s" % (len(todo) - 1, ", ".join("%d %s" % (n, v) for v, n in sorted(counts.items()) if v != "passes")))
+    return 0 if counts == {"passes": 1, "killed": len(todo) - 1} else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

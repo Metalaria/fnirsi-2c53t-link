@@ -130,6 +130,7 @@ class UsbEmu:
     def r16(self, a): return struct.unpack('<H', self.mu.mem_read(a, 2))[0]
     def r32(self, a): return struct.unpack('<I', self.mu.mem_read(a, 4))[0]
     def w8(self, a, v): self.mu.mem_write(a, bytes([v & 0xFF]))
+    def w16(self, a, v): self.mu.mem_write(a, struct.pack('<H', v & 0xFFFF))
     def w32(self, a, v): self.mu.mem_write(a, struct.pack('<I', v & 0xFFFFFFFF))
 
     def _unmapped(self, mu, access, addr, size, value, user):
@@ -245,6 +246,8 @@ class UsbEmu:
             if r is not None:
                 mu.reg_write(UC_ARM_REG_R0, r & 0xFFFFFFFF)
             mu.reg_write(UC_ARM_REG_PC, mu.reg_read(UC_ARM_REG_LR) | 1)
+        if addr in self.stubs:                          # a second stub at an address takes its place
+            self.mu.hook_del(self.stubs[addr])
         self.stubs[addr] = self.mu.hook_add(UC_HOOK_CODE, hook, begin=addr, end=addr)
 
     # ---- the meter's serial port ------------------------------------------------------------
