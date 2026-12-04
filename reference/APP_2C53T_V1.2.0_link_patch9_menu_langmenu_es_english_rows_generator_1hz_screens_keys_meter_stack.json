@@ -1,0 +1,918 @@
+{
+  "stock_sha256": "a17c5c35c97bb898f15672a1747bc1041d8ed507c16999ddba0d1e4e2ec0c760",
+  "image_sha256": "0a331c8a6d8ad2d62c6deedb92a078030bd8f6bb702f2fbd50cd3310d720b3e7",
+  "image_len": 758520,
+  "cave_addr": "0x080be700",
+  "cave_len": 7160,
+  "cave_sha256": "b4d954741c4a0ae9459fc9b8b9ab14b31473a2292e71e95c77fe1d5d959e8329",
+  "hooks": [
+    "0x0802a994",
+    "0x0803e49a",
+    "0x08029db6"
+  ],
+  "calls": [
+    "0x08015af4",
+    "0x080162f2"
+  ],
+  "generator_1hz": true,
+  "generator_real_frequency": true,
+  "meter_ac_note": true,
+  "key_orders": true,
+  "key_site": "0x080404ee",
+  "key_list": {
+    "1": [
+      2,
+      4,
+      13,
+      14,
+      15,
+      18,
+      19
+    ],
+    "2": [
+      2,
+      4,
+      5,
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      19
+    ],
+    "3": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      18
+    ],
+    "9": [
+      10
+    ]
+  },
+  "menu": [
+    {
+      "index": 13,
+      "label": "Triangle 25/75",
+      "icon": 2,
+      "source": "triangle:25",
+      "names": {
+        "es": "Triangular 25/75"
+      }
+    },
+    {
+      "index": 14,
+      "label": "Gauss Pulse",
+      "icon": 12,
+      "source": "gauss",
+      "names": {
+        "es": "Campana de Gauss"
+      }
+    },
+    {
+      "index": 15,
+      "label": "Burst 10",
+      "icon": 10,
+      "source": "burst",
+      "names": {
+        "es": "Ráfaga de 10 ciclos"
+      }
+    },
+    {
+      "index": 16,
+      "label": "AM 80%",
+      "icon": 11,
+      "source": "am",
+      "names": {
+        "es": "Portadora modulada (AM)"
+      }
+    },
+    {
+      "index": 17,
+      "label": "USB Wave",
+      "icon": 0,
+      "source": "usb",
+      "names": {
+        "es": "Onda USB"
+      }
+    }
+  ],
+  "menu_sites": [
+    "0x08029e14",
+    "0x080157e6",
+    "0x0801583c",
+    "0x08015886",
+    "0x080158d0",
+    "0x0801591a",
+    "0x08015964",
+    "0x080108ea",
+    "0x080127bc",
+    "0x0801f8ee",
+    "0x0800a9c2",
+    "0x0800c2aa",
+    "0x0800c2ae",
+    "0x0800d912",
+    "0x0800d916",
+    "0x0800e5f8",
+    "0x0800e5fc",
+    "0x0802e000",
+    "0x0802e004"
+  ],
+  "language_menu": [
+    "中文",
+    "English",
+    "Русский",
+    "にほんご",
+    "Español",
+    "Português",
+    "Deutsch",
+    "한국어"
+  ],
+  "language_menu_sites": [
+    "0x0801cf7e",
+    "0x0800b1d8"
+  ],
+  "texts": [
+    {
+      "slot": "0x0804c500",
+      "was": "0x080bbf63",
+      "at": "0x080c0178",
+      "font": 28,
+      "box": [
+        216,
+        29
+      ],
+      "lines": [
+        "Tensión continua"
+      ],
+      "text": "Tensión continua"
+    },
+    {
+      "slot": "0x0804c504",
+      "was": "0x080bbed1",
+      "at": "0x080c018a",
+      "font": 28,
+      "box": [
+        216,
+        29
+      ],
+      "lines": [
+        "Tensión alterna"
+      ],
+      "text": "Tensión alterna"
+    },
+    {
+      "slot": "0x0804c51c",
+      "was": "0x080bbf99",
+      "at": "0x080c019b",
+      "font": 28,
+      "box": [
+        216,
+        29
+      ],
+      "lines": [
+        "Corriente CC (mA)"
+      ],
+      "text": "Corriente CC (mA)"
+    },
+    {
+      "slot": "0x0804c520",
+      "was": "0x080bbf05",
+      "at": "0x080c01ad",
+      "font": 28,
+      "box": [
+        216,
+        29
+      ],
+      "lines": [
+        "Corriente CA (mA)"
+      ],
+      "text": "Corriente CA (mA)"
+    },
+    {
+      "slot": "0x0804c524",
+      "was": "0x080bbf81",
+      "at": "0x080c01bf",
+      "font": 28,
+      "box": [
+        216,
+        29
+      ],
+      "lines": [
+        "Corriente CC (A)"
+      ],
+      "text": "Corriente CC (A)"
+    },
+    {
+      "slot": "0x0804c528",
+      "was": "0x080bbeee",
+      "at": "0x080c01d0",
+      "font": 28,
+      "box": [
+        216,
+        29
+      ],
+      "lines": [
+        "Corriente CA (A)"
+      ],
+      "text": "Corriente CA (A)"
+    },
+    {
+      "slot": "0x0804c5ec",
+      "was": "0x080bbe46",
+      "at": "0x080c01e1",
+      "font": 18,
+      "box": [
+        54,
+        22
+      ],
+      "lines": [
+        "Frec."
+      ],
+      "text": "Frec."
+    },
+    {
+      "slot": "0x0804c5f0",
+      "was": "0x080bca28",
+      "at": "0x080c01e7",
+      "font": 18,
+      "box": [
+        54,
+        22
+      ],
+      "lines": [
+        "Ciclo"
+      ],
+      "text": "Ciclo"
+    },
+    {
+      "slot": "0x0804c5f4",
+      "was": "0x080bc085",
+      "at": "0x080c01ed",
+      "font": 18,
+      "box": [
+        54,
+        22
+      ],
+      "lines": [
+        "Amplit."
+      ],
+      "text": "Amplit."
+    },
+    {
+      "slot": "0x0804c6f4",
+      "was": "0x080bc29f",
+      "at": "0x080c01f5",
+      "font": 18,
+      "box": [
+        100,
+        36
+      ],
+      "lines": [
+        "Diente de sierra"
+      ],
+      "text": "Diente de sierra"
+    },
+    {
+      "slot": "0x0804c700",
+      "was": "0x080bca5f",
+      "at": "0x080c0206",
+      "font": 18,
+      "box": [
+        100,
+        36
+      ],
+      "lines": [
+        "Escalera"
+      ],
+      "text": "Escalera"
+    },
+    {
+      "slot": "0x0804c704",
+      "was": "0x080bca6c",
+      "at": "0x080c020f",
+      "font": 18,
+      "box": [
+        100,
+        36
+      ],
+      "lines": [
+        "Escalera inversa"
+      ],
+      "text": "Escalera inversa"
+    },
+    {
+      "slot": "0x0804c708",
+      "was": "0x080bbd34",
+      "at": "0x080c0220",
+      "font": 18,
+      "box": [
+        100,
+        36
+      ],
+      "lines": [
+        "Subida ",
+        "exponencial"
+      ],
+      "text": "Subida exponencial"
+    },
+    {
+      "slot": "0x0804c70c",
+      "was": "0x080bc6f2",
+      "at": "0x080c0233",
+      "font": 18,
+      "box": [
+        100,
+        36
+      ],
+      "lines": [
+        "Bajada ",
+        "exponencial"
+      ],
+      "text": "Bajada exponencial"
+    },
+    {
+      "slot": "0x0804c718",
+      "was": "0x080bc6c9",
+      "at": "0x080c0246",
+      "font": 18,
+      "box": [
+        100,
+        36
+      ],
+      "lines": [
+        "Pulso sinc"
+      ],
+      "text": "Pulso sinc"
+    },
+    {
+      "slot": "0x0804c890",
+      "was": "0x080bb933",
+      "at": "0x080c0251",
+      "font": 18,
+      "box": [
+        76,
+        36
+      ],
+      "lines": [
+        "Ajustes de ",
+        "CH1"
+      ],
+      "text": "Ajustes de CH1"
+    },
+    {
+      "slot": "0x0804c894",
+      "was": "0x080bb983",
+      "at": "0x080c0260",
+      "font": 18,
+      "box": [
+        76,
+        36
+      ],
+      "lines": [
+        "Ajustes de ",
+        "CH2"
+      ],
+      "text": "Ajustes de CH2"
+    },
+    {
+      "slot": "0x0804c898",
+      "was": "0x080bca39",
+      "at": "0x080c026f",
+      "font": 18,
+      "box": [
+        76,
+        36
+      ],
+      "lines": [
+        "Ajustes de ",
+        "disparo"
+      ],
+      "text": "Ajustes de disparo"
+    },
+    {
+      "slot": "0x080141ac",
+      "was": "0x080bba5a",
+      "at": "0x080c0282",
+      "font": 18,
+      "box": [
+        100,
+        32
+      ],
+      "lines": [
+        "Canal:"
+      ],
+      "text": "Canal:"
+    },
+    {
+      "slot": "0x080141b0",
+      "was": "0x080bba2a",
+      "at": "0x080c0289",
+      "font": 18,
+      "box": [
+        100,
+        32
+      ],
+      "lines": [
+        "Sonda:"
+      ],
+      "text": "Sonda:"
+    },
+    {
+      "slot": "0x080141b4",
+      "was": "0x080bba3d",
+      "at": "0x080c0290",
+      "font": 18,
+      "box": [
+        100,
+        32
+      ],
+      "lines": [
+        "Acoplamiento:"
+      ],
+      "text": "Acoplamiento:"
+    },
+    {
+      "slot": "0x0804c7d8",
+      "was": "0x080bba31",
+      "at": "0x080c029e",
+      "font": 18,
+      "box": [
+        100,
+        32
+      ],
+      "lines": [
+        "Modo:"
+      ],
+      "text": "Modo:"
+    },
+    {
+      "slot": "0x0804c7dc",
+      "was": "0x080bba37",
+      "at": "0x080c02a4",
+      "font": 18,
+      "box": [
+        100,
+        32
+      ],
+      "lines": [
+        "Flanco:"
+      ],
+      "text": "Flanco:"
+    },
+    {
+      "slot": "0x0804c7e0",
+      "was": "0x080bba5a",
+      "at": "0x080c0282",
+      "font": 18,
+      "box": [
+        100,
+        32
+      ],
+      "lines": [
+        "Canal:"
+      ],
+      "text": "Canal:"
+    },
+    {
+      "slot": "0x0804c7f8",
+      "was": "0x080bc184",
+      "at": "0x080c02ac",
+      "font": 18,
+      "box": [
+        66,
+        20
+      ],
+      "lines": [
+        "Simple"
+      ],
+      "text": "Simple"
+    },
+    {
+      "slot": "0x0804c3e8",
+      "was": "0x080bbc4c",
+      "at": "0x080c02b3",
+      "font": 20,
+      "box": [
+        100,
+        20
+      ],
+      "lines": [
+        "MEDIA"
+      ],
+      "text": "MEDIA"
+    },
+    {
+      "slot": "0x0804bf28",
+      "was": "0x080bbaa0",
+      "at": "0x080c02b9",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Frec:"
+      ],
+      "text": "Frec:"
+    },
+    {
+      "slot": "0x0804bf2c",
+      "was": "0x080bba4c",
+      "at": "0x080c02bf",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Per:"
+      ],
+      "text": "Per:"
+    },
+    {
+      "slot": "0x0804bf30",
+      "was": "0x080bb9f8",
+      "at": "0x080c02c4",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Ciclo+:"
+      ],
+      "text": "Ciclo+:"
+    },
+    {
+      "slot": "0x0804bf34",
+      "was": "0x080bba05",
+      "at": "0x080c02cc",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Ciclo-:"
+      ],
+      "text": "Ciclo-:"
+    },
+    {
+      "slot": "0x0804bf38",
+      "was": "0x080bb9f2",
+      "at": "0x080c02d4",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Anc+:"
+      ],
+      "text": "Anc+:"
+    },
+    {
+      "slot": "0x0804bf3c",
+      "was": "0x080bb9ff",
+      "at": "0x080c02da",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Anc-:"
+      ],
+      "text": "Anc-:"
+    },
+    {
+      "slot": "0x0804bf40",
+      "was": "0x080bbab7",
+      "at": "0x080c02e0",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Vmáx:"
+      ],
+      "text": "Vmáx:"
+    },
+    {
+      "slot": "0x0804bf44",
+      "was": "0x080bba6b",
+      "at": "0x080c02e7",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Vmín:"
+      ],
+      "text": "Vmín:"
+    },
+    {
+      "slot": "0x0804bf50",
+      "was": "0x080bbaa6",
+      "at": "0x080c02ee",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Vef:"
+      ],
+      "text": "Vef:"
+    },
+    {
+      "slot": "0x0804bf54",
+      "was": "0x080bba47",
+      "at": "0x080c02f3",
+      "font": 15,
+      "box": [
+        36,
+        15
+      ],
+      "lines": [
+        "Med:"
+      ],
+      "text": "Med:"
+    }
+  ],
+  "changed_stock_bytes": [
+    "0x0800a9c2",
+    "0x0800b1d8",
+    "0x0800c2aa",
+    "0x0800c2ae",
+    "0x0800d912",
+    "0x0800d916",
+    "0x0800e5f8",
+    "0x0800e5fc",
+    "0x080108ea",
+    "0x080108eb",
+    "0x080108ec",
+    "0x080108ed",
+    "0x080127bc",
+    "0x080127bd",
+    "0x080127be",
+    "0x080127bf",
+    "0x080141ac",
+    "0x080141ad",
+    "0x080141ae",
+    "0x080141b0",
+    "0x080141b1",
+    "0x080141b2",
+    "0x080141b4",
+    "0x080141b5",
+    "0x080141b6",
+    "0x080157e6",
+    "0x080157e7",
+    "0x080157e8",
+    "0x080157e9",
+    "0x0801583c",
+    "0x0801583d",
+    "0x0801583e",
+    "0x0801583f",
+    "0x08015886",
+    "0x08015887",
+    "0x08015888",
+    "0x08015889",
+    "0x080158d0",
+    "0x080158d1",
+    "0x080158d2",
+    "0x080158d3",
+    "0x0801591a",
+    "0x0801591b",
+    "0x0801591c",
+    "0x0801591d",
+    "0x08015964",
+    "0x08015965",
+    "0x08015966",
+    "0x08015967",
+    "0x08015af4",
+    "0x08015af5",
+    "0x08015af7",
+    "0x080162f2",
+    "0x080162f3",
+    "0x080162f4",
+    "0x080162f5",
+    "0x0801cf7e",
+    "0x0801cf7f",
+    "0x0801cf80",
+    "0x0801cf81",
+    "0x0801f8ee",
+    "0x0801f8ef",
+    "0x0801f8f0",
+    "0x0801f8f1",
+    "0x08029db6",
+    "0x08029db7",
+    "0x08029db8",
+    "0x08029db9",
+    "0x08029dba",
+    "0x08029dbb",
+    "0x08029e14",
+    "0x08029e15",
+    "0x08029e16",
+    "0x08029e17",
+    "0x0802a994",
+    "0x0802a995",
+    "0x0802a996",
+    "0x0802a997",
+    "0x0802a998",
+    "0x0802a999",
+    "0x0802cd6c",
+    "0x0802e000",
+    "0x0802e004",
+    "0x0803e49a",
+    "0x0803e49b",
+    "0x0803e49c",
+    "0x0803e49d",
+    "0x080404ee",
+    "0x080404ef",
+    "0x080404f0",
+    "0x080404f1",
+    "0x0804bf28",
+    "0x0804bf29",
+    "0x0804bf2a",
+    "0x0804bf2c",
+    "0x0804bf2d",
+    "0x0804bf2e",
+    "0x0804bf30",
+    "0x0804bf31",
+    "0x0804bf32",
+    "0x0804bf34",
+    "0x0804bf35",
+    "0x0804bf36",
+    "0x0804bf38",
+    "0x0804bf39",
+    "0x0804bf3a",
+    "0x0804bf3c",
+    "0x0804bf3d",
+    "0x0804bf3e",
+    "0x0804bf40",
+    "0x0804bf41",
+    "0x0804bf42",
+    "0x0804bf44",
+    "0x0804bf45",
+    "0x0804bf46",
+    "0x0804bf50",
+    "0x0804bf51",
+    "0x0804bf52",
+    "0x0804bf54",
+    "0x0804bf55",
+    "0x0804bf56",
+    "0x0804c3e8",
+    "0x0804c3e9",
+    "0x0804c3ea",
+    "0x0804c500",
+    "0x0804c501",
+    "0x0804c502",
+    "0x0804c504",
+    "0x0804c505",
+    "0x0804c506",
+    "0x0804c51c",
+    "0x0804c51d",
+    "0x0804c51e",
+    "0x0804c520",
+    "0x0804c521",
+    "0x0804c522",
+    "0x0804c524",
+    "0x0804c525",
+    "0x0804c526",
+    "0x0804c528",
+    "0x0804c529",
+    "0x0804c52a",
+    "0x0804c5ec",
+    "0x0804c5ed",
+    "0x0804c5ee",
+    "0x0804c5f0",
+    "0x0804c5f1",
+    "0x0804c5f2",
+    "0x0804c5f4",
+    "0x0804c5f5",
+    "0x0804c5f6",
+    "0x0804c6f4",
+    "0x0804c6f5",
+    "0x0804c6f6",
+    "0x0804c700",
+    "0x0804c701",
+    "0x0804c702",
+    "0x0804c704",
+    "0x0804c705",
+    "0x0804c706",
+    "0x0804c708",
+    "0x0804c709",
+    "0x0804c70a",
+    "0x0804c70c",
+    "0x0804c70d",
+    "0x0804c70e",
+    "0x0804c718",
+    "0x0804c719",
+    "0x0804c71a",
+    "0x0804c7d8",
+    "0x0804c7d9",
+    "0x0804c7da",
+    "0x0804c7dc",
+    "0x0804c7dd",
+    "0x0804c7de",
+    "0x0804c7e0",
+    "0x0804c7e1",
+    "0x0804c7e2",
+    "0x0804c7f8",
+    "0x0804c7f9",
+    "0x0804c7fa",
+    "0x0804c890",
+    "0x0804c891",
+    "0x0804c892",
+    "0x0804c894",
+    "0x0804c895",
+    "0x0804c896",
+    "0x0804c898",
+    "0x0804c899",
+    "0x0804c89a"
+  ],
+  "usb_vid_pid": "1209:0001",
+  "symbols": {
+    "CSWTCH.43": "0x080bfc5c",
+    "arm_rx": "0x080be990",
+    "clear_report": "0x080be936",
+    "config_desc": "0x080bfc9c",
+    "copy_bytes": "0x080be924",
+    "counts_as_float.1": "0x080c00d0",
+    "ctrl_send": "0x080be9d4",
+    "ctrl_stall": "0x080bea0c",
+    "d_config": "0x080bfc3c",
+    "d_device": "0x080bfc34",
+    "d_lang": "0x080bfc44",
+    "d_manufacturer": "0x080bfc4c",
+    "d_product": "0x080bfc54",
+    "device_desc": "0x080c0144",
+    "fill_row": "0x080bf9f8",
+    "gen1hz_limit": "0x080be7a4",
+    "generator_played_millihertz": "0x080beb70",
+    "get_config": "0x080be8fc",
+    "get_device": "0x080be8f4",
+    "get_lang": "0x080be904",
+    "get_manufacturer": "0x080be90c",
+    "get_none": "0x080be91c",
+    "get_product": "0x080be914",
+    "key_refusal": "0x080bea64",
+    "lang_desc": "0x080c0140",
+    "language_name": "0x080c0158",
+    "link_class_table": "0x080bfcdc",
+    "link_clear": "0x080bebf8",
+    "link_desc_table": "0x080c00e4",
+    "link_ept0": "0x080bec10",
+    "link_fpga_tail": "0x080bf824",
+    "link_gen_freq_text": "0x080be7b4",
+    "link_in": "0x080befa4",
+    "link_init": "0x080bec64",
+    "link_key_scan": "0x080bf4f8",
+    "link_language_panel": "0x080bfa6c",
+    "link_meter_hz_draw": "0x080be860",
+    "link_out": "0x080bf0d8",
+    "link_setup": "0x080beca4",
+    "link_sof": "0x080befc8",
+    "link_stub_fpga": "0x080be710",
+    "link_stub_gen1hz": "0x080be778",
+    "link_stub_icon_r0": "0x080be756",
+    "link_stub_icon_r1": "0x080be766",
+    "link_stub_key": "0x080be8d8",
+    "link_stub_key_resume": "0x080be8ee",
+    "link_stub_langpanel": "0x080be7ac",
+    "link_stub_langpanel_resume": "0x080be7b0",
+    "link_stub_name": "0x080be746",
+    "link_stub_tick": "0x080be700",
+    "link_stub_wave": "0x080be72c",
+    "link_stub_wave_resume": "0x080be740",
+    "link_tick": "0x080bf8b8",
+    "link_wave_build": "0x080bf710",
+    "link_wave_icon": "0x080bf804",
+    "link_wave_name": "0x080bf7a0",
+    "manufacturer_desc": "0x080c0130",
+    "menu_wave_data": "0x080bfd04",
+    "menu_wave_icon": "0x080c00c4",
+    "menu_wave_name": "0x080bfcc8",
+    "menu_wave_name_in": "0x080c0024",
+    "product_desc": "0x080c010c",
+    "pump": "0x080bed28",
+    "put32": "0x080be920",
+    "put_number": "0x080beb2c",
+    "report_desc": "0x080bfc80",
+    "state_check": "0x080bec34",
+    "stream_reset": "0x080be948",
+    "unknown.0": "0x080c00c9",
+    "usb_connected": "0x080bec14"
+  },
+  "meter_stack_words": 192,
+  "meter_stack_site": "0x0802cd6c"
+}

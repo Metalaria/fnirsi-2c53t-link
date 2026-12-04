@@ -86,3 +86,10 @@ is the same with the reference on, 304 and 212 make 516, four more than the stac
 After flashing, the reference was on once in this session. The last byte of the stack was
 still zero at the end and the instrument went on working; what lies under that stack was
 not looked at. Until it is, PRM is better not left on.
+
+Looked at later the same day, with what it found on the unit:
+[`stock_v120_notes.md`](stock_v120_notes.md), the multimeter's task, and
+[`sessions/2026-12-04_meter_stack`](../sessions/2026-12-04_meter_stack). The difference is
+8 bytes and 204; with the reference stock does go under the stack, by 4 bytes in volts,
+where the size in the heap block's header was found overwritten; and
+`build_link_image.py --meter-stack` gives the task 768 bytes.

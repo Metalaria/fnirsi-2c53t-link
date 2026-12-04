@@ -1556,7 +1556,8 @@ def cmd_read(link: Link, args) -> int:
 # end of its stack since power-on, which is the question to ask after adding code that runs
 # in one of them.
 
-TASK_HEAP = (0x20006000, 0x2000)        # V1.2.0: every stack and control block is in here
+TASK_HEAP = (0x20006000, 0x2400)        # V1.2.0: every stack and control block is in here (the heap ends at
+                                        # 0x20008338; with --meter-stack the last control block is past 0x20008000)
 TCB_PRIORITY, TCB_STACK, TCB_NAME, TCB_NAME_LEN = 0x2C, 0x30, 0x34, 16
 HEAP_BLOCK_HEADER = 8                   # heap_4: between the end of the stack and the control block
 
