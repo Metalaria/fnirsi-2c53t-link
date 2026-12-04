@@ -1,0 +1,83 @@
+# 2026-12-04, the image with --meter-stack (0a331c8a...b3e7), flashed from the owner's Mac right after fresh_start.txt.
+# Lines starting with "#" are notes.
+
+$ fnlink.py info | head -2 && fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas_pila.bin | tail -1
+stock-link   protocol 1, patch 9
+system mode  1 (multimeter)
+MATCH    the application area of the MCU flash is exactly this image
+
+# the settings and calibration page against the dump taken just before flashing
+$ fnlink.py cal-info cal_antes_pila.bin cal_despues_pila.bin | tail -1
+SAME     the two dumps are identical
+
+$ fnlink.py tasks && fnlink.py read 0x20007830 8
+task          prio  stack at    size  in use now  deepest ever  never reached
+display          1  0x20006730  1536         556           628            908
+key              4  0x20006D98   512         140           140            372
+osc              2  0x20007000  1024         276           276            748
+fpga             3  0x20007468   512         324           324            188
+dvom_TX          2  0x200076D0   256         140           140            116
+dvom_RX          3  0x20007838   768         332           392            376
+IDLE             0  0x20007BA0   512          84            84            428
+Tmr Svc          4  0x20007E08   512         252           328            184
+bytes; 'never reached' counts the zeros left at the bottom of each stack since power-on
+20007830  00 00 00 00 08 03 00 80                          ........
+
+# by hand: DC volts, leads on nothing, PRM once
+$ fnlink.py status | grep "^meter"
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 0, HOLD off, REF on (PRM: the number is the reading less its reference)
+$ for i in 1 2 3 4 5 6 7 8 9; do fnlink.py read 0x20007830 8; fnlink.py tasks | grep dvom_RX; sleep 20; done
+# the first line the same nine times: 20007830  00 00 00 00 08 03 00 80
+# the second, in order: deepest 460, 476, 476, 476, 476, 474, 476, 474, 514 (never reached 308, 292, 292, 292, 292, 294, 292, 294, 254)
+
+# by hand: PRM again (off); a 10 kOhm resistor across the leads; right twice, to resistance; PRM once
+$ fnlink.py status | grep "^meter"
+meter        menu 3 (resistance), measuring 5 (Resistance), variant 1, screen byte 0, unit code 2, HOLD off, REF on (PRM: the number is the reading less its reference), state value -1.000 Ohm
+$ for i in 1 2 3 4 5 6 7 8 9; do fnlink.py read 0x20007830 8; fnlink.py tasks | grep dvom_RX; sleep 20; done
+# nine times the same two lines:
+20007830  00 00 00 00 08 03 00 80                          ........
+dvom_RX          3  0x20007838   768         332           514            254
+
+# by hand: PRM again (off). Here the owner switched the unit off and on by mistake.
+$ fnlink.py press generator | grep -E "^(result|mode)" && fnlink.py press scope | grep -E "^(result|mode)" && fnlink.py press meter | grep -E "^(result|mode|meter)"
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 1
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 3
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 2
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 1, screen byte 1, unit code 255, HOLD off
+
+$ fnlink.py tasks && fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas_pila.bin | tail -1
+task          prio  stack at    size  in use now  deepest ever  never reached
+display          1  0x20006730  1536         452           728            808
+key              4  0x20006D98   512         276           276            236
+osc              2  0x20007000  1024         276           608            416
+fpga             3  0x20007468   512         324           324            188
+dvom_TX          2  0x200076D0   256         140           140            116
+dvom_RX          3  0x20007838   768         332           352            416
+IDLE             0  0x20007BA0   512          84            84            428
+Tmr Svc          4  0x20007E08   512         252           283            229
+bytes; 'never reached' counts the zeros left at the bottom of each stack since power-on
+MATCH    the application area of the MCU flash is exactly this image
+$ fnlink.py cal-info cal_antes_pila.bin cal_final_pila.bin | tail -1
+SAME     the two dumps are identical
+
+# the three orders again between two readings of `tasks`, to see that they do not restart the unit
+$ fnlink.py tasks | grep -E "key|osc|dvom_RX|Tmr"
+key              4  0x20006D98   512         276           276            236
+osc              2  0x20007000  1024         276           608            416
+dvom_RX          3  0x20007838   768         332           474            294
+Tmr Svc          4  0x20007E08   512         252           320            192
+$ fnlink.py press generator | grep -E "^(result|mode)" && fnlink.py press scope | grep -E "^(result|mode)" && fnlink.py press meter | grep -E "^(result|mode)"
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 1
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 3
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 2
+$ fnlink.py tasks | grep -E "key|osc|dvom_RX|Tmr"
+key              4  0x20006D98   512         276           276            236
+osc              2  0x20007000  1024         276           680            344
+dvom_RX          3  0x20007838   768         332           474            294
+Tmr Svc          4  0x20007E08   512         252           320            192

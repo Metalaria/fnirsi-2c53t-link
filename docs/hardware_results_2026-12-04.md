@@ -93,3 +93,33 @@ Looked at later the same day, with what it found on the unit:
 8 bytes and 204; with the reference stock does go under the stack, by 4 bytes in volts,
 where the size in the heap block's header was found overwritten; and
 `build_link_image.py --meter-stack` gives the task 768 bytes.
+
+## `--meter-stack` on the unit
+
+The image of the morning with that option, one byte of difference (`0a331c8a...b3e7`, 758520
+bytes, as in
+`reference/APP_2C53T_V1.2.0_link_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack.json`),
+the unit's twenty-second update. The logs are in
+[`sessions/2026-12-04_meter_stack`](../sessions/2026-12-04_meter_stack).
+
+| | Expected | On the unit |
+|---|---|---|
+| Before flashing, from a fresh start: the header of the stack's heap block and the task's line | `08 02 00 80`; no more than 492 deep | `08 02 00 80`; 332 |
+| PRM in DC volts, leads on nothing; the state | the reference on | `REF on` |
+| The header and the line every 20 s for three minutes | the size overwritten, 511 or 512 deep | `00 00 f0 3f` and 511 at the first reading, and at the eight after it |
+| `fnlink.py verify` after flashing, and at the end | `MATCH` | `MATCH`, both times |
+| Settings and calibration page against a dump taken just before flashing | the same | `SAME     the two dumps are identical`, after flashing and at the end |
+| `fnlink.py tasks` | eight tasks; `dvom_RX` at `0x20007838` with 768 bytes; IDLE at `0x20007BA0` and `Tmr Svc` at `0x20007E08` with 512 | so |
+| The header | `08 03 00 80` | so |
+| PRM in DC volts for three minutes | the header as it is; no more than 516 deep | the header the same in nine readings; 460, 476 and at the last reading 514 deep, 254 never reached |
+| PRM in resistance, 10 kOhm on the leads, for three minutes | the header as it is; no more than 532 deep | the header the same in nine readings; 514 in all of them |
+| `press generator`, `press scope`, `press meter` | sent; modes 3, 2 and 1 | so, twice |
+
+514 is the 516 of the notes: `tasks` counts the bytes still zero at the bottom of the stack,
+and the lowest word written has zeros in its two low bytes. The 532 that the emulation gives
+for resistance was not seen: neither before the option, in the bytes under the stack, nor
+with it, in the depth.
+
+The owner switched the unit off and on by mistake after the readings in resistance, so the
+last `tasks` of the log is of a fresh start. To see that the key orders had not restarted
+it, the three orders were sent again between two readings of `tasks`: no figure went down.

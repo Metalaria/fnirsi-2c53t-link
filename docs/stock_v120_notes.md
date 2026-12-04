@@ -263,9 +263,12 @@ never reached. Later, with that line the same, the size in the header read `0x3F
 and the 12 bytes under it were zero. The owner then followed a plan with the reference on
 for three minutes in DC volts and three in resistance across 10 kOhm, reading the 24 bytes
 every 20 s (the reference's flag was not read): none changed. After the unit was switched
-off and on the size read `0x80000208` again, 520 bytes allocated. So the 4 bytes of 516
-have been seen there and the 20 of 532 have not. None of the link's code runs on that
-stack. (unit)
+off and on the size read `0x80000208` again, 520 bytes allocated. Then from a fresh start:
+the size `0x80000208` and 332 deepest; PRM in DC volts, the state reading the reference
+on; and at the first reading after it the size was `0x3FF00000` and the deepest 511, as in
+the eight readings that followed over three minutes. So the 4 bytes of 516 have been seen
+there, and what puts them there is the reference; the 20 of 532 have not been seen. None
+of the link's code runs on that stack. (unit)
 
 Stock allocates at start-up and never again: the allocator (`0x0803CC64`) is called from
 the routines that create a queue, a timer and a task, and those from the one routine that
@@ -276,7 +279,13 @@ dumps of the unit's RAM. `dvom_RX` is the last task that routine creates.
 `build_link_image.py --meter-stack` changes the 128 words it is created with to 192
 (`0x0802CD6C`, `movs r2, #0x80`): 768 bytes, 236 more than the 532. Nothing created before
 it moves; its control block, the scheduler's two tasks and theirs are 256 bytes higher, and
-712 bytes stay free. (code, emulation)
+712 bytes stay free. (code, emulation) On the unit, the same day: `tasks` listed the eight
+where the emulation has them, `dvom_RX` with 768 bytes, IDLE at `0x20007BA0` and `Tmr Svc`
+at `0x20007E08`, and the header read `0x80000308`. With the reference on in DC volts the
+deepest went to 514 in three minutes, which is the 516: the lowest word written has zeros
+in its two low bytes. The header did not change. In resistance across 10 kOhm, with the
+reference on for three minutes more, it stayed at 514: with room to show it, the 532 was
+not seen. (unit)
 
 One kind of frame makes the task set the screen's status to 4, the text `CAL` of the
 table above, and with it the menu entry `ms[0xF2D]` to 8, one past the eight of the menu

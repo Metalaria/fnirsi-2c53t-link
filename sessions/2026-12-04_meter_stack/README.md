@@ -18,3 +18,14 @@ pressed by hand. Nothing was connected to the leads but a 10 kOhm resistor, in r
 
 What it means is in [`docs/stock_v120_notes.md`](../../docs/stock_v120_notes.md), under the
 multimeter's task.
+
+Later the same day, two more logs:
+
+- [`fresh_start.txt`](fresh_start.txt): the same image, from a fresh start. The header whole
+  and 332 deep; PRM in DC volts, with the reference read on; and the size overwritten and
+  511 deep at the first reading after it.
+- [`with_meter_stack.txt`](with_meter_stack.txt): the image with `--meter-stack` flashed.
+  The eight tasks, the task with 768 bytes, 514 deep (the 516) with the reference on in DC
+  volts and no deeper in resistance, the header whole throughout.
+
+The table is in [`docs/hardware_results_2026-12-04.md`](../../docs/hardware_results_2026-12-04.md).

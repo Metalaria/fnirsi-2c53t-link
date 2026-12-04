@@ -1,0 +1,16 @@
+# 2026-12-04, the unit with patch 9 (--key-orders) as flashed that morning, on the owner's Mac.
+# Lines starting with "#" are notes. The unit switched off and on; multimeter, DC volts, leads on nothing.
+
+$ fnlink.py read 0x20007830 8 && fnlink.py tasks | grep -E "task|dvom_RX"
+20007830  00 00 00 00 08 02 00 80                          ........
+task          prio  stack at    size  in use now  deepest ever  never reached
+dvom_RX          3  0x20007838   512         332           332            180
+
+# by hand: PRM once
+$ fnlink.py status | grep "^meter"
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 0, HOLD off, REF on (PRM: the number is the reading less its reference)
+
+$ for i in 1 2 3 4 5 6 7 8 9; do fnlink.py read 0x20007830 8; fnlink.py tasks | grep dvom_RX; sleep 20; done
+# nine times the same two lines:
+20007830  00 00 00 00 00 00 f0 3f                          .......?
+dvom_RX          3  0x20007838   512         332           511              1
