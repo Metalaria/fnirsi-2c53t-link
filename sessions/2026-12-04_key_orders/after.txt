@@ -1,0 +1,33 @@
+# 2026-12-04, patch 9 with --key-orders on the unit: after flashing, and at the end of the session.
+
+$ fnlink.py info | grep -E "^(stock-link|keys)"
+stock-link   protocol 1, patch 9
+keys         a host can order one of a short list of keys, by mode (press)
+
+$ fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas.bin | tail -1
+MATCH    the application area of the MCU flash is exactly this image
+
+# the settings and calibration page against the dump taken just before flashing
+$ fnlink.py cal-info cal_antes_teclas.bin cal_despues_teclas.bin | tail -1
+SAME     the calibration table is identical in both; what differs is outside it
+
+# at the end of the session
+$ fnlink.py tasks && fnlink.py press | tail -2
+task          prio  stack at    size  in use now  deepest ever  never reached
+display          1  0x20006730  1536         548           825            711
+key              4  0x20006D98   512         276           408            104
+osc              2  0x20007000  1024         276           796            228
+fpga             3  0x20007468   512         324           348            164
+dvom_TX          2  0x200076D0   256         140           160             96
+dvom_RX          3  0x20007838   512         332           511              1
+IDLE             0  0x20007AA0   512         100           100            412
+Tmr Svc          4  0x20007D08   512         252           336            176
+bytes; 'never reached' counts the zeros left at the bottom of each stack since power-on
+last order   number 73, code 17: sent by the instrument's key scan
+sent         51 since power-on
+
+$ fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas.bin | tail -1
+MATCH    the application area of the MCU flash is exactly this image
+
+$ fnlink.py cal-info cal_antes_teclas.bin cal_final_teclas.bin | tail -1
+SAME     the calibration table is identical in both; what differs is outside it

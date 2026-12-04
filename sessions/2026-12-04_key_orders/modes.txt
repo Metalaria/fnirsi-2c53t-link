@@ -1,0 +1,52 @@
+# 2026-12-04, patch 9 with --key-orders on the unit: the generator, the oscilloscope and back. Nothing connected.
+
+$ fnlink.py press generator && fnlink.py press
+order        number 59: TRIGGER held: to the signal generator (code 19), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 1
+generator    Sine Wave (index 0), 400Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000090010000321e
+  rows       level 0 (the list of waveforms), row 0, digit 0
+mode         3 (signal generator)
+keys         menu, up, down, left, right, ok, meter, scope
+  menu       MENU
+  up         the up arrow
+  down       the down arrow
+  left       the left arrow
+  right      the right arrow
+  ok         the blue key
+  meter      MOVE held: to the multimeter
+  scope      SELECT held: to the oscilloscope
+last order   number 59, code 19: sent by the instrument's key scan
+sent         40 since power-on
+
+$ fnlink.py press down | grep -E "^(result|generator)" && fnlink.py press up | grep -E "^(result|generator)"
+result       sent by the instrument's key scan
+generator    Square Wave (index 1), 400Hz, duty 50 %, 3.0 V, byte0 1   raw 0101000090010000321e
+result       sent by the instrument's key scan
+generator    Sine Wave (index 0), 400Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000090010000321e
+
+$ fnlink.py press ok | grep rows && fnlink.py press ok | grep rows && fnlink.py press menu | grep rows && fnlink.py press menu | grep rows
+  rows       level 1 (a row chosen), row 0, digit 0
+  rows       level 2 (a row's digits being set), row 0, digit 0
+  rows       level 1 (a row chosen), row 0, digit 0
+  rows       level 0 (the list of waveforms), row 0, digit 0
+
+$ fnlink.py press scope | grep -E "^(result|mode)"
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 3
+
+$ fnlink.py press ok | grep "^result" && sleep 1 && fnlink.py press ok | grep "^result"
+result       sent by the instrument's key scan
+result       sent by the instrument's key scan
+
+$ fnlink.py press --code 3 | grep "^result"
+result       refused: not a key the image's list has for the mode the instrument is in
+
+$ fnlink.py press auto | grep "^result" ; fnlink.py press up | grep "^result"
+result       sent by the instrument's key scan
+result       refused: the instrument is in the middle of something (AUTO's sequence, a change of mode, a save, the meter chip's calibration) and would have thrown the key away
+
+$ fnlink.py press meter | grep -E "^(result|mode|meter)"
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 2
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 1, screen byte 1, unit code 255, HOLD off

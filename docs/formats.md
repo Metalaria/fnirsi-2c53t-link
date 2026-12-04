@@ -94,7 +94,7 @@ Offsets are into the 40 state bytes (add `0x20001020` for the address).
 | 16 | unit code: 1 V, 2 Ω, 3 kΩ, 4 MΩ, 5 nF, 6 µF, 9 °C, 11 mA, 12 A; `0xFF` none |
 | 18–19 | in AC V: the frequency in Hz, 16 bits, a frame behind the frame's byte 11. Stale in the other functions, and while offset 6 is not 2 whatever the function word says (below) |
 | 20 | 1 while HOLD is on |
-| 21 | 1 after PRM, the screen's `REF`: 8–11 is then the reading less the one it had at the key, which is the float at 24–27. Stock's handler and its frame handling run on RAM of the unit (9.199 V shown, PRM, the same frame again: 0.0); PRM has not been pressed on the unit with the link logging |
+| 21 | 1 after PRM, the screen's `REF`: 8–11 is then the reading less the one it had at the key, which is the float at 24–27. Stock's handler and its frame handling run on RAM of the unit (9.199 V shown, PRM, the same frame again: 0.0). On the unit, with 1.5064 V in DC volts: this byte 1, the unit code (16) from 1 to 0, and the screen in mV, between -0.1000 and -0.3000; PRM again and this byte is 0 (2026-12-04) |
 | 32–35, 36–39 | the MAX and MEAN boxes of the screen, as floats. MEAN is (MAX + MIN) / 2, not an average |
 
 The MIN box is the next float, at offset 40: outside the 40 bytes the link sends (read it
