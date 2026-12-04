@@ -601,6 +601,14 @@ its own takes it from there. (code)
   event it sends the code from `[sp, #10]` at `0x08040504`, by `0x08041CF0(queue, item,
   ticks)` with no wait; with two or more in one scan it sends nothing. Run in emulation,
   a key down for five scans sends its code once, at its release. (code, emulation)
+  On the unit (2026-12-04, `sessions/2026-12-04_held_key_scope_frequency`), MENU held twice with those bytes read about
+  every 2 ms: `0x20002D57` has bit 1, MENU's bit 9 of the word, while the key is down;
+  `0x20002D61`, the tenth byte from `0x20002D58`, counts its scans, 10.0 ms each; and the
+  click's counter `0x20002D67` is first read non-zero together with the count at 71, 700
+  and 701 ms after the count's first reading, and reads 1 to 10 over the next 100 ms and
+  then 0. The count went on to 108 and to 164, until the key was let go, and the click's
+  counter did not start again. No other of the eighteen bytes changed. So on the unit a
+  key is held at the 70 scans of the code, 0.7 s, and is held once. (unit)
 - The queue, at the handle (`0x200063B0` on the unit): the number of tasks waiting to
   receive at `+0x24`, the items waiting at `+0x38`, its length, 15, at `+0x3C`, and the
   size of an item, 1, at `+0x40`. With no key in course: one task waiting, no item. (unit,

@@ -1,0 +1,36 @@
+# 2026-12-04, the unit on the owner's Mac. Lines starting with "#" are notes.
+# The generator's red clip to the hook of CH1's probe with a jumper wire; its black clip on nothing. Sine, 3.0 V.
+# The generator had been left at 120 Hz. By hand: the up arrow, once before each of these, until the wave fits.
+
+$ fnlink.py status | grep -E "^scope|CH1 shown" | cut -c1-120
+scope        RUN, 20ms/div, CH1 20mV/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 01
+  CH1 shown   120Hz, period 8.33ms, duty +6.64 % / -93.36 %, width +554us / -7.78ms, Vmax 43.2mV, Vmin 10.4mV, Vpp 32.8m
+scope        RUN, 20ms/div, CH1 50mV/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 01
+  CH1 shown   120Hz, period 8.33ms, duty +2.99 % / -97.01 %, width +249us / -8.08ms, Vmax 108mV, Vmin 8mV, Vpp 100mV, Am
+scope        RUN, 20ms/div, CH1 100mV/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0
+  CH1 shown   120Hz, period 8.33ms, duty +3.32 % / -96.68 %, width +277us / -8.06ms, Vmax 108mV, Vmin 12mV, Vpp 96mV, Am
+scope        RUN, 20ms/div, CH1 200mV/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0
+  CH1 shown   120Hz, period 8.33ms, duty +2.65 % / -97.35 %, width +221us / -8.11ms, Vmax 432mV, Vmin 0V, Vpp 432mV, Amp
+scope        RUN, 20ms/div, CH1 500mV/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0
+  CH1 shown   125Hz, period 8ms, duty +70.00 % / -30.00 %, width +5.6ms / -2.4ms, Vmax 1.08V, Vmin -20mV, Vpp 1.1V, Amp
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0101
+  CH1 shown   125Hz, period 8ms, duty +60.00 % / -40.00 %, width +4.8ms / -3.2ms, Vmax 2.16V, Vmin 0V, Vpp 2.16V, Amp 1.
+scope        RUN, 20ms/div, CH1 2V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0101
+  CH1 shown   125Hz, period 8ms, duty +50.00 % / -50.00 %, width +4ms / -4ms, Vmax 2.96V, Vmin -80mV, Vpp 3.04V, Amp 2.1
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 0101
+  CH1 shown   125Hz, period 8ms, duty +50.00 % / -50.00 %, width +4ms / -4ms, Vmax 3V, Vmin -200mV, Vpp 3.2V, Amp 3V, Vr
+
+$ for f in 96 100 104 109 114 120; do fnlink.py freq $f | head -1; sleep 4; fnlink.py status | grep "CH1 shown" | cut -c1-120; done
+generator    96 Hz (it had 120): divider 12499, period 1, which a clock of 240 MHz makes 96 Hz
+  CH1 shown   96Hz, period 10.4ms, duty +46.15 % / -53.85 %, width +4.8ms / -5.6ms, Vmax 3V, Vmin 0V, Vpp 3V, Amp 1.8V,
+generator    100 Hz (it had 96): divider 11999, period 1, which a clock of 240 MHz makes 100 Hz
+  CH1 shown   104Hz, period 9.6ms, duty +41.66 % / -58.34 %, width +4ms / -5.6ms, Vmax 3V, Vmin -200mV, Vpp 3.2V, Amp 3V
+generator    104 Hz (it had 100): divider 11537, period 1, which a clock of 240 MHz makes 104.004 Hz
+  CH1 shown   104Hz, period 9.6ms, duty +41.66 % / -58.34 %, width +4ms / -5.6ms, Vmax 3V, Vmin -200mV, Vpp 3.2V, Amp 3V
+generator    109 Hz (it had 104): divider 11008, period 1, which a clock of 240 MHz makes 109.002 Hz
+  CH1 shown   113Hz, period 8.8ms, duty +45.45 % / -54.55 %, width +4ms / -4.8ms, Vmax 3V, Vmin -200mV, Vpp 3.2V, Amp 3V
+generator    114 Hz (it had 109): divider 10525, period 1, which a clock of 240 MHz makes 114.003 Hz
+  CH1 shown   113Hz, period 8.8ms, duty +45.45 % / -54.55 %, width +4ms / -4.8ms, Vmax 3V, Vmin -200mV, Vpp 3.2V, Amp 3V
+generator    120 Hz (it had 114): divider 9999, period 1, which a clock of 240 MHz makes 120 Hz
+  CH1 shown   113Hz, period 8.8ms, duty +45.45 % / -54.55 %, width +4ms / -4.8ms, Vmax 3V, Vmin 0V, Vpp 3V, Amp 3V, Vrms
+# the scope line was the same in the six: RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1

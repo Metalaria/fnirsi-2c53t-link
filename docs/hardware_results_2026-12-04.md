@@ -123,3 +123,17 @@ with it, in the depth.
 The owner switched the unit off and on by mistake after the readings in resistance, so the
 last `tasks` of the log is of a fresh start. To see that the key orders had not restarted
 it, the three orders were sent again between two readings of `tasks`: no figure went down.
+
+## A held key, timed, and the oscilloscope's frequency at 20 ms per division
+
+Two readings more that day, of stock alone; the logs are in
+[`sessions/2026-12-04_held_key_scope_frequency`](../sessions/2026-12-04_held_key_scope_frequency).
+
+| | Expected | On the unit |
+|---|---|---|
+| MENU held, the key scan's bytes read every 2 ms | a count of scans of 10 ms; the held key at 70 (code) | one count every 10.0 ms; the click's counter non-zero from the reading with the count at 71, 700 and 701 ms after the first count, in two holds |
+| The same, after it | not known | the count goes on while the key is down (to 108 and 164) and the click does not start again |
+| The generator on CH1 at 20 ms per division, six frequencies from 96 to 120 Hz: the frequency stock shows | one of 1250 / n Hz, a period in whole samples of 0.8 ms: 96, 104, 113 or 125 | 96 at 96 Hz, 104 at 100 and 104, 113 at 109, 114 and 120; and 125 at 120 a moment before. Never 100, 109 or 120 |
+
+The 104 Hz for 100 Hz of 2026-11-25 is this: twelve samples for a period of twelve and a
+half. It is how fine the figure can be at that time base and not a miscount.
