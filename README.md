@@ -24,7 +24,7 @@ that can stream what it measures.
 | The generator at 1 Hz (`--generator-1hz`): stock plays 2.2 Hz there | yes: 1.0000 Hz on a second meter |
 | The generator's screen shows the frequency played where it is not the one set (`--generator-real-frequency`) | yes: `4 124`, `697.3` and `35 294` for 4116, 697 and 35000 Hz, stock's `01 000` at 1000 Hz and `04 116` while the digits are being set |
 | The AC V screen marks a frequency it does not have, or one from 1 kHz up (`--meter-ac-note`) | yes: `1696 Hz` in orange, `? Hz` at 0.9611 V with 2643 Hz on a second meter, `400 Hz` and `49 Hz` as stock's |
-| Key orders (patch 9, `--key-orders`): a host has stock's own key scan send one of a short list of keys | in emulation |
+| Key orders (patch 9, `--key-orders`): a host has stock's own key scan send one of a short list of keys | yes: 51 keys sent in the multimeter, the generator and the oscilloscope. With 1.5 V DC or 1.05 V AC on the leads, a held reading or a relative one, the keys that leave the multimeter's voltage entry were refused in all eleven orders of them |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -110,7 +110,13 @@ keys played 1.0000 Hz. One thing did not work: the link was lost when CH1 put a 
 A panel of the oscilloscope is mode 9, not 5, in four stores of the code that the first
 reading of it had missed.
 
-**Patch 8 is on the unit now** (2026-12-03, `bd325d14…fe31`, its nineteenth update: the
+**Patch 9 is on the unit now** (2026-12-04, `e80e9b9a…809e`, its twenty-first update: the
+flash reads back as built and the calibration table is unchanged), with `--key-orders` and
+every option the image before it had. What the key orders did there, and what they
+refused, is in [`docs/hardware_results_2026-12-04.md`](docs/hardware_results_2026-12-04.md)
+and under "Key orders" below.
+
+**Patch 8 went on the unit the day before** (2026-12-03, `bd325d14…fe31`, its nineteenth update: the
 flash reads back as built and the calibration table is unchanged). It is patch 7 with mode
 9 among those the link stays in for a host that asks, and nothing else: eight more bytes of
 code in the cave, the same hooks, and stock changed in the same places (in an image with
@@ -379,6 +385,21 @@ of the list in random order never reached the routine that saves, the one that p
 flash, the calibration or a mode off the list. On the same RAM, stock's frame handler
 with the reference of PRM on turns 9.199 V on the leads into 0.000 on the screen, which
 is why a relative reading is no look.
+
+On the unit (2026-12-04, [`docs/hardware_results_2026-12-04.md`](docs/hardware_results_2026-12-04.md)):
+73 orders, 51 keys sent, in the three modes and from each to the next. In the multimeter
+the blue key, MOVE and the arrows round the menu; `fnlink.py press right` with the leads on
+nothing made the two looks and went to continuity. With the
+generator's sine on the leads (1.5 V in DC volts, 1.05 V in AC volts) nothing left the
+voltage entry, by name or by code. Nor with one of the two taken away: at 10 kHz, where AC
+volts read 0.05 V, the look in AC was made and the one in DC was not; through a capacitor,
+where DC volts read 0.0006 V and AC volts 1.0533 V, the look in DC was made and the one in
+AC was not, three times of three. Nor with HOLD on, nor with the reference of PRM, which on
+the unit turned 1.5064 V into a few tenths of a millivolt. Left in the temperature entry
+was refused. A key held down on the keyboard made an order wait and drop; a key ordered
+right after AUTO in the oscilloscope was refused as busy. The flash read back as built
+afterwards and the calibration table was the one from before. The timer task, where this
+code runs, had 176 bytes of its 512 never reached at the end, 184 before.
 
 **The list of languages (`--language-menu`, optional, instead of `--languages`).** Settings >
 Language shows the eight languages as eight entries, four to a page: 中文, English, Русский,

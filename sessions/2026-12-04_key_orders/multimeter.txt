@@ -1,0 +1,258 @@
+# 2026-12-04, patch 9 with --key-orders on the unit: key orders in the multimeter.
+# Lines starting with "#" are the owner's notes or what was done by hand. Orders are numbered by the image;
+# a number missing here is the MOVE the tool sent between two looks, or a command not kept.
+
+# leads plugged in, on nothing; the multimeter entered by hand (MOVE held), so in Automatic
+$ fnlink.py press
+mode         1 (multimeter)
+keys         auto, move, left, right, ok, scope, generator
+  auto       AUTO
+  move       MOVE
+  left       the left arrow
+  right      the right arrow
+  ok         the blue key
+  scope      SELECT held: to the oscilloscope
+  generator  TRIGGER held: to the signal generator
+looks        none: the multimeter is not in its voltage entry
+last order   none since power-on
+sent         0 since power-on
+
+$ fnlink.py press ok
+order        number 1: the blue key (code 15), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 0, screen byte 1, unit code 255, HOLD on
+
+$ fnlink.py press ok
+order        number 2: the blue key (code 15), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 0, screen byte 1, unit code 255, HOLD off
+
+$ fnlink.py press --code 22
+order        number 3: by its number, whatever the tool's list says (code 22), in mode 1 (multimeter)
+result       refused: not a key the image's list has for the mode the instrument is in
+looks        none: the multimeter is not in its voltage entry
+
+$ fnlink.py press right
+order        number 4: the right arrow (code 14), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 1, unit code 0, HOLD off
+
+$ fnlink.py press --code 14
+order        number 5: by its number, whatever the tool's list says (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+looks        DC counts for 4.0 s more, AC not made; now in DC volts, under 1 V for 1.50 s with 24 frames
+
+# a crocodile lead hanging from each lead, their other ends on nothing
+$ fnlink.py press right
+order        number 6: the right arrow (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC counts for 4.0 s more, AC not made; now in DC volts, under 1 V for 1.50 s with 49 frames
+look         DC volts: under 1 V
+look         AC volts: under 1 V
+order        number 8: the right arrow (code 14), again
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 2 (continuity and diode), measuring 3 (Continuity), variant 2, screen byte 0, unit code 3, HOLD off, state value 0.4012 kOhm
+
+$ fnlink.py press left
+order        number 9: the left arrow (code 13), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 3, unit code 1, HOLD off
+
+$ fnlink.py press ok && fnlink.py press right
+order        number 10: the blue key (code 15), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD on, state value -0.0062 V
+order        number 11: the right arrow (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC counts for 2.7 s more, AC not made; now in DC volts, under 1 V for 0.00 s with 0 frames
+look         no look can be made (HOLD is on: the screen is not a reading): nothing was sent
+
+$ fnlink.py press ok
+order        number 12: the blue key (code 15), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value -0.0102 V
+
+# leads on nothing
+$ fnlink.py press right
+order        number 13: the right arrow (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC counts for 4.0 s more, AC not made; now in DC volts, under 1 V for 1.50 s with 255 frames
+look         DC volts: under 1 V
+look         AC volts: under 1 V
+order        number 15: the right arrow (code 14), again
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 2 (continuity and diode), measuring 3 (Continuity), variant 2, screen byte 2, unit code 2, HOLD off, state value OL Ohm
+
+# round the menu with right, and one left in resistance
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 3 (resistance), measuring 5 (Resistance), variant 1, screen byte 3, unit code 4, HOLD off
+$ fnlink.py press left
+order        number 17: the left arrow (code 13), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 2 (continuity and diode), measuring 3 (Continuity), variant 2, screen byte 2, unit code 2, HOLD off, state value OL Ohm
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 3 (resistance), measuring 5 (Resistance), variant 1, screen byte 3, unit code 4, HOLD off
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 4 (capacitance), measuring 6 (Capacitance), variant 1, screen byte 0, unit code 5, HOLD off, state value 0.25 nF
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 5 (temperature), measuring 7 (Temperature), variant 1, screen byte 0, unit code 9, HOLD off, state value 0.000 degC
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 6 (small current), measuring 8 (Small DC current), variant 1, screen byte 0, unit code 10, HOLD off
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 7 (large current), measuring 10 (Large DC current), variant 1, screen byte 0, unit code 11, HOLD off, state value -0.009 mA
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 0, screen byte 1, unit code 255, HOLD off
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 3, unit code 1, HOLD off
+
+# (orders 25 to 28 were not kept)
+
+# by hand: CH2 held down, and kept down for three seconds more
+$ fnlink.py press ok
+order        number 29: the blue key (code 15), in mode 1 (multimeter)
+result       dropped: the keyboard was in use, or the key task busy, for a second
+looks        none: the multimeter is not in its voltage entry
+
+# the generator's red clip on the red lead and its black clip on the black lead: a full-scale sine of 3.0 V
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 3, unit code 1, HOLD off
+$ fnlink.py freq 400 && fnlink.py status | grep -E "^(generator|meter)"
+generator    400 Hz (it had 400): divider 2999, period 1, which a clock of 240 MHz makes 400 Hz
+screen       the instrument's own screen keeps the number it drew last until it draws the generator again
+generator    Sine Wave (index 0), 400Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000090010000321e
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 1.5065 V
+
+$ fnlink.py press right
+order        number 31: the right arrow (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC not made, AC not made; now in DC volts, under 1 V for 0.00 s with 0 frames
+look         in DC volts the multimeter does not stay under 1 V for 1.5 s: nothing was sent
+
+$ fnlink.py press --code 14 | grep "^result" && fnlink.py press --code 13 | grep "^result" && fnlink.py press --code 2 | grep "^result"
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+
+# the same sine at 10 kHz: 1.5 V of DC that AC volts do not show
+$ fnlink.py freq 10000 && fnlink.py press move | grep -E "^(result|meter)"
+generator    10000 Hz (it had 400): divider 119, period 1, which a clock of 240 MHz makes 10000 Hz
+screen       the instrument's own screen keeps the number it drew last until it draws the generator again
+result       sent by the instrument's key scan
+meter        menu 1 (voltage), measuring 2 (AC Voltage), variant 2, screen byte 3, unit code 1, HOLD off
+# owner: the screen is in AC volts and shows "? Hz" and 0.0514 V
+
+$ fnlink.py press right
+order        number 36: the right arrow (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC not made, AC counts for 4.0 s more; now in AC volts, under 1 V for 1.50 s with 10 frames
+look         AC volts: under 1 V
+look         in DC volts the multimeter does not stay under 1 V for 1.5 s: nothing more was sent, and it is left in DC volts
+
+$ fnlink.py freq 400
+generator    400 Hz (it had 10000): divider 2999, period 1, which a clock of 240 MHz makes 400 Hz
+screen       the instrument's own screen keeps the number it drew last until it draws the generator again
+
+# by hand: PRM once, in DC volts with 1.5 V on the leads
+$ fnlink.py press right
+order        number 38: the right arrow (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC not made, AC not made; now in DC volts, under 1 V for 0.00 s with 0 frames
+look         no look can be made (the reference of PRM is on: the screen is the reading less another, not what is on the leads): nothing was sent
+$ fnlink.py press --code 14 | grep "^result"
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+# by hand: PRM again
+$ fnlink.py read 0x20001034 2
+20001034  00 00                                            ..
+
+# on a breadboard: the generator's red clip to the + of a 1 uF electrolytic capacitor, its - to the red lead
+# and to one end of 100 kOhm; the other end of the 100 kOhm, the black lead and the generator's black clip
+# together. The same sine of 3.0 V at 400 Hz: AC volts that DC volts do not show.
+$ fnlink.py freq 400 && fnlink.py status | grep -E "^(generator|meter)"
+generator    400 Hz (it had 400): divider 2999, period 1, which a clock of 240 MHz makes 400 Hz
+screen       the instrument's own screen keeps the number it drew last until it draws the generator again
+generator    Sine Wave (index 0), 400Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000090010000321e
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0008 V
+# owner: it shows 0.0006 V
+
+$ fnlink.py press move
+order        number 40: MOVE (code 4), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 2 (AC Voltage), variant 2, screen byte 0, unit code 1, HOLD off, state value 0.0006 V
+# owner: it shows 400 Hz and 1.0533 V
+
+$ fnlink.py press right
+order        number 41: the right arrow (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC not made, AC not made; now in AC volts, under 1 V for 0.00 s with 0 frames
+look         in AC volts the multimeter does not stay under 1 V for 1.5 s: nothing was sent
+
+$ fnlink.py press move | grep "^result" && fnlink.py press right | grep -E "^(look|result)"
+result       sent by the instrument's key scan
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC not made, AC not made; now in DC volts, under 1 V for 0.00 s with 0 frames
+look         DC volts: under 1 V
+look         in AC volts the multimeter does not stay under 1 V for 1.5 s: nothing more was sent, and it is left in AC volts
+
+$ fnlink.py press move | grep "^result" && fnlink.py press right | grep -E "^(look|result)"
+result       sent by the instrument's key scan
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC not made, AC not made; now in DC volts, under 1 V for 0.00 s with 0 frames
+look         DC volts: under 1 V
+look         in AC volts the multimeter does not stay under 1 V for 1.5 s: nothing more was sent, and it is left in AC volts
+
+# the leads taken off the breadboard, on nothing
+$ fnlink.py press auto
+order        number 48: AUTO (code 2), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC not made, AC counts for 1.4 s more; now in AC volts, under 1 V for 0.00 s with 0 frames
+look         AC volts: under 1 V
+look         DC volts: under 1 V
+look         DC volts: under 1 V
+look         AC volts: under 1 V
+order        number 51: AUTO (code 2), again
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 0, screen byte 1, unit code 255, HOLD off
+
+# from Automatic back round to temperature, and left there
+$ fnlink.py press left | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 7 (large current), measuring 10 (Large DC current), variant 1, screen byte 1, unit code 11, HOLD off
+$ fnlink.py press left | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 6 (small current), measuring 8 (Small DC current), variant 1, screen byte 0, unit code 11, HOLD off, state value 0.000 mA
+$ fnlink.py press left | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 5 (temperature), measuring 7 (Temperature), variant 1, screen byte 0, unit code 10, HOLD off
+$ fnlink.py press left
+order        number 55: the left arrow (code 13), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+looks        none: the multimeter is not in its voltage entry
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 6 (small current), measuring 8 (Small DC current), variant 1, screen byte 0, unit code 10, HOLD off
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 7 (large current), measuring 10 (Large DC current), variant 1, screen byte 0, unit code 11, HOLD off, state value -0.007 mA
+$ fnlink.py press right | grep -E "^(result|meter)"
+result       sent by the instrument's key scan
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 0, screen byte 1, unit code 255, HOLD off

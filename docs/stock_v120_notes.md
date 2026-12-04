@@ -220,8 +220,22 @@ PRM in the multimeter is a reference (the screen's `REF`): its handler sets `ms[
 goes back to 0. With it on, the task's frame handling leaves in `ms[0xF30]` the reading
 less the reference (`0x080098F2` reads the flag and the reference): on RAM of the unit
 showing 9.199 V DC, PRM and then the same frame again left 0.0. (code, emulation on the
-unit's RAM; not pressed on the unit) A screen at zero with `ms[0xF3D]` set says nothing of
-the voltage on the leads.
+unit's RAM) On the unit, with 1.5064 V on the leads in DC volts, PRM put `ms[0xF3D]` to 1,
+the unit code `ms[0xF38]` from 1 to 0 and the screen to mV, reading between -0.1000 and
+-0.3000; PRM again put `ms[0xF3D]` back to 0 and the screen to 1.5064 V. (unit,
+2026-12-04) A screen at zero with `ms[0xF3D]` set says nothing of the voltage on the
+leads.
+
+The task's stack is the tightest of stock's. One frame takes the task 280 bytes deep, and
+304 with the reference on, when `0x080098F2` adds a calculation in double precision
+(emulation on the unit's RAM, from the task's entry to the lowest the stack pointer
+goes). `fnlink.py tasks` read 491 of the 512 as the deepest ever on 2026-11-24 and 492 on
+2026-12-04, the second before PRM was pressed that day; and 511 at the end of a session
+after it in which the reference had been on once. 492 is 212 more than the 280: an
+interrupt and a change of task leave their registers on the stack of the task they take
+the processor from, and that difference has not been taken apart. If it is the same with
+the reference on, 304 and 212 are 516, four more than there are. None of the link's code
+runs on that stack. What stock keeps under it has not been looked at. (emulation, unit)
 
 One kind of frame makes the task set the screen's status to 4, the text `CAL` of the
 table above, and with it the menu entry `ms[0xF2D]` to 8, one past the eight of the menu
@@ -548,7 +562,10 @@ its own takes it from there. (code)
   RAM read from the unit: 13 took the multimeter's entry from 1 to 0 and 14 from 1 to 2,
   12 the generator's row from 0 to 1, and 11 and 12 the oscilloscope's trigger level one
   up and one down. (code, emulation on the unit's RAM)
-- What the held keys do, from the same runs; none but MENU has been held on the unit.
+- What the held keys do, from the same runs. On the unit MENU had been held before; MOVE,
+  SELECT and TRIGGER were held by hand on 2026-12-04 and the mode read 1, 2 and 3 after
+  them, the multimeter in Automatic; the same three ordered by USB did the same. The rest
+  have not been held on the unit.
   MOVE: to the multimeter (mode 1) from the oscilloscope and the generator. SELECT: to the
   oscilloscope (2) from the other two. TRIGGER: to the generator (3) from the other two.
   MENU: the screen of the modes (0). AUTO, in the oscilloscope: `ms[0x30]` to 1, the

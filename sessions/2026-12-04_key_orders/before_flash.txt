@@ -1,0 +1,56 @@
+# 2026-12-04, before flashing: the image of 2026-12-03 (patch 8), read with the tool of patch 9.
+# Lines starting with "#" are the owner's notes or what was done by hand.
+
+$ fnlink.py info | head -2
+stock-link   protocol 1, patch 8
+system mode  1 (multimeter)
+
+$ fnlink.py tasks
+task          prio  stack at    size  in use now  deepest ever  never reached
+display          1  0x20006730  1536         276           828            708
+key              4  0x20006D98   512         140           140            372
+osc              2  0x20007000  1024         276           276            748
+fpga             3  0x20007468   512         324           324            188
+dvom_TX          2  0x200076D0   256         140           140            116
+dvom_RX          3  0x20007838   512         356           492             20
+IDLE             0  0x20007AA0   512          84            84            428
+Tmr Svc          4  0x20007D08   512         252           328            184
+bytes; 'never reached' counts the zeros left at the bottom of each stack since power-on
+
+# the key queue, no key touched: its handle, the tasks waiting to receive, and messages, length, item size
+$ fnlink.py read 0x20002D70 4
+20002D70  b0 63 00 20                                      .c.
+$ fnlink.py read 0x200063D4 4
+200063D4  01 00 00 00                                      ....
+$ fnlink.py read 0x200063E8 12
+200063E8  00 00 00 00 0f 00 00 00 01 00 00 00              ............
+
+# by hand, in the oscilloscope: MOVE held for a second
+$ fnlink.py info | sed -n 2p
+system mode  1 (multimeter)
+# owner: it goes to the multimeter, in Automatic
+# by hand: SELECT held for a second
+$ fnlink.py info | sed -n 2p
+system mode  2 (oscilloscope)
+# by hand: TRIGGER held for a second
+$ fnlink.py info | sed -n 2p
+system mode  3 (signal generator)
+
+# the generator's clips on the multimeter's leads, a full-scale sine of 3.0 V at 400 Hz; multimeter in DC volts
+# (run once before this with the generator on "USB Wave (index 17)", where it had been left; set to the sine by hand)
+$ fnlink.py freq 400 && fnlink.py status | grep -E "^(generator|meter)"
+generator    400 Hz (it had 400): divider 2999, period 1, which a clock of 240 MHz makes 400 Hz
+screen       the instrument's own screen keeps the number it drew last until it draws the generator again
+generator    Sine Wave (index 0), 400Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000090010000321e
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 1.5064 V
+
+# by hand: PRM once
+$ fnlink.py read 0x20001034 2 && fnlink.py status | grep "^meter"
+20001034  00 01                                            ..
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 0, HOLD off, REF on (PRM: the number is the reading less its reference)
+# owner: the multimeter stays in DC volts but the unit changes to mV; the reading is between -0.1000 mV and -0.3000 mV
+
+# by hand: PRM again
+$ fnlink.py read 0x20001034 2
+20001034  00 00                                            ..
+# owner: the screen reads 1.5064 V
