@@ -681,7 +681,7 @@ def run(cmd: list[str]) -> str:
 
 
 def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), langmenu=False, gen1hz=False,
-               keys=False) -> tuple[bytes, dict[str, int]]:
+               keys=False, gate=()) -> tuple[bytes, dict[str, int]]:
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         defs = ["-DLINK_USB_VID=%#x" % vid, "-DLINK_USB_PID=%#x" % pid]
@@ -691,6 +691,7 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
             defs += ["-DLINK_AC_NOTE"]
         if keys:
             defs += ["-DLINK_KEYS"]
+        defs += ["-D" + name for name in gate]           # LINK_CAL_TWICE, LINK_BOXES: in the key orders' hook
         if menu:
             (t / "menu_waves.h").write_text(menu_header(menu))
             defs += ["-DLINK_MENU", "-I", str(t)]
@@ -713,7 +714,7 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
                  "-c", str(HERE / "gen.S"), "-o", str(t / "gen.o")])
             objects.append(str(t / "gen.o"))
         if keys:                                        # ... and the key orders
-            run([tools["gcc"], *CFLAGS, "-c", str(HERE / "keys.S"), "-o", str(t / "keys.o")])
+            run([tools["gcc"], *CFLAGS, *(["-DLINK_GATE"] if gate else []), "-c", str(HERE / "keys.S"), "-o", str(t / "keys.o")])
             objects.append(str(t / "keys.o"))
         run([tools["ld"], "-T", str(HERE / "cave.ld"), "--gc-sections", "-o", str(t / "cave.elf"), *objects])
         run([tools["objcopy"], "-O", "binary", str(t / "cave.elf"), str(t / "cave.bin")])
@@ -737,7 +738,7 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
     if gen1hz:
         needed += [GEN1HZ_HOOK[2]]
     if keys:
-        needed += [KEY_HOOK[2], "link_stub_key_resume", "link_key_scan"]
+        needed += [KEY_HOOK[2], "link_stub_key_resume", "link_key_scan"] + (["link_key_gate"] if gate else [])
         at = syms.get("link_stub_key_resume", 0) - CAVE_ADDR
         if not 0 <= at <= len(cave) - 4 or cave[at:at + 4] != bytes.fromhex("aff30080"):
             raise BuildError("link_stub_key_resume is not the nop.w placeholder")
@@ -888,6 +889,12 @@ def main() -> int:
     ap.add_argument("--generator-1hz", action="store_true",
                     help="make the generator give 1 Hz when set to 1 Hz (stock gives 2.2 Hz: the timer's divider does not "
                          "fit its 16 bits); changes 6 more bytes of stock, in the routine that programs the timer")
+    ap.add_argument("--calibration-twice", action="store_true",
+                    help="with --key-orders: AUTO held, which starts the oscilloscope's calibration, does it only "
+                         "when held a second time within 3 s (the calibration rewrites the tables stock saves)")
+    ap.add_argument("--boxes-reset", action="store_true",
+                    help="with --key-orders: SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so "
+                         "does `fnlink.py boxes`")
     ap.add_argument("--meter-stack", action="store_true",
                     help="give stock's dvom_RX task 768 bytes of stack where it has 512: with the reference of PRM on, "
                          "stock goes under its own stack (one byte of an instruction; no code)")
@@ -933,6 +940,9 @@ def main() -> int:
         calls = calls + ACNOTE_CALLS
     langmenu = args.language_menu
     try:
+        gate = (("LINK_CAL_TWICE",) if args.calibration_twice else ()) + (("LINK_BOXES",) if args.boxes_reset else ())
+        if gate and not args.key_orders:
+            raise BuildError("--calibration-twice and --boxes-reset stand in the hook of --key-orders: give it too")
         if langmenu and args.languages:
             raise BuildError("--language-menu and --languages are two ways of choosing the language: give one")
         menu = parse_menu(args.menu_wave, args.menu_usb_wave)
@@ -942,7 +952,7 @@ def main() -> int:
         if args.menu_names and not menu:
             raise BuildError("--menu-names without --menu-wave or --menu-usb-wave: there is no entry to name")
         parse_menu_names(args.menu_names, menu, stock)
-        cave, syms = build_cave(find_tools(), args.vid, args.pid, calls, menu, langmenu, gen1hz, args.key_orders)
+        cave, syms = build_cave(find_tools(), args.vid, args.pid, calls, menu, langmenu, gen1hz, args.key_orders, gate)
         cave = place_texts(cave, texts)
         if len(cave) > CAVE_MAX:
             raise BuildError("cave of %d bytes with the texts: the limit is %d" % (len(cave), CAVE_MAX))
@@ -979,6 +989,10 @@ def main() -> int:
         "usb_vid_pid": "%04x:%04x" % (args.vid, args.pid),
         "symbols": {k: "%#010x" % v for k, v in sorted(syms.items())},
     }
+    if args.calibration_twice:                  # each only when asked for, as below
+        manifest["calibration_twice"] = True
+    if args.boxes_reset:
+        manifest["boxes_reset"] = True
     if args.meter_stack:                        # only then, so that an image without it has the manifest it had
         manifest["meter_stack_words"] = METER_STACK[2]
         manifest["meter_stack_site"] = "%#010x" % METER_STACK[0]
@@ -989,6 +1003,10 @@ def main() -> int:
     if args.key_orders:
         print("keys    %#010x in stock's key scan; the list: %s" % (KEY_HOOK[0], "; ".join(
             "mode %d: %s" % (mode, " ".join(KEY_NAMES[c] for c in codes)) for mode, codes in sorted(KEY_LIST.items()))))
+    if args.calibration_twice:
+        print("keys    AUTO held starts the calibration only when held a second time within 3 s")
+    if args.boxes_reset:
+        print("keys    SAVE in the multimeter empties the MAX, MEAN and MIN boxes")
     if args.meter_stack:
         print("meter   %#010x: the dvom_RX task is created with %d words of stack (%d bytes; stock, %d)" % (
             METER_STACK[0], METER_STACK[2], 4 * METER_STACK[2], 4 * METER_STACK[1]))

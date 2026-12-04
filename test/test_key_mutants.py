@@ -12,7 +12,12 @@ and is a condition nothing tests: this script then exits with 1.
     python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin [--jobs 2] [name ...]
 
 It needs what the builder and test_link_emu.py need (arm-none-eabi-gcc, unicorn), builds
-and runs once per mutant, and takes about a quarter of an hour on two cores.
+and runs once per mutant, and takes about half an hour on two cores.
+
+GATE_MUTANTS are the same for --calibration-twice and --boxes-reset: built with --key-orders
+and those two, after the code as it is built the same way. A window of the calibration's
+second moved by less than a scan, 3001 ticks for 3000, is not among them: the scans these
+tests run are 10 ticks apart.
 
 Changes that are not in the list because no test can tell them from the code as it is:
   - taking `physical != 0u` out of the scan's wait: a key in the scan has already put the
@@ -204,8 +209,8 @@ MUTANTS = [
      '    default:\n        return 0u;\n    }\n}\n\n/* What the multimeter',
      '    default:\n        return KEY_BIT(KEY_MENU);\n    }\n}\n\n/* What the multimeter', 'link.c'),
     ('scan: no magic asked',
-     'uint32_t link_key_scan(uint32_t physical) {\n    uint32_t code, queue, reason;\n\n    if (S->magic != LINK_MAGIC) {',
-     'uint32_t link_key_scan(uint32_t physical) {\n    uint32_t code, queue, reason;\n\n    if (0) {', 'link.c'),
+     '    uint32_t code, queue, reason;\n\n    if (S->magic != LINK_MAGIC) {',
+     '    uint32_t code, queue, reason;\n\n    if (0) {', 'link.c'),
     ('scan: complement not checked',
      'if (((code ^ S->key_check) & 0xFFu) != 0xFFu || UDEV_CLASS',
      'if (UDEV_CLASS', 'link.c'),
@@ -273,8 +278,59 @@ MUTANTS = [
      '    strb.w  r0, [sp, #(10 + 24)]',
      '    strb.w  r0, [sp, #(11 + 24)]', 'keys.S'),
     ('stub: r12 not put back',
-     '    push    {r0, r1, r2, r3, r12, lr}\n    bl      link_key_scan\n    strb.w  r0, [sp, #(10 + 24)]\n    add     sp, #4\n    pop     {r1, r2, r3, r12, lr}',
-     '    push    {r0, r1, r2, r3, r4, lr}\n    bl      link_key_scan\n    strb.w  r0, [sp, #(10 + 24)]\n    add     sp, #4\n    pop     {r1, r2, r3, r4, lr}', 'keys.S'),
+     '    push    {r0, r1, r2, r3, r12, lr}\n    bl      link_key_scan\n',
+     '    push    {r0, r1, r2, r3, r4, lr}\n    bl      link_key_scan\n#define r12 r4\n', 'keys.S'),
+]
+
+
+# The same for --calibration-twice and --boxes-reset, which are built with those two options.
+GATE = ("--calibration-twice", "--boxes-reset")
+GATE_MUTANTS = [
+    ('gate, calibration: the first goes',
+     '            S->n_cal_kept = (uint8_t)(S->n_cal_kept + 1u);\n        }\n        return 0u;',
+     '            S->n_cal_kept = (uint8_t)(S->n_cal_kept + 1u);\n        }\n        return code;', 'link.c'),
+    ('gate, calibration: the mode not looked at',
+     'if (S->cal_mode != 0u && S->cal_mode == mode && ',
+     'if (S->cal_mode != 0u && ', 'link.c'),
+    ('gate, calibration: no limit of time',
+     ' && (uint32_t)(now - S->cal_tick) <= CAL_TWICE_TICKS) {',
+     ') {', 'link.c'),
+    ('gate, calibration: 3010 ticks',
+     '#define CAL_TWICE_TICKS      3000u',
+     '#define CAL_TWICE_TICKS      3010u', 'link.c'),
+    ('gate, calibration: 2990 ticks',
+     '#define CAL_TWICE_TICKS      3000u',
+     '#define CAL_TWICE_TICKS      2990u', 'link.c'),
+    ('gate, calibration: the second leaves one waiting',
+     '            S->cal_mode = 0u;                       /* the second: a third starts over          */\n',
+     '', 'link.c'),
+    ('gate, calibration: the state not looked at',
+     '        if (S->magic != LINK_MAGIC) {\n            return 0u;                              /* nowhere to remember the first: none goes */\n        }\n',
+     '', 'link.c'),
+    ('gate, calibration: MOVE held is kept back too',
+     '    if (code == KEY_AUTO_HELD) {',
+     '    if (code == KEY_AUTO_HELD || code == KEY_TO_METER) {', 'link.c'),
+    ('gate, calibration: the first is not remembered',
+     '        S->cal_mode = (uint8_t)mode;\n',
+     '', 'link.c'),
+    ('gate, boxes: emptied in any mode',
+     '    if (code == KEY_SAVE && SYSTEM_MODE == MODE_METER) {',
+     '    if (code == KEY_SAVE) {', 'link.c'),
+    ('gate, boxes: SAVE is not sent',
+     '        boxes_empty();                              /* and the key goes on: stock\'s handler does\n',
+     '        boxes_empty(); return 0u;                   /* and the key goes on: stock\'s handler does\n', 'link.c'),
+    ('gate, boxes: two of the three',
+     '    METER_BOX(2) = BOX_EMPTY;\n',
+     '', 'link.c'),
+    ('gate, boxes: the request in any mode',
+     '                if (rq[3] == KEY_BOXES && SYSTEM_MODE == MODE_METER) {',
+     '                if (rq[3] == KEY_BOXES) {', 'link.c'),
+    ('gate, boxes: the request without its byte',
+     '                if (rq[3] == KEY_BOXES && SYSTEM_MODE == MODE_METER) {',
+     '                if (SYSTEM_MODE == MODE_METER) {', 'link.c'),
+    ('gate, boxes: not counted',
+     '        S->n_boxes = (uint8_t)(S->n_boxes + 1u);',
+     '        S->n_boxes = (uint8_t)(S->n_boxes);', 'link.c'),
 ]
 
 
@@ -301,7 +357,7 @@ def key_section(test_source: str) -> str:
 
 
 def run_one(item, stock: Path, work: Path):
-    name, old, new, file = item
+    name, old, new, file, *flags = item
     d = work / "".join(c if c.isalnum() else "_" for c in name)[:60]
     shutil.copytree(REPO, d, ignore=shutil.ignore_patterns(".git", "__pycache__", "sessions", "reference", "docs"))
     if old is not None:
@@ -310,7 +366,7 @@ def run_one(item, stock: Path, work: Path):
             return name, "DOES NOT APPLY", "the text is %d times in %s" % (source.count(old), file), 0.0
         (d / file).write_text(source.replace(old, new), encoding="utf-8")
     t0 = time.time()
-    built = subprocess.run([sys.executable, "build_link_image.py", "--stock", str(stock), "--out", str(d / "out.bin"), "--key-orders"],
+    built = subprocess.run([sys.executable, "build_link_image.py", "--stock", str(stock), "--out", str(d / "out.bin"), "--key-orders", *flags],
                            cwd=d, capture_output=True, text=True)
     if built.returncode != 0:
         return name, "DOES NOT BUILD", ((built.stderr or built.stdout).strip().splitlines() or ["?"])[-1][:160], time.time() - t0
@@ -335,13 +391,16 @@ def main() -> int:
     ap.add_argument("names", nargs="*", help="only these")
     args = ap.parse_args()
     if args.list:
-        print("\n".join(m[0] for m in MUTANTS))
+        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS))
         return 0
-    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS}]
+    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS + GATE_MUTANTS}]
     if unknown:
         ap.error("no such mutant: %s" % ", ".join(unknown))
     # the code as it is goes first: it has to pass, or a "killed" would mean nothing
     todo = [("the code as it is", None, None, "link.c")] + [m for m in MUTANTS if not args.names or m[0] in args.names]
+    gate = [m + GATE for m in GATE_MUTANTS if not args.names or m[0] in args.names]
+    if gate:                                    # with their own baseline, built as they are
+        todo += [("the code as it is, with the two options", None, None, "link.c") + GATE] + gate
     stock = args.stock.resolve()
     counts = {}
     with tempfile.TemporaryDirectory() as tmp:
@@ -349,8 +408,9 @@ def main() -> int:
             for name, verdict, detail, took in pool.map(lambda m: run_one(m, stock, Path(tmp)), todo):
                 counts[verdict] = counts.get(verdict, 0) + 1
                 print("%-50s %-14s %4.0f s  %s" % (name, verdict, took, detail), flush=True)
-    print("\n%d mutants: %s" % (len(todo) - 1, ", ".join("%d %s" % (n, v) for v, n in sorted(counts.items()) if v != "passes")))
-    return 0 if counts == {"passes": 1, "killed": len(todo) - 1} else 1
+    baselines = sum(1 for m in todo if m[1] is None)
+    print("\n%d mutants: %s" % (len(todo) - baselines, ", ".join("%d %s" % (n, v) for v, n in sorted(counts.items()) if v != "passes")))
+    return 0 if counts == {"passes": baselines, "killed": len(todo) - baselines} else 1
 
 
 if __name__ == "__main__":

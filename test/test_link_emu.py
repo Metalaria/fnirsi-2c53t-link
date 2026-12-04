@@ -2359,9 +2359,188 @@ def main() -> int:
           and all(next(n for n, c, _, _ in h if c == LONG[i]) == 70 for i, h in enumerate(holds) if LONG[i])
           and by_stock["nothing for 60 scans"] == [], str([s[:2] for s in singles[:3]]))
     by_image = {name: typed(image, script) for name, script in scripts.items()}
+    cal_twice, boxes_reset = bool(manifest.get("calibration_twice")), bool(manifest.get("boxes_reset"))
+    expected = dict(by_stock)
+    if cal_twice:                               # the one thing such an image keeps back: AUTO held, the first time
+        expected["key 1 held for 80 scans"] = [x for x in by_stock["key 1 held for 80 scans"] if x[1] != 16]
     check("keys: over %d scripts of the keyboard (every key pressed and held, two at once, a bounce, none) the image's scan sends "
-          "what stock's sends, at the same scans" % len(scripts),
-          by_image == by_stock, str([n for n in scripts if by_image[n] != by_stock[n]][:4]))
+          "what stock's sends, at the same scans%s" % (len(scripts), "; but AUTO held, which it keeps back" if cal_twice else ""),
+          by_image == expected and (not cal_twice or by_stock["key 1 held for 80 scans"] != expected["key 1 held for 80 scans"]),
+          str([n for n in scripts if by_image[n] != expected[n]][:4]))
+    # ---- the two things an image with the key orders may have at the keyboard (--calibration-twice, --boxes-reset)
+    # Ahead of the orders' own checks: test_key_mutants.py runs this file up to its first failure.
+    if has_keys:
+        CAL_TICK, CAL_MODE, N_CAL_KEPT, N_CAL_LET, N_BOXES = (LINK_RAM + o for o in (0xA74, 0xA78, 0xA79, 0xA7A, 0xA7B))
+        BOXES_AT, EMPTY, KEY_BOXES = 0x20001040, 0x7FC00000, 0x42
+        AUTO_KEY, MOVE_KEY, SAVE_KEY, MENU_KEY = 1, 3, 8, 9      # the keyboard's keys, numbered from 0: code - 1
+
+        def hold(kb, index, scans=80, rest=5):
+            """The codes the scan sends for a key held down for `scans` and let go."""
+            before = len(kb.sent)
+            kb.press(index)
+            kb.scan(scans)
+            kb.release()
+            kb.scan(rest)
+            return [c for _, c, _, _ in kb.sent[before:]]
+
+        def key_request(e, code, flag=0, word=KEY_WORD, seq=0x35):
+            e.host_out(1, bytes([0x06, seq, code, flag]) + struct.pack("<I", word) + bytes(56))
+            for _ in range(100):
+                try:
+                    rs = e.host_in(1)
+                except Nak:
+                    e.sof()
+                    continue
+                if rs[0] not in EVENTS:
+                    return rs
+            raise RuntimeError("no response")
+
+        def boxes(kb, values=None):
+            if values is not None:
+                kb.e.mu.mem_write(BOXES_AT, struct.pack("<3f", *values))
+            return struct.unpack("<3I", kb.e.mu.mem_read(BOXES_AT, 12))
+
+        FULL = struct.unpack("<3I", struct.pack("<3f", 1.5, 2.5, 3.5))
+        by_stock_auto = hold(Keyboard(stock), AUTO_KEY)
+        info = request(Keyboard(image, 2).e, 1, 0x61)
+        check("gate: INFO's byte 47 says which of the two the image was built with, and the KEY answer is %d bytes"
+              % (20 if cal_twice or boxes_reset else 16),
+              info[47] == (1 if cal_twice else 0) | (2 if boxes_reset else 0)
+              and key_request(Keyboard(image, 2).e, 0)[3] == (20 if cal_twice or boxes_reset else 16), "%#x" % info[47])
+        check("gate, stock: AUTO held sends its code 16 at the 70th scan, and nothing else",
+              by_stock_auto == [16], str(by_stock_auto))
+
+        if not cal_twice:
+            kb = Keyboard(image, 2)
+            check("gate: an image without --calibration-twice sends AUTO held the first time, as stock does",
+                  hold(kb, AUTO_KEY) == by_stock_auto and hold(kb, AUTO_KEY) == by_stock_auto)
+        else:
+            kb = Keyboard(image, 2)
+            first = hold(kb, AUTO_KEY)
+            waiting = (kb.e.r8(CAL_MODE), kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET), key_request(kb.e, 0)[24:27])
+            second = hold(kb, AUTO_KEY)
+            after = (kb.e.r8(CAL_MODE), kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET), key_request(kb.e, 0)[24:27])
+            third = hold(kb, AUTO_KEY)
+            fourth = hold(kb, AUTO_KEY)
+            check("gate, the oscilloscope: AUTO held sends nothing the first time and its code the second; the third starts "
+                  "over; the KEY answer has the mode one is waiting in and the two counts",
+                  first == [] and waiting == (2, 1, 0, bytes([2, 1, 0])) and second == [16] and after == (0, 1, 1, bytes([0, 1, 1]))
+                  and third == [] and fourth == [16] and (kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET)) == (2, 2),
+                  "%s %s %s %s %s %s" % (first, waiting, second, after, third, fourth))
+
+            def second_at(ticks_after):
+                """A second long press whose code comes `ticks_after` the first one's."""
+                kb = Keyboard(image, 2)
+                hold(kb, AUTO_KEY)
+                t1 = kb.e.r32(CAL_TICK)
+                before = len(kb.sent)
+                kb.press(AUTO_KEY)
+                kb.scan(69)
+                kb.e.w32(X_TICK_COUNT, t1 + ticks_after - 10)     # the scan adds its 10
+                kb.scan(1)
+                return [c for _, c, _, _ in kb.sent[before:]], kb.e.r32(CAL_TICK) - t1
+
+            edge = {t: second_at(t) for t in (800, 2990, 3000, 3010, 60000)}
+            check("gate: the second counts up to 3000 ticks after the first, and at 3010 it is a first again",
+                  [edge[t][0] for t in (800, 2990, 3000)] == [[16]] * 3 and [edge[t] for t in (3010, 60000)] == [([], 3010), ([], 60000)],
+                  str(edge))
+
+            kb = Keyboard(image, 2)
+            kb.e.w32(X_TICK_COUNT, 0xFFFFFF00)                    # the tick count about to wrap
+            wrap = (hold(kb, AUTO_KEY), hold(kb, AUTO_KEY), kb.e.r32(X_TICK_COUNT) < 0x1000)
+            check("gate: across the wrap of the tick count the second is still a second", wrap == ([], [16], True), str(wrap))
+
+            kb = Keyboard(image, 2)
+            mixed = [hold(kb, AUTO_KEY)]
+            kb.e.w8(SYSTEM_MODE, 1)
+            mixed += [hold(kb, AUTO_KEY), kb.e.r8(CAL_MODE), hold(kb, AUTO_KEY)]
+            check("gate: a second in another mode is a first there", mixed == [[], [], 1, [16]], str(mixed))
+
+            kb = Keyboard(image, 2)
+            between = [hold(kb, AUTO_KEY), hold(kb, AUTO_KEY, scans=5), hold(kb, MENU_KEY), hold(kb, AUTO_KEY)]
+            ref = Keyboard(stock)
+            ref_between = [hold(ref, AUTO_KEY, scans=5), hold(ref, MENU_KEY)]
+            check("gate: a short AUTO and MENU held between the two go as stock sends them, and the second still counts",
+                  between[0] == [] and between[1:3] == ref_between == [[2], [22]] and between[3] == [16], "%s %s" % (between, ref_between))
+
+            others = {}
+            for index in range(15):
+                if index != AUTO_KEY:
+                    others[index] = (hold(Keyboard(image, 2), index), hold(Keyboard(stock), index))
+            check("gate: every other key held is sent the first time, as stock sends it",
+                  all(a == b for a, b in others.values()) and others[MOVE_KEY][0] == [17], str({k: v for k, v in others.items() if v[0] != v[1]}))
+
+            kb = Keyboard(image, 2)
+            kb.e.w32(LINK_RAM, 0)                                 # the link's state not set up
+            lost = (hold(kb, AUTO_KEY), hold(kb, AUTO_KEY), hold(kb, MOVE_KEY), kb.e.r32(CAL_TICK), kb.e.r8(CAL_MODE))
+            check("gate: with the link's state not set up no AUTO held goes at all, nothing is written, and the other keys go",
+                  lost == ([], [], [17], 0, 0), str(lost))
+
+            kb = Keyboard(image, 2)
+            rs = kb.order(16)
+            check("gate: AUTO held is still not a key a host can order", rs[9] == K_NOT_LISTED and kb.scan(120).sent == [], "%d" % rs[9])
+
+        if not boxes_reset:
+            kb = Keyboard(image, 1)
+            boxes(kb, (1.5, 2.5, 3.5))
+            got = (hold(kb, SAVE_KEY, scans=5), boxes(kb), key_request(kb.e, 0, KEY_BOXES)[2], boxes(kb))
+            check("gate: an image without --boxes-reset leaves the boxes alone, at SAVE and at the request",
+                  got == ([9], FULL, 0, FULL), str(got))
+        else:
+            kb = Keyboard(image, 1)
+            boxes(kb, (1.5, 2.5, 3.5))
+            got = (hold(kb, SAVE_KEY, scans=5), boxes(kb), kb.e.r8(N_BOXES), hold(Keyboard(stock), SAVE_KEY, scans=5))
+            check("gate, the multimeter: SAVE is sent as stock sends it and the three boxes hold stock's empty value",
+                  got == ([9], (EMPTY,) * 3, 1, [9]), str(got))
+            elsewhere = {}
+            for mode in (0, 2, 3, 5, 9):
+                kb = Keyboard(image, 2)                         # the link up, then the mode's byte alone
+                kb.e.w8(SYSTEM_MODE, mode)
+                boxes(kb, (1.5, 2.5, 3.5))
+                elsewhere[mode] = (hold(kb, SAVE_KEY, scans=5), boxes(kb), kb.e.r8(N_BOXES), key_request(kb.e, 0, KEY_BOXES)[27], boxes(kb))
+            check("gate: in any other mode SAVE is sent and the boxes are left, at the key and at the request",
+                  all(v == ([9], FULL, 0, 0, FULL) for v in elsewhere.values()), str(elsewhere))
+            kb = Keyboard(image, 1)
+            boxes(kb, (1.5, 2.5, 3.5))
+            usb = [key_request(kb.e, 0)[27], boxes(kb)]                          # asking alone does nothing
+            rs = key_request(kb.e, 0, KEY_BOXES)
+            usb += [rs[2], rs[3], rs[27], boxes(kb)]
+            boxes(kb, (1.5, 2.5, 3.5))
+            usb += [key_request(kb.e, 0, KEY_BOXES, word=KEY_WORD ^ 1)[2], boxes(kb),      # the wrong word: refused
+                    key_request(kb.e, 15, KEY_BOXES)[9], boxes(kb), kb.scan(120).codes()]  # with an order: the order alone
+            check("gate, by USB: a KEY request for no key with 0x42 in its fourth byte empties them; without it, with the wrong "
+                  "word or with an order it does not, and the order goes as it would",
+                  usb == [0, FULL, 0, 20, 1, (EMPTY,) * 3, 2, FULL, K_WAITING, FULL, [15]], str(usb))
+            kb = Keyboard(image, 1)
+            kb.e.w32(LINK_RAM, 0)
+            boxes(kb, (1.5, 2.5, 3.5))
+            check("gate: with the link's state not set up SAVE still empties the boxes, and counts nothing",
+                  (hold(kb, SAVE_KEY, scans=5), boxes(kb), kb.e.r8(N_BOXES)) == ([9], (EMPTY,) * 3, 0))
+
+        # the host tool on it
+        kb = Keyboard(image, 1)
+        boxes(kb, (1.5, 2.5, 3.5))
+        rc_info, said_info = io_capture(lambda: fnlink.main(["info"], transport=EmuTransport(kb.e)))
+        rc_boxes, said_boxes = io_capture(lambda: fnlink.main(["boxes"], transport=EmuTransport(kb.e)))
+        left = boxes(kb)
+        rc_press, said_press = io_capture(lambda: fnlink.main(["press"], transport=EmuTransport(kb.e)))
+        kb = Keyboard(image, 2)
+        boxes(kb, (1.5, 2.5, 3.5))
+        rc_scope, said_scope = io_capture(lambda: fnlink.main(["boxes"], transport=EmuTransport(kb.e)))
+        check("gate, fnlink: `info` has a line for each of the two the image has and none for the other; `press` alone shows their counts",
+              rc_info == 0 and rc_press == 0
+              and ("AUTO held starts the oscilloscope's calibration only when held a second time" in said_info) == cal_twice
+              and ("SAVE in the multimeter empties its MAX, MEAN and MIN boxes" in said_info) == boxes_reset
+              and ("AUTO held    kept back 0, let through 0 since power-on; none waiting for a second" in said_press) == cal_twice
+              and ("boxes        emptied 1 since power-on" in said_press) == boxes_reset, said_press[-200:])
+        if boxes_reset:
+            check("gate, fnlink: `boxes` empties them in the multimeter and says so; in the oscilloscope it does nothing and says that",
+                  rc_boxes == 0 and "MAX, MEAN and MIN emptied (1 since power-on)" in said_boxes and left == (EMPTY,) * 3
+                  and rc_scope == 1 and "nothing was done" in said_scope and boxes(kb) == FULL, said_boxes + said_scope)
+        else:
+            check("gate, fnlink: `boxes` on an image without --boxes-reset is refused and nothing is touched",
+                  rc_boxes != 0 and rc_scope != 0 and left == FULL and boxes(kb) == FULL, "%s %s" % (rc_boxes, rc_scope))
+
     if not has_keys:
         kb = Keyboard(image, 2)
         rs = kb.order(11)
@@ -3161,9 +3340,10 @@ def main() -> int:
         k.writes.clear()
         first = kb.order(0)
         no_word = (kb.order(11, word=0), kb.order(11, word=KEY_WORD ^ 1), kb.order(0, word=0))
-        check("keys: KEY with no order yet answers none, with 16 bytes, the last 8 the multimeter's looks (none); without the word "
-              "\"KEY1\" in the address field it is a bad range and nothing is stored",
-              first[2] == 0 and first[3] == 16 and first[8:12] == bytes([0, K_NONE, 0, 2]) and struct.unpack_from("<I", first, 12)[0] == 0
+        key_len = 20 if cal_twice or boxes_reset else 16         # four more with either of the two options
+        check("keys: KEY with no order yet answers none, with %d bytes, eight of them the multimeter's looks (none); without the word "
+              "\"KEY1\" in the address field it is a bad range and nothing is stored" % key_len,
+              first[2] == 0 and first[3] == key_len and first[8:12] == bytes([0, K_NONE, 0, 2]) and struct.unpack_from("<I", first, 12)[0] == 0
               and first[16:22] == bytes(6)
               and all(r[2] == 2 and r[3] == 0 for r in no_word) and k.r8(KEY_CODE) == 0 and kb.scan(40).sent == [], first[:16].hex())
         refused = [kb.order(code)[8:12] for code in (1, 9, 16, 22, 23, 24, 0xFF)]
@@ -3242,12 +3422,16 @@ def main() -> int:
                 for name in ("R1", "R2", "R3", "R12"):
                     mu.reg_write(getattr(A, "UC_ARM_REG_" + name), 0xBAD00000 | ord(name[-1]))
             junk = k.mu.hook_add(usbemu.UC_HOOK_CODE, scribble, begin=sym["link_key_scan"], end=sym["link_key_scan"])
+            gate = sym.get("link_key_gate")          # the second function the stub calls, in an image that has it
+            junk2 = k.mu.hook_add(usbemu.UC_HOOK_CODE, scribble, begin=gate, end=gate) if gate else None
             # stopped by a hook: the block at 0x080404F2 was translated by the scans above, and
             # this unicorn does not end a block it already has at the address emu_start is given
             stop = k.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: mu.emu_stop(), begin=0x080404F2, end=0x080404F2)
             k.mu.emu_start(sym["link_stub_key"] | 1, 0, count=5000)
             k.mu.hook_del(stop)
             k.mu.hook_del(junk)
+            if junk2 is not None:
+                k.mu.hook_del(junk2)
             regs_out = {name: k.mu.reg_read(getattr(A, "UC_ARM_REG_" + name.upper())) for name in regs_in}
             low = min([w[0] for w in k.writes if 0x20036000 <= w[0] < frame] or [frame])
             other = [w for w in k.writes if not (0x20036000 <= w[0] < frame or LINK_RAM <= w[0] < LINK_RAM_LIMIT) and w[0] != frame + 10]

@@ -256,6 +256,38 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #define LINK_FEATURE_KEYS    0u
 #endif
 #define LINK_FEATURES        (LINK_FEATURES_LINK | LINK_FEATURE_GEN | LINK_FEATURE_AC | LINK_FEATURE_KEYS)
+/* Two things an image with the key orders can be built with, each on request. Both stand at
+ * the same place, between stock's key scan and what it sends, and act on the keys of the
+ * keyboard: an image without them is byte for byte the one it was.
+ *   LINK_CAL_TWICE: AUTO held starts the oscilloscope's calibration, which rewrites stock's
+ *     calibration tables in RAM, from where its settings saver takes them to the flash. The
+ *     first such key is kept back; one more within CAL_TWICE_TICKS, in the same mode, goes.
+ *   LINK_BOXES: SAVE, which does nothing in the multimeter, empties its MAX, MEAN and MIN
+ *     boxes the way stock's own keys do when the function changes; so does a KEY request
+ *     for no key with KEY_BOXES in its fourth byte. */
+#if defined(LINK_CAL_TWICE) || defined(LINK_BOXES)
+#ifndef LINK_KEYS
+#error "LINK_CAL_TWICE and LINK_BOXES stand in the hook of the key orders: build with LINK_KEYS"
+#endif
+#define LINK_GATE
+#endif
+#ifdef LINK_CAL_TWICE
+#define LINK_FEATURE2_CAL    0x01u                         /* INFO, byte 47: bit 0                 */
+#else
+#define LINK_FEATURE2_CAL    0u
+#endif
+#ifdef LINK_BOXES
+#define LINK_FEATURE2_BOXES  0x02u                         /* ... bit 1                            */
+#else
+#define LINK_FEATURE2_BOXES  0u
+#endif
+#define LINK_FEATURES2       (LINK_FEATURE2_CAL | LINK_FEATURE2_BOXES)
+#define KEY_SAVE             9u
+#define KEY_AUTO_HELD        16u
+#define CAL_TWICE_TICKS      3000u                         /* the second long press, within 3 s    */
+#define KEY_BOXES            0x42u                         /* rq[3] of a KEY request for no key    */
+#define METER_BOX(n)         (*(volatile uint32_t *)(0x20001040u + 4u * (n)))   /* state[0xF48..]: MAX, MEAN, MIN */
+#define BOX_EMPTY            0x7FC00000u                   /* the NaN stock stores in an empty box */
 #define AC_NOTE_HERTZ        1000u
 #define AC_NOTE_COLOUR       0xFD20u                       /* RGB565 orange                    */
 #define AC_NOTE_COUNTS       20u                           /* a reading under this is nothing  */
@@ -438,6 +470,13 @@ typedef struct {
     uint8_t  volts_idle;            /* scans since the last data frame, up to 255               */
     uint16_t volts_rsvd;
     uint32_t volts_tick;            /* xTickCount at the scan before                            */
+#ifdef LINK_GATE
+    uint32_t cal_tick;              /* xTickCount at the long press of AUTO that was kept back  */
+    uint8_t  cal_mode;              /* the mode it came in; 0 when none is waiting for a second */
+    uint8_t  n_cal_kept;            /* long presses of AUTO kept back since power-on, up to 255 */
+    uint8_t  n_cal_let;             /* ... and let through                                      */
+    uint8_t  n_boxes;               /* times the three boxes were emptied                       */
+#endif
 } link_state_t;
 
 _Static_assert(sizeof(link_state_t) % 4u == 0u, "state is cleared word by word");
@@ -451,7 +490,14 @@ _Static_assert(__builtin_offsetof(link_state_t, key_code) == 0xA52u && __builtin
                && __builtin_offsetof(link_state_t, volts_frames) == 0xA6Au && __builtin_offsetof(link_state_t, volts_seen) == 0xA6Bu
                && __builtin_offsetof(link_state_t, volts_got) == 0xA6Cu && __builtin_offsetof(link_state_t, volts_idle) == 0xA6Du
                && __builtin_offsetof(link_state_t, volts_tick) == 0xA70u
-               && sizeof(link_state_t) == 0xA74u, "test/test_link_emu.py knows where an order's fields are");
+#ifdef LINK_GATE
+               && __builtin_offsetof(link_state_t, cal_tick) == 0xA74u && __builtin_offsetof(link_state_t, cal_mode) == 0xA78u
+               && __builtin_offsetof(link_state_t, n_cal_kept) == 0xA79u && __builtin_offsetof(link_state_t, n_cal_let) == 0xA7Au
+               && __builtin_offsetof(link_state_t, n_boxes) == 0xA7Bu && sizeof(link_state_t) == 0xA7Cu,
+#else
+               && sizeof(link_state_t) == 0xA74u,
+#endif
+               "test/test_link_emu.py knows where an order's fields are");
 _Static_assert(LINK_RAM + sizeof(link_state_t) <= LINK_RAM_LIMIT, "state must end below the IAP RAM magic");
 
 #define S ((link_state_t *)LINK_RAM)
@@ -901,6 +947,58 @@ static uint32_t key_refusal(uint32_t code) {
  *     is the handler of this key, in the mode checked here.
  * A scan in which stock finds two events at once sends nothing and does not come here.
  * Every scan that does also keeps volts_watch() going, order or no order. */
+#ifdef LINK_BOXES
+static void boxes_empty(void) {
+    METER_BOX(0) = BOX_EMPTY;
+    METER_BOX(1) = BOX_EMPTY;
+    METER_BOX(2) = BOX_EMPTY;
+    if (S->magic == LINK_MAGIC && S->n_boxes < 0xFFu) {
+        S->n_boxes = (uint8_t)(S->n_boxes + 1u);
+    }
+}
+#endif
+
+#ifdef LINK_GATE
+
+/* Called from link_stub_key after link_key_scan(), with what that returned: what stock's
+ * scan is to send in its place, the key it found or an order's. The code, or 0 for nothing.
+ * A function of its own, called from the stub, so that link_key_scan() is the one an image
+ * without this has, and so that the two frames are never on the stack together. */
+uint32_t link_key_gate(uint32_t code);
+
+uint32_t link_key_gate(uint32_t code) {
+#ifdef LINK_CAL_TWICE
+    if (code == KEY_AUTO_HELD) {
+        uint32_t now = X_TICK_COUNT, mode = SYSTEM_MODE;
+        if (S->magic != LINK_MAGIC) {
+            return 0u;                              /* nowhere to remember the first: none goes */
+        }
+        if (S->cal_mode != 0u && S->cal_mode == mode && (uint32_t)(now - S->cal_tick) <= CAL_TWICE_TICKS) {
+            S->cal_mode = 0u;                       /* the second: a third starts over          */
+            if (S->n_cal_let < 0xFFu) {
+                S->n_cal_let = (uint8_t)(S->n_cal_let + 1u);
+            }
+            return code;
+        }
+        S->cal_tick = now;
+        S->cal_mode = (uint8_t)mode;
+        if (S->n_cal_kept < 0xFFu) {
+            S->n_cal_kept = (uint8_t)(S->n_cal_kept + 1u);
+        }
+        return 0u;
+    }
+#endif
+#ifdef LINK_BOXES
+    if (code == KEY_SAVE && SYSTEM_MODE == MODE_METER) {
+        boxes_empty();                              /* and the key goes on: stock's handler does
+                                                       nothing with it there                    */
+    }
+#endif
+    return code;
+}
+
+#endif
+
 uint32_t link_key_scan(uint32_t physical) {
     uint32_t code, queue, reason;
 
@@ -975,6 +1073,9 @@ static void handle_request(uint32_t rx_len) {
         rs[44] = LINK_FEATURES;
         rs[45] = MENU_EXTRA;                        /* entries added after stock's thirteen     */
         rs[46] = MENU_USB_INDEX;                    /* the entry that plays what WAVE sent, or 0 */
+#ifdef LINK_GATE
+        rs[47] = LINK_FEATURES2;                    /* the calibration asked twice, SAVE and the boxes */
+#endif
 #ifdef LINK_MENU
         put32(rs + 48, (uint32_t)menu_wave_name);   /* MENU_EXTRA pointers to their names       */
 #endif
@@ -1080,6 +1181,11 @@ static void handle_request(uint32_t rx_len) {
         } else {
             if (code == 0u) {
                 result = S->key_result;
+#ifdef LINK_BOXES
+                if (rq[3] == KEY_BOXES && SYSTEM_MODE == MODE_METER) {
+                    boxes_empty();
+                }
+#endif
             } else if (S->key_code != 0u) {
                 result = KEY_PENDING;               /* the one waiting is left as it is */
             } else {
@@ -1110,6 +1216,13 @@ static void handle_request(uint32_t rx_len) {
             rs[22] = S->volts_got;
             rs[23] = S->volts_idle;
             n = 16u;
+#ifdef LINK_GATE
+            rs[24] = (uint8_t)((S->cal_mode != 0u && (uint32_t)(X_TICK_COUNT - S->cal_tick) <= CAL_TWICE_TICKS) ? S->cal_mode : 0u);
+            rs[25] = S->n_cal_kept;
+            rs[26] = S->n_cal_let;
+            rs[27] = S->n_boxes;
+            n = 20u;
+#endif
         }
 #endif
     } else {

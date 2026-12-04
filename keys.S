@@ -33,6 +33,9 @@ link_stub_key:
     ldrb.w  r0, [sp, #10]           /* the instruction this stands on */
     push    {r0, r1, r2, r3, r12, lr}
     bl      link_key_scan
+#ifdef LINK_GATE
+    bl      link_key_gate           /* --calibration-twice, --boxes-reset: what is sent in its place */
+#endif
     strb.w  r0, [sp, #(10 + 24)]
     add     sp, #4
     pop     {r1, r2, r3, r12, lr}
