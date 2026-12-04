@@ -25,6 +25,7 @@ that can stream what it measures.
 | The generator's screen shows the frequency played where it is not the one set (`--generator-real-frequency`) | yes: `4 124`, `697.3` and `35 294` for 4116, 697 and 35000 Hz, stock's `01 000` at 1000 Hz and `04 116` while the digits are being set |
 | The AC V screen marks a frequency it does not have, or one from 1 kHz up (`--meter-ac-note`) | yes: `1696 Hz` in orange, `? Hz` at 0.9611 V with 2643 Hz on a second meter, `400 Hz` and `49 Hz` as stock's |
 | Key orders (patch 9, `--key-orders`): a host has stock's own key scan send one of a short list of keys | yes: 51 keys sent in the multimeter, the generator and the oscilloscope. With 1.5 V DC or 1.05 V AC on the leads, a held reading or a relative one, the keys that leave the multimeter's voltage entry were refused in all eleven orders of them |
+| Stock's `dvom_RX` task with 768 bytes of stack where it has 512 (`--meter-stack`): with the reference of PRM on, stock goes under its own stack | in emulation. Stock's overrun, on the unit: after a session with the reference on, the size in the header of the stack's heap block read `0x3FF00000` |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -136,7 +137,7 @@ unit under any key.
 
 | | |
 |---|---|
-| Stock bytes changed | 10: 6 at `0x0802A994` (SysTick handler) and 4 at `0x0803E49A` (tail of the `fpga` task loop), each a `b.w` into the cave. With `--generator-1hz`, 6 more at `0x08029DB6` (a `b.w` and a `nop`, in the routine that programs the generator's timer). With `--languages`, 4 more at `0x0800BECA` (a `bl` into the cave). With `--language-menu` instead, 5: 4 at `0x0801CF7E` (a `b.w`) and one byte of data at `0x0800B1D8`. With `--texts`, the pointer of each text replaced (data; 2 bytes differ in each of the thirteen of `texts/es.txt`). With `--generator-real-frequency`, the `bl` at `0x08015AF4`, and with `--meter-ac-note`, the `bl` at `0x080162F2`: each goes to the cave instead of to the routine of stock it called. With `--key-orders`, 4 at `0x080404EE`, in the key scan: the load of the key the scan has found becomes a `b.w` into the cave, which comes back to the next instruction. With menu entries, 49 more: see below |
+| Stock bytes changed | 10: 6 at `0x0802A994` (SysTick handler) and 4 at `0x0803E49A` (tail of the `fpga` task loop), each a `b.w` into the cave. With `--generator-1hz`, 6 more at `0x08029DB6` (a `b.w` and a `nop`, in the routine that programs the generator's timer). With `--languages`, 4 more at `0x0800BECA` (a `bl` into the cave). With `--language-menu` instead, 5: 4 at `0x0801CF7E` (a `b.w`) and one byte of data at `0x0800B1D8`. With `--texts`, the pointer of each text replaced (data; 2 bytes differ in each of the thirteen of `texts/es.txt`). With `--generator-real-frequency`, the `bl` at `0x08015AF4`, and with `--meter-ac-note`, the `bl` at `0x080162F2`: each goes to the cave instead of to the routine of stock it called. With `--key-orders`, 4 at `0x080404EE`, in the key scan: the load of the key the scan has found becomes a `b.w` into the cave, which comes back to the next instruction. With `--meter-stack`, one at `0x0802CD6C`: the immediate of `movs r2, #0x80`, the words of stack of a task, which becomes `0xC0`. With menu entries, 49 more: see below |
 | Code added | ~3.2 KB at `0x080BE700`, after the stock image; ~4.4 KB with five menu entries, ~4.9 KB with the list of languages too, 5.6 KB with the Spanish texts and `--generator-1hz` as well, 6.1 KB with the two screens' options, 7.0 KB with the key orders |
 | SRAM used | `0x20037000`–`0x20037A73`, above stock's stack top and below the factory IAP's RAM magic |
 | Stock SRAM written | the USB core's class and descriptor pointers (`0x20002B28`, `0x20002B2C`) and the endpoint bookkeeping the stock class itself writes. With `--generator-real-frequency`: the text of the frequency, in the buffer where stock's own `sprintf` writes it (`0x20008360`). From patch 4, on a `WAVE` request only: the generator's table of samples, `0x20000F5A`–`0x20001021`. From patch 7, on a `FREQ` request only: the generator's frequency, `0x20000F54`–`0x20000F57`. With `--key-orders`, for an order that is sent: the byte of the key scan's own frame that carries the key it sends |
@@ -182,6 +183,20 @@ divider are replaced by a branch to a stub that first halves the one and doubles
 while the divider does not fit. For every frequency whose divider fits it does what stock
 did; in emulation the routine writes the same registers with the same values at thirteen
 other frequencies and differs at 1 Hz in those two alone.
+
+**The multimeter task's stack (`--meter-stack`, optional).** A fix of stock's, with no code:
+one byte. Stock gives the task that handles the meter chip's frames, `dvom_RX`, 512 bytes
+of stack. A frame takes it 280 bytes deep, the task starts 8 under the end, and an
+interrupt that ends in a change of task leaves 204 more: 492, the deepest the unit has
+read without the reference. With the reference of PRM on a frame takes 304 or 320, which
+makes 516 and 532. Under the stack are the header of its heap block, which nothing reads,
+and then the end of the control block of the task next to it
+([`docs/stock_v120_notes.md`](docs/stock_v120_notes.md)). The option changes the depth
+stock creates the task with from 128 words to 192, the immediate of one instruction. The
+task is the last stock creates before the scheduler's own two, stock allocates nothing
+after start-up, and its heap ends in 968 bytes it never uses: the 256 come out of those,
+and no queue or task created before it moves. `test/test_meter_stack.py` has stock's own
+code lay the heap out, for stock where the unit has it and for the image as said here.
 
 **Meter.** No stock code is hooked. The class's start-of-frame callback (1 kHz while a host
 is attached) watches the receive index of stock's USART2 handler and copies the 12 bytes
@@ -532,6 +547,9 @@ For patch 9: `*_patch9.json`, `*_patch9_generator_1hz.json` and `*_patch9_screen
 before, `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens.json` with every
 option but the key orders, `*_patch9_keys.json` with `--key-orders` alone and
 `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys.json` with every option.
+With `--meter-stack`, which does not change the patch number: `*_patch9_meter_stack.json`
+with it alone and `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack.json`
+with every option.
 
 No patched image is distributed: it contains FNIRSI's firmware.
 
@@ -541,6 +559,7 @@ No patched image is distributed: it contains FNIRSI's firmware.
 python3 -m pip install unicorn
 python3 test/test_link_emu.py --stock APP_2C53T_V1.2.0_251015.bin --image APP_2C53T_V1.2.0_link.bin
 python3 test/test_decode.py
+python3 test/test_meter_stack.py --stock APP_2C53T_V1.2.0_251015.bin --image APP_2C53T_V1.2.0_link.bin
 python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin   # about 20 minutes: see below
 ```
 
@@ -568,6 +587,15 @@ the long random run met), and each now has its check.
 stock's multimeter that the key orders' rule is built on: how often the number stock
 keeps for the screen is the count before its decimal point, and for how many frames a
 reading stays.
+
+`test/test_meter_stack.py` is for `--meter-stack` (leave `--image` out and it applies that
+one byte to stock itself). Stock's own routine creates its queues, timers and tasks on the
+RAM its start-up leaves: for stock the eight stacks come out at the addresses
+`fnlink.py tasks` read on the unit; for the image the task has 768 bytes, nothing before
+it has moved and 712 bytes of the heap are still free. Then the task handles frames of
+`sessions/` in each function they have, without and with the reference of PRM, and the
+depths are the 280, 304 and 320 above. Run on an image without the option, four of its
+checks fail.
 
 `test/test_decode.py` needs nothing but Python: it decodes the real captures in `test/data/`
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own

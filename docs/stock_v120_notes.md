@@ -226,16 +226,57 @@ the unit code `ms[0xF38]` from 1 to 0 and the screen to mV, reading between -0.1
 2026-12-04) A screen at zero with `ms[0xF3D]` set says nothing of the voltage on the
 leads.
 
-The task's stack is the tightest of stock's. One frame takes the task 280 bytes deep, and
-304 with the reference on, when `0x080098F2` adds a calculation in double precision
-(emulation on the unit's RAM, from the task's entry to the lowest the stack pointer
-goes). `fnlink.py tasks` read 491 of the 512 as the deepest ever on 2026-11-24 and 492 on
-2026-12-04, the second before PRM was pressed that day; and 511 at the end of a session
-after it in which the reference had been on once. 492 is 212 more than the 280: an
-interrupt and a change of task leave their registers on the stack of the task they take
-the processor from, and that difference has not been taken apart. If it is the same with
-the reference on, 304 and 212 are 516, four more than there are. None of the link's code
-runs on that stack. What stock keeps under it has not been looked at. (emulation, unit)
+The task's stack is the tightest of stock's, and with the reference on stock goes under
+it. What the task has on its stack at its deepest is three things. It starts 8 bytes under
+the end: the 17 words of a new task's saved context end there (stock's own creation, in
+emulation). One frame takes it 280 bytes under that in every function logged, and with the
+reference on, when `0x080098F2` adds a calculation in double precision, 304 in DC and AC
+volts and the small currents and 320 in resistance and the large AC current (stock's code
+on frames of `sessions/`, from the task's entry to the lowest the stack pointer goes:
+`test/test_meter_stack.py`; 304 in capacitance too, on frames of the unit that are not in
+`sessions/`. No frame of continuity, temperature or the large DC current was run with the
+reference). And an interrupt that finds it there and ends in a change of task leaves 204
+more: the 26 words the processor stacks with the floating-point state, and the 25 the port
+saves, `r4` to `r11`, the return code and `s16` to `s31`. In RAM of the unit the context
+the task has saved while it waits is those 51 words: nine that end in `0xFFFFFFED`,
+sixteen, and a frame whose first is `0xE000ED04`. 8, 280 and 204 are 492: `fnlink.py tasks`
+read 491 as the deepest ever on 2026-11-24 (the lowest word written has a zero in its low
+byte, which counts as never reached) and 492 on 2026-12-04 before PRM was pressed. With
+the reference they are 516 and 532, and the stack is 512. (code, emulation, unit)
+
+Under the stack are the 8 bytes of the header of its own heap block (`0x20007830`: a
+pointer, and the size with its top bit set). Stock's allocator reads a header only when
+the block is freed, and stock has nothing that deletes a task: the count of deleted tasks
+at `0x200062CC` is touched by the idle task's clean-up alone, the only caller of the
+routine that frees a task's stack (`0x0803BD90`). Under the header is the end of the
+control block of the task created before it, `dvom_TX`: its notification value at
+`0x20007824`, its notification state at `0x20007828` and four bytes of padding. Stock
+writes both where a task is created and touches the state in one place more,
+`vTaskSuspend` (`0x0804182A`: if it reads 1 it stores 0); the value, nowhere else. So the
+4 bytes of 516 fall on a word nothing reads. Of the 20 of 532, a register of `dvom_RX`
+saved at `0x20007828` would come back changed if its low byte were 1 and `vTaskSuspend`
+were called for `dvom_TX` while `dvom_RX` is held at that depth. (code)
+
+On the unit, 2026-12-04 (`sessions/2026-12-04_meter_stack`). At the end of a session in
+which the reference had been on once, in DC volts, the task's line read 511 deepest, 1
+never reached. Later, with that line the same, the size in the header read `0x3FF00000`
+and the 12 bytes under it were zero. The owner then followed a plan with the reference on
+for three minutes in DC volts and three in resistance across 10 kOhm, reading the 24 bytes
+every 20 s (the reference's flag was not read): none changed. After the unit was switched
+off and on the size read `0x80000208` again, 520 bytes allocated. So the 4 bytes of 516
+have been seen there and the 20 of 532 have not. None of the link's code runs on that
+stack. (unit)
+
+Stock allocates at start-up and never again: the allocator (`0x0803CC64`) is called from
+the routines that create a queue, a timer and a task, and those from the one routine that
+creates stock's seven queues, two timers and six tasks (`0x0802CBFC` to `0x0802CD72`),
+from the timer module for its queue and from the scheduler for its two tasks. Its heap,
+`0x20006340` to `0x20008338`, ends in one free block of 968 bytes, all zeros in eleven
+dumps of the unit's RAM. `dvom_RX` is the last task that routine creates.
+`build_link_image.py --meter-stack` changes the 128 words it is created with to 192
+(`0x0802CD6C`, `movs r2, #0x80`): 768 bytes, 236 more than the 532. Nothing created before
+it moves; its control block, the scheduler's two tasks and theirs are 256 bytes higher, and
+712 bytes stay free. (code, emulation)
 
 One kind of frame makes the task set the screen's status to 4, the text `CAL` of the
 table above, and with it the menu entry `ms[0xF2D]` to 8, one past the eight of the menu
@@ -839,6 +880,7 @@ the cursor is among the options and `ms[0xF6B]` is the option under it.
   after sessions in the three instruments, 710 bytes of that stack had never been written
   (2026-11-24, patch 3); with the language panel of `--language-menu` in use, 719
   (2026-11-26). The other tasks are tighter: on the 24th `dvom_RX` had 21 bytes of 512 left
+  (20: see the multimeter's task above, and `--meter-stack`)
   and `key` 76 of 512. `fnlink.py tasks` reads these figures from the heap, where each task's
   stack sits just before its control block and what was never reached is still zero.
 

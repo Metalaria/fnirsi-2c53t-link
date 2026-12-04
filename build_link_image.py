@@ -62,6 +62,25 @@ GEN1HZ_FACTS = (
     (0x08029DBC, bytes.fromhex("bceec00a84ed0a0a"), "generator timer: the divider converted and stored after the hook"),
 )
 
+# Only with --meter-stack: one byte of data in an instruction, no code added. Stock creates the
+# task that handles the meter chip's frames, dvom_RX, with 128 words (512 bytes) of stack:
+#     0802cd5c: movw r0, #0xdac1 ... movt r0, #0x803    the task's function, 0x0803DAC0
+#     0802cd6c: movs r2, #0x80                          <- the immediate becomes 0xC0, 192 words
+#     0802cd72: bl   0x080426a0                         the call that creates a task
+# With the reference of PRM on, the task goes deeper than those 512 bytes hold when an
+# interrupt and a change of task find it at its deepest (docs/stock_v120_notes.md). The task
+# is the last one stock creates before the scheduler makes its own two, and stock's heap has
+# 968 bytes it never uses, so the 256 more come out of those and nothing before the task moves.
+# (address, the immediate in stock, the immediate in the image, the instruction's second byte)
+METER_STACK = (0x0802CD6C, 0x80, 0xC0, 0x22)
+METER_STACK_FACTS = (
+    (0x0802CD5C, bytes.fromhex("4df6c120"), "movw r0, #0xdac1: the task created here is dvom_RX"),
+    (0x0802CD64, bytes.fromhex("c0f60300"), "movt r0, #0x803"),
+    (0x0802CD6C, bytes.fromhex("80220323"), "movs r2, #0x80; movs r3, #3: 128 words, priority 3"),
+    (0x0802CD72, bytes.fromhex("15f095fc"), "bl 0x080426a0: the call that creates a task"),
+    (0x0802CD76, bytes.fromhex("3068"), "after it the function goes on to send and take: no task is created after dvom_RX"),
+)
+
 # (address, original bytes it replaces, stub symbol). The original instruction is replaced by
 # `bl <stub>`, which returns to the instruction after it. Only with --languages.
 LANGUAGE_CALLS = (
@@ -592,7 +611,8 @@ def dec_bw(src: int, code: bytes, link: bool = False) -> int:
 
 # --- the stock image ------------------------------------------------------------------------
 
-def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts=False, gen1hz=False, keys=False) -> None:
+def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts=False, gen1hz=False, keys=False,
+                   meter_stack=False) -> None:
     got = sha256(stock)
     if got != STOCK_SHA256:
         raise BuildError("stock image sha256 is %s, not V1.2.0 (%s): refusing" % (got, STOCK_SHA256))
@@ -633,7 +653,8 @@ def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts
                              + (ACNOTE_FACTS if ACNOTE_CALLS[0] in calls else ()) + (MENU_FACTS if menu else ())
                              + (KEY_FACTS if keys else ())
                              + (LANGMENU_FACTS if langmenu else ()) + (TEXT_FACTS if texts else ())
-                             + (GEN1HZ_FACTS if gen1hz else ())):
+                             + (GEN1HZ_FACTS if gen1hz else ())
+                             + (METER_STACK_FACTS if meter_stack else ())):
         off = addr - APP_BASE
         if stock[off:off + len(want)] != want:
             raise BuildError("stock fact failed at %#010x (%s): found %s" % (addr, what, stock[off:off + len(want)].hex()))
@@ -738,7 +759,7 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
 # --- assembling and self-checking the image -------------------------------------------------
 
 def assemble(stock: bytes, cave: bytes, syms: dict[str, int], hooks, calls=(), menu=(), langmenu=False, texts=(),
-             keys=False) -> bytes:
+             keys=False, meter_stack=False) -> bytes:
     img = bytearray(stock)
     for addr, orig, stub, _ in hooks:
         off = addr - APP_BASE
@@ -767,13 +788,15 @@ def assemble(stock: bytes, cave: bytes, syms: dict[str, int], hooks, calls=(), m
         img[addr - APP_BASE:addr - APP_BASE + 4] = enc_bw(addr, syms[stub])
     for t in texts:
         struct.pack_into("<I", img, t["slot"] - APP_BASE, t["at"])
+    if meter_stack:
+        img[METER_STACK[0] - APP_BASE] = METER_STACK[2]
     img += b"\xff" * (CAVE_ADDR - APP_BASE - len(img))
     img += cave
     return bytes(img)
 
 
 def self_check(stock: bytes, image: bytes, cave: bytes, syms: dict[str, int], hooks, calls=(), menu=(), langmenu=False, texts=(),
-               keys=False) -> list[int]:
+               keys=False, meter_stack=False) -> list[int]:
     if image[CAVE_ADDR - APP_BASE:] != cave:
         raise BuildError("cave bytes are not where they should be")
     if set(image[len(stock):CAVE_ADDR - APP_BASE]) - {0xFF}:
@@ -788,6 +811,8 @@ def self_check(stock: bytes, image: bytes, cave: bytes, syms: dict[str, int], ho
         allowed |= {LANGMENU_SITE[0] + i for i in range(4)} | {LANGMENU_LIMIT[0]}
     if keys:
         allowed |= {KEY_HOOK[0] + i for i in range(4)}
+    if meter_stack:
+        allowed |= {METER_STACK[0]}
     for t in texts:
         if allowed & {t["slot"] + i for i in range(4)}:
             raise BuildError("text slot %#010x is in something else this image changes" % t["slot"])
@@ -840,6 +865,9 @@ def self_check(stock: bytes, image: bytes, cave: bytes, syms: dict[str, int], ho
         for name in LANGMENU_NAMES:
             if name.encode("utf-8") + b"\0" not in cave:
                 raise BuildError("language name %s is not in the cave" % name)
+    at = METER_STACK[0] - APP_BASE
+    if image[at:at + 2] != bytes([METER_STACK[2] if meter_stack else METER_STACK[1], METER_STACK[3]]):
+        raise BuildError("the dvom_RX task is not created with %d words of stack" % (METER_STACK[2] if meter_stack else METER_STACK[1]))
     for t in texts:
         at = struct.unpack_from("<I", image, t["slot"] - APP_BASE)[0]
         raw = t["text"].encode("utf-8") + b"\0"
@@ -860,6 +888,9 @@ def main() -> int:
     ap.add_argument("--generator-1hz", action="store_true",
                     help="make the generator give 1 Hz when set to 1 Hz (stock gives 2.2 Hz: the timer's divider does not "
                          "fit its 16 bits); changes 6 more bytes of stock, in the routine that programs the timer")
+    ap.add_argument("--meter-stack", action="store_true",
+                    help="give stock's dvom_RX task 768 bytes of stack where it has 512: with the reference of PRM on, "
+                         "stock goes under its own stack (one byte of an instruction; no code)")
     ap.add_argument("--key-orders", action="store_true",
                     help="the KEY request: a host can have stock's own key scan send one of a short list of keys, "
                          "by mode (see the README before using it: it presses keys on an instrument that may be "
@@ -906,7 +937,7 @@ def main() -> int:
             raise BuildError("--language-menu and --languages are two ways of choosing the language: give one")
         menu = parse_menu(args.menu_wave, args.menu_usb_wave)
         stock = args.stock.read_bytes()
-        validate_stock(stock, hooks, calls, menu, langmenu, bool(args.texts), gen1hz, args.key_orders)
+        validate_stock(stock, hooks, calls, menu, langmenu, bool(args.texts), gen1hz, args.key_orders, args.meter_stack)
         texts = parse_texts(args.texts, stock)
         if args.menu_names and not menu:
             raise BuildError("--menu-names without --menu-wave or --menu-usb-wave: there is no entry to name")
@@ -915,8 +946,8 @@ def main() -> int:
         cave = place_texts(cave, texts)
         if len(cave) > CAVE_MAX:
             raise BuildError("cave of %d bytes with the texts: the limit is %d" % (len(cave), CAVE_MAX))
-        image = assemble(stock, cave, syms, hooks, calls, menu, langmenu, texts, args.key_orders)
-        diff = self_check(stock, image, cave, syms, hooks, calls, menu, langmenu, texts, args.key_orders)
+        image = assemble(stock, cave, syms, hooks, calls, menu, langmenu, texts, args.key_orders, args.meter_stack)
+        diff = self_check(stock, image, cave, syms, hooks, calls, menu, langmenu, texts, args.key_orders, args.meter_stack)
     except (BuildError, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 1
@@ -948,6 +979,9 @@ def main() -> int:
         "usb_vid_pid": "%04x:%04x" % (args.vid, args.pid),
         "symbols": {k: "%#010x" % v for k, v in sorted(syms.items())},
     }
+    if args.meter_stack:                        # only then, so that an image without it has the manifest it had
+        manifest["meter_stack_words"] = METER_STACK[2]
+        manifest["meter_stack_site"] = "%#010x" % METER_STACK[0]
     args.out.with_suffix(".json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print("stock   %s (%d bytes)" % (STOCK_SHA256, len(stock)))
     print("cave    %d bytes at %#010x (limit %d)" % (len(cave), CAVE_ADDR, CAVE_MAX))
@@ -955,6 +989,9 @@ def main() -> int:
     if args.key_orders:
         print("keys    %#010x in stock's key scan; the list: %s" % (KEY_HOOK[0], "; ".join(
             "mode %d: %s" % (mode, " ".join(KEY_NAMES[c] for c in codes)) for mode, codes in sorted(KEY_LIST.items()))))
+    if args.meter_stack:
+        print("meter   %#010x: the dvom_RX task is created with %d words of stack (%d bytes; stock, %d)" % (
+            METER_STACK[0], METER_STACK[2], 4 * METER_STACK[2], 4 * METER_STACK[1]))
     if langmenu:
         print("language %s" % ", ".join(LANGMENU_NAMES))
     for t in texts:
