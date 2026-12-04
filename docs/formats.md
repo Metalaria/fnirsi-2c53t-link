@@ -239,6 +239,11 @@ screen the seven floats are `X1`, `X2`, `X1-X2`, `Y1`, `Y2`, `Y1-Y2` and `1/d|X|
   104 Hz at 20 ms), and at 10 ms per division from each of two more (the step before them
   was to set the generator to 100 Hz; it was not read then). Below 1 µs per division this was not checked; the fastest
   time bases cannot have 25 real samples per division.
+  Stock's own frequency is one period in whole samples. At 20 ms per division, 0.8 ms a
+  sample, with the generator at 96, 100, 104, 109, 114 and 120 Hz it showed 96, 104, 104,
+  113, 113 and 113 Hz, with periods of 10.4, 9.6 and 8.8 ms, and at 120 Hz a moment
+  before 125 Hz and 8 ms: 13, 12, 11 and 10 samples (2026-12-04,
+  `sessions/2026-12-04_held_key_scope_frequency`). The widths it showed were multiples of 0.8 ms too.
 - The screen is 12 by 8 divisions: 300 samples wide, 200 counts tall, centred on 128.
 
 ### Things to know
