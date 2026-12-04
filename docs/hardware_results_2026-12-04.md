@@ -137,3 +137,56 @@ Two readings more that day, of stock alone; the logs are in
 
 The 104 Hz for 100 Hz of 2026-11-25 is this: twelve samples for a period of twelve and a
 half. It is how fine the figure can be at that time base and not a miscount.
+
+## `--calibration-twice` and `--boxes-reset` on the unit
+
+The image before with those two options (`0954d4fa...c341`, 758816 bytes, as in
+`reference/APP_2C53T_V1.2.0_link_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_boxes_reset.json`),
+the unit's twenty-third update. The log is in
+[`sessions/2026-12-04_calibration_twice_boxes`](../sessions/2026-12-04_calibration_twice_boxes).
+AUTO was held only in the multimeter and in the generator, where stock's handler does
+nothing with it. It was not held in the oscilloscope, and no calibration was started.
+
+| | Expected | On the unit |
+|---|---|---|
+| `fnlink.py info` after flashing | patch 9 and a `keys` line for each of the two | so |
+| `fnlink.py verify` after flashing, and at the end | `MATCH` | `MATCH`, both times |
+| Settings and calibration page | the same as before flashing | no dump was taken just before flashing: the step was skipped. Against the dump of the end of the session of `--meter-stack`: the calibration table identical, 4 bytes of the settings not. After flashing and at the end: `SAME     the two dumps are identical` |
+| The counts of `fnlink.py press` after flashing | none kept back, none let through, the boxes never emptied | so |
+| AUTO held in the multimeter, by hand: once; once more; twice in a row | one more kept back; one more; one more and one let through | two more; one more; one more and one let through |
+| The click | not known | none at the first two steps; it sounded at the third |
+| The multimeter's line of `fnlink.py status` | the same after the one let through | the same after each |
+| AUTO held in the generator, by hand: once; twice in a row | one more kept back; one more and one let through | two more; one more and none let through. The generator's line the same after each |
+| DC volts, the generator on the leads (a sine of 120 Hz, 3.0 V): the reading and the boxes | 1.5 V; the boxes with what the connection left | 1.5052 V; MAX 1.9520 V, MEAN 307.40 mV, MIN -1.3372 V |
+| The red clip off the lead, five seconds | the boxes as they were | the same three |
+| SAVE, pressed once | the boxes start again; emptied once | three seconds later MAX 72.600 mV, MEAN 9.3500 mV, MIN -53.900 mV; `boxes        emptied 1 since power-on` |
+| The clip on again, five seconds | MAX up again | MAX 1.6333 V, MEAN 722.55 mV, MIN -188.20 mV |
+| The clip off; `fnlink.py boxes` | emptied a second time; the reading in the three | `boxes        MAX, MEAN and MIN emptied (2 since power-on)`; MAX, MEAN and MIN -0.0171 V |
+| `fnlink.py boxes` in the generator | refused; the count as it was | `mode         3 (signal generator): the boxes are the multimeter's, nothing was done`; 2 |
+| `press generator`, `press scope`, `press meter` | sent; modes 3, 2 and 1 | so; `sent         3 since power-on` |
+| `fnlink.py tasks` and the header under the multimeter's stack | eight tasks; `dvom_RX` with 768 bytes; `08 03 00 80`; the timer task no deeper than with the image before | so; `Tmr Svc` 320 deep and 192 never reached, the figures of the image before; `dvom_RX` 492 deep |
+
+Three of the five counts of AUTO held are not the expected ones: two more kept back where
+one hold was asked for, in the multimeter and in the generator, and no key let through
+where two in a row were asked for in the generator. Nothing recorded the keyboard during
+those steps, so which presses the scan saw is not known. In emulation, with stock's scan
+and the same image, in modes 1 and 3: a hold of 2 s and one of 6 s are kept back once
+each; of two holds whose 70th scans are no more than 3 s apart the second is let through;
+two further apart are both kept back; and a press shorter than 0.7 s beside a hold gives
+one kept back and AUTO's short code.
+
+The three gestures were then done again with `fnlink.py watch` reading the scan's eighteen
+bytes about every 2 ms, and the link's own bytes read after each (`0x20037A74`: the tick
+of the last one kept back, the mode it waits in, the two counts and the boxes' count):
+
+| | Expected | On the unit |
+|---|---|---|
+| Before | | `kept back 7, let through 1`; `18 c7 0c 00 03 07 01 02` |
+| AUTO held once in the multimeter | one more kept back | `kept back 8, let through 1`; `fc fb 16 00 01 08 01 02`. 256 changes of the scan's bytes, 255 of them in 3.071 s |
+| `press generator`, and AUTO held once, the first key in that mode | one more kept back | `kept back 9, let through 1`; `14 de 17 00 03 09 01 02`. 326 changes, 325 of them in 3.478 s |
+| AUTO held twice in a row in the generator | one more kept back and one let through; the generator's line the same | `kept back 10, let through 2`; `ec 8c 18 00 00 0a 02 02`, the mode it waits in back to 0; the generator's line the same. 256 changes, 255 of them in 3.670 s, the longest gap between two 1.128 s |
+| `press meter`; the counts | sent | `mode         1 (multimeter), from 3`; `sent         5 since power-on`; the boxes' count 2 |
+
+So recorded, the three gave the expected counts, and the counts of the first run stay
+unexplained. In the whole session two keys were let through, each at a step where two in
+a row were asked for.
