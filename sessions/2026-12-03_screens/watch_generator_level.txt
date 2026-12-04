@@ -1,0 +1,16 @@
+       2.0 ms  03000c00  = 786435
+    1825.0 ms  03010c00  = 786691
+    7224.0 ms  03020c00  = 786947
+   13513.8 ms  03010c00  = 786691
+   17674.0 ms  03020c00  = 786947
+   22654.0 ms  03010c00  = 786691
+   24654.0 ms  03020c00  = 786947
+   26052.8 ms  03010c00  = 786691
+   27344.0 ms  03020c00  = 786947
+   31033.0 ms  03010c00  = 786691
+watch     0x20001060:4
+reads     29706 in 60.00 s (2.02 ms each: no change shorter than that is seen)
+changes   9
+interval  median 4160.2 ms, shortest 1291.2, longest 6289.8 (between one change and the next)
+rate      8 changes in 29.208 s: one every 3651.00 ms if none was missed
+steps     0 of +1, 9 other (as an unsigned little-endian number)

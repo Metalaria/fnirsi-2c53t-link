@@ -87,13 +87,14 @@ Offsets are into the 40 state bytes (add `0x20001020` for the address).
 |---|---|
 | 5 | position in the function menu: 0 Auto, 1 voltage, 2 continuity and diode, 3 resistance, 4 capacitance, 5 temperature, 6 mA, 7 A |
 | 6 | what is being measured: 1 DC voltage, 2 AC voltage, 3 continuity, 4 diode, 5 resistance, 6 capacitance, 7 temperature, 8 DC mA, 9 AC mA, 10 DC A, 11 AC A (in Auto: what was detected) |
-| 8–11 | the reading as a `float`. While stock converts it, this briefly holds the raw count (9827.0) instead of the scaled value (9.827) |
+| 8–11 | the reading as a `float`. While stock converts it, this holds the raw count (9827.0) instead of the scaled value (9.827): in the events of `sessions/`, taken within a millisecond of the frame, that is so in 18 444 of 32 413 (`stock_v120_notes.md`, Multimeter) |
 | 12 | decimals shown |
 | 13 | what the screen shows: 0 a number, 1 "Auto" waiting, 2 overload, 3 blank |
 | 14 | the variant inside the menu entry of offset 5: 1 or 2 (DC / AC, diode / continuity), 0 in Auto. Read in all twelve functions on 2026-11-25 |
 | 16 | unit code: 1 V, 2 Ω, 3 kΩ, 4 MΩ, 5 nF, 6 µF, 9 °C, 11 mA, 12 A; `0xFF` none |
 | 18–19 | in AC V: the frequency in Hz, 16 bits, a frame behind the frame's byte 11. Stale in the other functions, and while offset 6 is not 2 whatever the function word says (below) |
 | 20 | 1 while HOLD is on |
+| 21 | 1 after PRM, the screen's `REF`: 8–11 is then the reading less the one it had at the key, which is the float at 24–27. Stock's handler and its frame handling run on RAM of the unit (9.199 V shown, PRM, the same frame again: 0.0); PRM has not been pressed on the unit with the link logging |
 | 32–35, 36–39 | the MAX and MEAN boxes of the screen, as floats. MEAN is (MAX + MIN) / 2, not an average |
 
 The MIN box is the next float, at offset 40: outside the 40 bytes the link sends (read it

@@ -7,7 +7,7 @@
  */
 MEMORY
 {
-    CAVE (rx) : ORIGIN = 0x080BE700, LENGTH = 0x1900
+    CAVE (rx) : ORIGIN = 0x080BE700, LENGTH = 0x2000
 }
 
 SECTIONS
@@ -20,6 +20,7 @@ SECTIONS
         KEEP(*(.text.gen))
         KEEP(*(.text.langmenu))
         KEEP(*(.text.screens))
+        KEEP(*(.text.keys))
         *(.text*)
         *(.rodata*)
         . = ALIGN(4);

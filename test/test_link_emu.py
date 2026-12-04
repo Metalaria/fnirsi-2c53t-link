@@ -285,7 +285,7 @@ def main() -> int:
     has_languages = "0x0800beca" in manifest.get("calls", [])
     # INFO's feature byte: bits 0, 1, 3 and 4 always, bit 2 with a menu, bit 5 and bit 6 with the two screens
     FEATURES = ((31 if manifest.get("menu") else 27) | (0x20 if manifest.get("generator_real_frequency") else 0)
-                | (0x40 if manifest.get("meter_ac_note") else 0))
+                | (0x40 if manifest.get("meter_ac_note") else 0) | (0x80 if manifest.get("key_orders") else 0))
     menu = manifest.get("menu", [])
     # The waveform under which WAVE stores into the playing table: any, unless the image has a
     # "USB" entry in the menu, in which case only that one (patch 6).
@@ -388,7 +388,7 @@ def main() -> int:
     # INFO
     rs = request(e, 0x01, seq=0x5A)
     check("INFO: header", rs[0] == 0x81 and rs[1] == 0x5A and rs[2] == 0 and rs[3] == 44, rs[:8].hex())
-    check("INFO: tag 2C53LINK, proto 1, patch 8", rs[8:16] == b"2C53LINK" and rs[16] == 1 and rs[17] == 8)
+    check("INFO: tag 2C53LINK, proto 1, patch 9", rs[8:16] == b"2C53LINK" and rs[16] == 1 and rs[17] == 9)
     check("INFO: reports system mode, not subscribed", rs[18] == 2 and rs[19] == 0)
     check("INFO: reports tick count", struct.unpack_from("<I", rs, 20)[0] == e.r32(X_TICK_COUNT))
 
@@ -739,8 +739,8 @@ def main() -> int:
         return out
 
     check("INFO: 44 bytes, feature bits 0, 1, 3 and 4 say the status stream, WAVE, FREQ and the hold bit exist, bit 2 only with a menu, "
-          "bits 5 and 6 only with the generator's played frequency and the AC note (%#04x here)" % FEATURES,
-          (lambda r: r[3] == 44 and r[44] == FEATURES and r[45] == len(menu) and r[16] == 1 and r[17] == 8)(request(e, 1, 0x60)))
+          "bits 5 and 6 only with the generator's played frequency and the AC note, bit 7 only with the key orders (%#04x here)" % FEATURES,
+          (lambda r: r[3] == 44 and r[44] == FEATURES and r[45] == len(menu) and r[16] == 1 and r[17] == 9)(request(e, 1, 0x60)))
     check("status: nothing is sent before the host subscribes", status_events(350) == [])
     rs = request(e, 0x03, 0x61, STREAM_STATUS)
     check("STREAM: subscribe to the status blocks", rs[2] == 0 and rs[8] == STREAM_STATUS)
@@ -2248,6 +2248,1204 @@ def main() -> int:
         check("AC note: the end of stock's routine for the meter's screen, run in %d states with and without the frequency shown, draws "
               "what stock's image draws (the reading included), with the same registers and writes, but for that one text or colour" % n_tail,
               not apart, str(apart[:1]))
+
+    # ---- key orders (--key-orders) -----------------------------------------------------------
+    has_keys = manifest.get("key_orders", False)
+    SCAN, KEY_SEND, KEY_TABLE = 0x080400B8, 0x08041CF0, 0x08046548
+    KEY_QUEUE_AT, KEY_BITMAP_AT = 0x20002D70, 0x20002D56
+    FAKE_QUEUE = 0x20034000                      # a queue's fields for the hook to read
+    KEY_CODE, KEY_CHECK, KEY_RESULT, KEY_SEQ, KEY_LAST, KEY_QUIET, KEY_TICK, N_KEYS = (
+        LINK_RAM + o for o in (0xA52, 0xA53, 0xA54, 0xA55, 0xA56, 0xA57, 0xA5C, 0xA60))
+    VOLTS_DC, VOLTS_AC, VOLTS_FN, VOLTS_RUN, VOLTS_FRAMES, VOLTS_SEEN, VOLTS_GOT, VOLTS_IDLE, VOLTS_TICK = (
+        LINK_RAM + o for o in (0xA64, 0xA66, 0xA68, 0xA69, 0xA6A, 0xA6B, 0xA6C, 0xA6D, 0xA70))
+    METER_POSITION, METER_MEASURED, METER_VALUE, METER_SHOWN, METER_UNIT, METER_HOLD, METER_RELATIVE = (
+        0x20001025, 0x20001026, 0x20001028, 0x2000102D, 0x20001030, 0x20001034, 0x20001035)
+    K_NONE, K_WAITING, K_SENT, K_NOT_LISTED, K_BUSY, K_VOLTAGE, K_EXPIRED, K_PENDING, K_LOOK = range(9)
+    LOOK_SCANS, LOOK_FRAMES, NOW_SCANS, IDLE_SCANS, VALID_SCANS, GAP_TICKS = 150, 6, 20, 50, 400, 100
+    KEY_WORD = 0x3159454B
+    KEY_LIST = {int(mode): tuple(codes) for mode, codes in manifest.get("key_list", {}).items()}
+    # The keys as this emulator's pins have them: the input registers of ports A, B, C and E do not
+    # follow the lines the scan drives, so a key of the matrix is the two lines that make the scan see
+    # it. (register, bit) pairs; B7 reads high when its key is down, the rest low.
+    IDR = {"A": 0x40010808, "B": 0x40010C08, "C": 0x40011008, "E": 0x40011808}
+    PINS = [(("C", 8),), (("C", 10), ("E", 2)), (("C", 5), ("C", 10)), (("A", 8), ("B", 0)), (("A", 8), ("C", 5)), (("A", 7), ("A", 8)),
+            (("B", 7),), (("A", 7), ("E", 3)), (("B", 0), ("E", 3)), (("E", 2), ("E", 3)), (("C", 13),), (("C", 5), ("E", 3)),
+            (("A", 7), ("C", 10)), (("A", 8), ("E", 2)), (("B", 0), ("C", 10))]
+    SHORT = list(range(1, 16))
+    LONG = [0, 16, 0, 17, 18, 19, 20, 0, 21, 22, 0, 0, 0, 0, 23]
+    check("keys: stock's table of codes is the one these tests go by",
+          stock[0x08046528 - 0x08007000:0x08046528 - 0x08007000 + 30] == bytes(SHORT + LONG))
+
+    class Keyboard:
+        """An image with stock's key scan run for real, once for every 10 ticks, on pins that can be
+        pressed. What the scan sends is recorded in place of stock's send, with the scan's number."""
+
+        def __init__(self, img, mode=None):
+            self.e = k = make(img, ram)
+            self.sent, self.scans, self.down = [], 0, set()
+            k.stub(KEY_SEND, self._send)
+            k.w32(X_TICK_COUNT, 10000)
+            k.mu.mem_write(FAKE_QUEUE, bytes(0x50))
+            k.w32(FAKE_QUEUE + 0x24, 1)          # the key task waiting on it
+            k.w32(FAKE_QUEUE + 0x3C, 15)
+            k.w32(FAKE_QUEUE + 0x40, 1)
+            k.w32(KEY_QUEUE_AT, FAKE_QUEUE)
+            if mode is not None:                 # with the link up, as a host would have it
+                k.w8(SYSTEM_MODE, mode)
+                stock_disconnect(k)
+                k.tick(SETTLE + 5)
+                k.enumerate()
+            self._pins()
+
+        def _send(self, emu):
+            self.sent.append((self.scans, self.e.mu.mem_read(self.e.mu.reg_read(A.UC_ARM_REG_R1), 1)[0],
+                              self.e.mu.reg_read(A.UC_ARM_REG_R0), self.e.mu.reg_read(A.UC_ARM_REG_R2)))
+
+        def _pins(self):
+            levels = {"A": 0xFFFF, "B": 0xFF7F, "C": 0xFFFF, "E": 0xFFFF}
+            for index in self.down:
+                for port, bit in PINS[index]:
+                    levels[port] ^= 1 << bit
+            for port, value in levels.items():
+                self.e.regs[IDR[port]] = value
+
+        def press(self, *indexes):
+            self.down |= set(indexes)
+            self._pins()
+
+        def release(self, *indexes):
+            self.down -= set(indexes) if indexes else self.down
+            self._pins()
+
+        def scan(self, n=1):
+            for _ in range(n):
+                self.scans += 1
+                self.e.w32(X_TICK_COUNT, self.e.r32(X_TICK_COUNT) + 10)
+                self.e.call(SCAN)
+            return self
+
+        def codes(self):
+            return [c for _, c, _, _ in self.sent]
+
+        def order(self, code, seq=0x21, word=KEY_WORD):
+            return request(self.e, 0x06, seq, code, word)
+
+    def typed(img, script):
+        """The scans' sends for a script of (index pressed or None to release all, scans)."""
+        kb = Keyboard(img)
+        for what, scans in script:
+            if what is None:
+                kb.release()
+            else:
+                kb.press(*what)
+            kb.scan(scans)
+        return kb.sent
+
+    scripts = {}
+    for index in range(15):
+        scripts["key %d pressed for 5 scans" % index] = [((index,), 5), (None, 5)]
+        scripts["key %d held for 80 scans" % index] = [((index,), 80), (None, 5)]
+    scripts["two keys of one row"] = [((3, 4), 6), (None, 5)]
+    scripts["two keys, one after the other"] = [((1,), 4), ((1, 12), 4), (None, 6)]
+    scripts["a bounce of one scan"] = [((13,), 1), (None, 3), ((13,), 3), (None, 3)]
+    scripts["nothing for 60 scans"] = [(None, 60)]
+    by_stock = {name: typed(stock, script) for name, script in scripts.items()}
+    singles = [by_stock["key %d pressed for 5 scans" % i] for i in range(15)]
+    holds = [by_stock["key %d held for 80 scans" % i] for i in range(15)]
+    check("keys, stock's scan in this emulator: each of the fifteen keys, pressed for 5 scans, sends its code once, to the queue's "
+          "handle with no wait; held, the eight that have one send their second code at the 70th scan; nothing with no key",
+          all(len(s) == 1 and s[0][1] == SHORT[i] and s[0][2] == FAKE_QUEUE and s[0][3] == 0 for i, s in enumerate(singles))
+          and all((LONG[i] in [c for _, c, _, _ in h]) == (LONG[i] != 0) for i, h in enumerate(holds))
+          and all(next(n for n, c, _, _ in h if c == LONG[i]) == 70 for i, h in enumerate(holds) if LONG[i])
+          and by_stock["nothing for 60 scans"] == [], str([s[:2] for s in singles[:3]]))
+    by_image = {name: typed(image, script) for name, script in scripts.items()}
+    check("keys: over %d scripts of the keyboard (every key pressed and held, two at once, a bounce, none) the image's scan sends "
+          "what stock's sends, at the same scans" % len(scripts),
+          by_image == by_stock, str([n for n in scripts if by_image[n] != by_stock[n]][:4]))
+    if not has_keys:
+        kb = Keyboard(image, 2)
+        rs = kb.order(11)
+        check("keys: an image built without --key-orders has no KEY request (bad command), and its scan is stock's",
+              rs[2] == 1 and rs[3] == 0 and image[SCAN - 0x08007000:0x08040560 - 0x08007000] == stock[SCAN - 0x08007000:0x08040560 - 0x08007000]
+              and kb.scan(200).sent == [])
+    else:
+        check("keys: the manifest's list is the builder's, the scan differs from stock's in the four bytes at 0x080404EE alone, and "
+              "the branch there goes to the stub, which goes back to 0x080404F2",
+              KEY_LIST == {m: tuple(c) for m, c in builder.KEY_LIST.items()} and manifest["key_site"] == "0x080404ee"
+              and [i for i in range(SCAN - 0x08007000, 0x08040600 - 0x08007000) if image[i] != stock[i]] == [0x080404EE - 0x08007000 + i for i in range(4)]
+              and builder.dec_bw(0x080404EE, image[0x080404EE - 0x08007000:0x080404EE - 0x08007000 + 4]) == sym["link_stub_key"]
+              and builder.dec_bw(sym["link_stub_key_resume"], image[sym["link_stub_key_resume"] - 0x08007000:sym["link_stub_key_resume"] - 0x08007000 + 4]) == 0x080404F2)
+
+        # -- the list, every mode and every code, as the request sees it and as the scan sees it
+        kb = Keyboard(image, 2)
+        k = kb.e
+        k.audit = False
+        k.w8(METER_POSITION, 0)                  # Automatic, where the multimeter's rule asks nothing
+        allowed = lambda mode, code: code in KEY_LIST.get(mode, ())
+        wrong = []
+        for mode in range(256):
+            k.w8(SYSTEM_MODE, mode)
+            for code in range(256):
+                got = k.call(sym["key_refusal"], code)
+                if got != (0 if allowed(mode, code) else K_NOT_LISTED):
+                    wrong.append((mode, code, got))
+        n_listed = sum(len(c) for c in KEY_LIST.values())
+        check("keys: key_refusal() over the 65536 pairs of mode and code lets through the %d of the list (%s) and refuses every other as not listed"
+              % (n_listed, "; ".join("mode %d: %s" % (m, " ".join(builder.KEY_NAMES[c] for c in KEY_LIST[m])) for m in sorted(KEY_LIST))),
+              not wrong and n_listed == 26, str(wrong[:6]))
+        check("keys: the list has no power key (1), no SAVE (9, 21), no AUTO held (16), no MENU held (22), no 20 or 23, nothing above 23, "
+              "and no key at all outside modes 1, 2, 3 and 9",
+              set(KEY_LIST) == {1, 2, 3, 9} and not {1, 9, 16, 20, 21, 22, 23} & {c for codes in KEY_LIST.values() for c in codes}
+              and max(c for codes in KEY_LIST.values() for c in codes) == 19 and KEY_LIST[9] == (10,))
+
+        def arm(code, tick=None, quiet=30, check_byte=None):
+            """An order as the request leaves it, with the keyboard quiet for `quiet` scans."""
+            k.w32(KEY_TICK, k.r32(X_TICK_COUNT) if tick is None else tick)
+            k.w8(KEY_RESULT, K_WAITING)
+            k.w8(KEY_QUIET, quiet)
+            k.w8(KEY_CHECK, (~code & 0xFF) if check_byte is None else check_byte)
+            k.w8(KEY_CODE, code)
+
+        def hook(physical=0):
+            """link_key_scan() as the stub calls it: (what the scan goes on with, the order's result, whether one is still stored)."""
+            out = k.call(sym["link_key_scan"], physical)
+            return out, k.r8(KEY_RESULT), k.r8(KEY_CODE)
+
+        wrong = []
+        for mode in range(256):
+            k.w8(SYSTEM_MODE, mode)
+            for code in range(1, 256):
+                arm(code)
+                got = hook()
+                want = (code, K_SENT, 0) if allowed(mode, code) else (0, K_NOT_LISTED, 0)
+                if got != want:
+                    wrong.append((mode, code, got))
+        check("keys: the scan's hook, with an order of each of the 255 codes stored in each of the 256 modes and everything else in its "
+              "favour, hands over the %d pairs of the list and drops every other" % n_listed, not wrong, str(wrong[:6]))
+        k.w8(SYSTEM_MODE, 2)
+
+        # -- each condition on its own
+        k.w32(N_KEYS, 0)
+        arm(11)
+        sent_once = (hook(), k.r32(N_KEYS), k.r8(KEY_QUIET), hook(), k.r32(N_KEYS))
+        check("keys: an order is handed over once: the count goes up by one, the quiet scans start again, and the next scan has nothing",
+              sent_once == ((11, K_SENT, 0), 1, 0, (0, K_SENT, 0), 1), str(sent_once))
+        arm(11)
+        with_key = hook(physical=4)
+        check("keys: with a key of the keyboard in this scan the scan goes on with that key and the order waits",
+              with_key == (4, K_WAITING, 11) and k.r8(KEY_QUIET) == 0, str(with_key))
+        waits = {}
+        arm(11, quiet=29)
+        waits["29 quiet scans"] = hook()                     # this scan is the 30th: it goes
+        arm(11, quiet=28)
+        waits["28 quiet scans"] = hook()
+        arm(11)
+        k.mu.mem_write(KEY_BITMAP_AT, b"\x08\x00")
+        waits["a key down"] = hook() + (k.r8(KEY_QUIET),)
+        k.mu.mem_write(KEY_BITMAP_AT, b"\x00\x00")
+        arm(11)
+        k.w32(FAKE_QUEUE + 0x38, 1)
+        waits["a key in the queue"] = hook()
+        k.w32(FAKE_QUEUE + 0x38, 0)
+        k.w32(FAKE_QUEUE + 0x24, 0)
+        waits["the key task not waiting"] = hook()
+        k.w32(FAKE_QUEUE + 0x24, 2)
+        waits["two tasks waiting"] = hook()
+        k.w32(FAKE_QUEUE + 0x24, 1)
+        waits["and then"] = hook()
+        check("keys: the order goes at the 30th scan with no key and not at the 29th; it waits while a key is down (and the count of "
+              "quiet scans starts again), while the queue has something in it, and unless exactly one task waits on the queue",
+              waits == {"29 quiet scans": (11, K_SENT, 0), "28 quiet scans": (0, K_WAITING, 11), "a key down": (0, K_WAITING, 11, 0),
+                        "a key in the queue": (0, K_WAITING, 11), "the key task not waiting": (0, K_WAITING, 11),
+                        "two tasks waiting": (0, K_WAITING, 11), "and then": (11, K_SENT, 0)}, str(waits))
+        now = k.r32(X_TICK_COUNT)
+        ages = {}
+        for label, tick in (("1000 ticks old", now - 1000), ("1001 ticks old", now - 1001), ("from 3 ticks ahead", now + 3),
+                            ("from before a reset", now + 500000)):
+            arm(11, tick=tick)
+            ages[label] = hook()
+        k.w32(X_TICK_COUNT, 5)
+        arm(11, tick=0xFFFFFFF0)
+        ages["across the wrap of the tick"] = hook()
+        k.w32(X_TICK_COUNT, now)
+        arm(11, quiet=0, tick=now - 1001)
+        ages["old, with the keyboard in use"] = hook(physical=3)
+        check("keys: an order goes up to 1000 ticks after it was stored and is dropped as expired at 1001, even with a key in the scan; "
+              "one whose tick is ahead of the clock, as one left in RAM from before a reset would be, is dropped; the tick's wrap is no reset",
+              ages == {"1000 ticks old": (11, K_SENT, 0), "1001 ticks old": (0, K_EXPIRED, 0), "from 3 ticks ahead": (0, K_EXPIRED, 0),
+                       "from before a reset": (0, K_EXPIRED, 0), "across the wrap of the tick": (11, K_SENT, 0),
+                       "old, with the keyboard in use": (3, K_EXPIRED, 0)}, str(ages))
+        flips = []
+        for bit in range(8):
+            arm(11, check_byte=(~11 & 0xFF) ^ (1 << bit))
+            flips.append(hook())
+            k.w8(KEY_CODE, 0)
+            arm(11 ^ (1 << bit), check_byte=~11 & 0xFF)
+            flips.append(hook())
+        k.w32(LINK_RAM, k.r32(LINK_RAM) ^ 1)
+        arm(11)
+        no_magic = hook() + (k.r8(KEY_QUIET),)
+        k.w32(LINK_RAM, k.r32(LINK_RAM) ^ 1)
+        ours = k.r32(UDEV + 4)
+        k.w32(UDEV + 4, 0x08046708)
+        not_ours = hook()
+        k.w32(UDEV + 4, ours)
+        check("keys: a code and its complement that differ in any one bit send nothing and the order is dropped; without the state's "
+              "magic the hook touches nothing; with the bus not the link's the order is dropped",
+              flips == [(0, K_EXPIRED, 0)] * 16 and no_magic == (0, K_WAITING, 11, 30) and not_ours == (0, K_EXPIRED, 0),
+              "%s %s %s" % (flips[:3], no_magic, not_ours))
+        busy = {}
+        for off, values in ((0x2F, (1, 0x80)), (0x30, (1,)), (0x33, (1,)), (0xF2C, (0xFF, 1)), (0xE10, (1, 2, 3, 0xFF))):
+            for v in values:
+                k.w8(STATE_BASE + off, v)
+                arm(11)
+                busy[(off, v)] = (k.call(sym["key_refusal"], 11),) + hook()
+                k.w8(STATE_BASE + off, 0)
+        check("keys: with any of the four flags stock's key task goes by up, or a capture being saved, an order is refused as busy, by "
+              "the request and by the scan", all(v == (K_BUSY, 0, K_BUSY, 0) for v in busy.values()) and len(busy) == 10, str(busy))
+
+        # -- the multimeter: the two looks
+        def fbits(x):
+            return struct.unpack("<I", struct.pack("<f", x))[0]
+
+        ONE = fbits(1.0)
+        FN_KEYS = (2, 13, 14)                    # AUTO, left, right
+
+        class Looks:
+            """The rule of volts_watch() and of key_refusal() for the multimeter, written again from
+            its description in link.c: what the image's state has to be after each scan."""
+
+            def __init__(self):
+                self.dc = self.ac = self.fn = self.run = self.got = self.idle = self.seen = self.tick = 0
+
+            def scan(self, tick, frames, mode, position, measured, shown, hold, unit, bits, relative=0):
+                if (tick - self.tick) & 0xFFFFFFFF > GAP_TICKS:
+                    self.dc = self.ac = self.fn = self.run = self.got = 0
+                    self.idle = 255
+                self.tick = tick
+                fresh = (frames - self.seen) & 0xFF
+                self.seen = frames
+                self.idle = 0 if fresh else min(255, self.idle + 1)
+                self.dc, self.ac = max(0, self.dc - 1), max(0, self.ac - 1)
+                if mode != 1 or position != 1 or measured not in (1, 2):
+                    self.dc = self.ac = self.fn = self.run = self.got = 0
+                    return
+                if measured != self.fn:
+                    self.fn, self.run, self.got = measured, 0, 0
+                if shown or hold or relative or unit != 1 or (bits & 0x7FFFFFFF) >= ONE or self.idle > IDLE_SCANS:
+                    self.run = self.got = 0
+                    return
+                if self.run:
+                    self.got = min(255, self.got + fresh)
+                self.run = min(LOOK_SCANS, self.run + 1)
+                if self.run >= LOOK_SCANS and self.got >= LOOK_FRAMES:
+                    if measured == 1:
+                        self.dc = VALID_SCANS
+                    else:
+                        self.ac = VALID_SCANS
+
+            def refusal(self, code, mode, position, measured):
+                if mode != 1:
+                    return 0
+                if position > 7:
+                    return K_BUSY
+                if position == 5 and code == 13:
+                    return K_LOOK
+                if position == 1 and code in FN_KEYS:
+                    if not self.dc or not self.ac:
+                        return K_LOOK
+                    if self.fn != measured or self.run < NOW_SCANS or not self.got:
+                        return K_WAITING
+                return 0
+
+            def fields(self):
+                return (self.dc, self.ac, self.fn, self.run, self.got, self.idle, self.seen, self.tick)
+
+        def volts_fields():
+            return (k.r16(VOLTS_DC), k.r16(VOLTS_AC), k.r8(VOLTS_FN), k.r8(VOLTS_RUN), k.r8(VOLTS_GOT), k.r8(VOLTS_IDLE),
+                    k.r8(VOLTS_SEEN), k.r32(VOLTS_TICK))
+
+        def said_by_history(history, n, function):
+            """Whether the scans up to the n-th, as they were, hold what the rule asks for a look of
+            `function` still counting at n. Worked out from the record alone, not from any counter:
+            a stretch of scans in the voltage entry on that function, each with a number under 1 V,
+            in volts, not held, not relative, no more than half a second from a frame, 150 of them or more with 6
+            frames or more arriving after its first scan, ending less than 400 scans back, and since
+            then no scan out of the voltage entry and no gap."""
+            def quiet(i, f):
+                h = history[i]
+                return (h["mode"] == 1 and h["position"] == 1 and h["measured"] == f and not h["shown"] and not h["hold"]
+                        and not h["relative"] and h["unit"] == 1 and (h["bits"] & 0x7FFFFFFF) < ONE and h["idle"] <= IDLE_SCANS)
+            i = n
+            while i >= 0 and n - i < VALID_SCANS:
+                h = history[i]
+                if h["mode"] != 1 or h["position"] != 1 or h["measured"] not in (1, 2):
+                    return False                 # out of the voltage entry since: nothing kept
+                if quiet(i, function):
+                    start, frames = i, 0         # the stretch that ends at i
+                    while start > 0 and not history[start]["gap"] and quiet(start - 1, function):
+                        frames += history[start]["fresh"]
+                        start -= 1
+                    if i - start + 1 >= LOOK_SCANS and frames >= LOOK_FRAMES:
+                        return True
+                if h["gap"]:
+                    return False
+                i -= 1
+            return False
+
+        def now_by_history(history, n):
+            """... and for the last 200 ms: 20 scans or more on the function of the n-th, quiet, with a frame."""
+            f = history[n]["measured"]
+            q = lambda h: (h["mode"] == 1 and h["position"] == 1 and h["measured"] == f and not h["shown"] and not h["hold"]
+                           and not h["relative"] and h["unit"] == 1 and (h["bits"] & 0x7FFFFFFF) < ONE and h["idle"] <= IDLE_SCANS)
+            if not q(history[n]):
+                return False
+            start, frames = n, 0
+            while start > 0 and not history[start]["gap"] and q(history[start - 1]):
+                frames += history[start]["fresh"]
+                start -= 1
+            return n - start + 1 >= NOW_SCANS and frames >= 1
+
+        def looks_run(seed, scans, calm=False):
+            """`scans` scans of a multimeter whose screen, function, frames and clock change at random,
+            the image against the rule after every one. Returns what went wrong and what was seen.
+            `calm` is leads mostly on nothing and a host going between DC and AC: looks get made, and
+            what is met is their edges (the 150th scan, the sixth frame, the 400th scan after)."""
+            rng = random.Random(seed)
+            kv = Keyboard(image, 1)
+            nonlocal k
+            k = kv.e
+            k.audit = False
+            model, history, wrong = Looks(), [], []
+            seen = {"looks": 0, "go": 0, "look": 0, "not yet": 0, "resets": 0, "both": 0}
+            st = {"mode": 1, "position": 1, "measured": 1, "shown": 0, "hold": 0, "relative": 0, "unit": 1, "bits": 0}
+            tick, frames, since, period, idle = k.r32(X_TICK_COUNT), 0, 0, 17, 0
+            quiet_bits = (0, fbits(0.0003), fbits(0.0151), fbits(-0.4), fbits(0.9999), ONE - 1, 0x80000000, 1)
+            loud_bits = (ONE, fbits(-1.0), fbits(1.0518), fbits(9.19), fbits(230.0), fbits(151.0), 0x7F800000, 0x7FC00000, 0xFFC00000)
+            left = 0
+            for n in range(scans):
+                if left == 0 and calm:
+                    left = rng.choice((19, 20, 21, 140, 149, 150, 151, 152, 160, 200, 249, 250, 251, 399, 400, 401))
+                    what = rng.random()
+                    if what < 0.55:
+                        st["measured"] = 3 - st["measured"] if st["measured"] in (1, 2) else 1
+                    elif what < 0.70:
+                        st["bits"] = rng.choice(quiet_bits)
+                    elif what < 0.76:
+                        st["bits"] = rng.choice(loud_bits)
+                        left = rng.choice((1, 2, 17))
+                    elif what < 0.86:
+                        period = rng.choice((17, 16, 24, 25, 26, 27, 30, 50, 51))
+                    elif what < 0.88:
+                        st["hold"], left = 1 - st["hold"], rng.choice((1, 30))
+                    elif what < 0.90:
+                        st["relative"], left = 1 - st["relative"], rng.choice((1, 30))
+                    elif what < 0.93:
+                        st["position"], left = rng.choice((0, 2)), 1
+                    elif what < 0.96:
+                        tick = (tick + rng.choice((90, 91))) & 0xFFFFFFFF       # a scan 100 ticks after the one before, or 101
+                    else:
+                        st.update(mode=1, position=1, shown=0, hold=0, relative=0, unit=1, bits=rng.choice(quiet_bits))
+                        period = 17
+                elif left == 0:
+                    left = rng.choice((1, 3, 20, 60, 149, 150, 151, 170, 250, 420, 600))
+                    what = rng.random()
+                    if what < 0.30:
+                        st["measured"] = 3 - st["measured"] if st["measured"] in (1, 2) else rng.choice((1, 2))
+                    elif what < 0.50:
+                        st["bits"] = rng.choice(quiet_bits + loud_bits)
+                    elif what < 0.56:
+                        st["shown"] = rng.choice((0, 0, 1, 2, 3))
+                    elif what < 0.58:
+                        st["hold"] = rng.choice((0, 0, 1))
+                    elif what < 0.60:
+                        st["relative"] = rng.choice((0, 0, 1))
+                    elif what < 0.64:
+                        st["unit"] = rng.choice((1, 1, 2, 0xFF))
+                    elif what < 0.70:
+                        st["position"] = rng.choice((1, 1, 1, 0, 2, 5, 8))
+                    elif what < 0.74:
+                        st["mode"] = rng.choice((1, 1, 2, 3))
+                    elif what < 0.78:
+                        st["measured"] = rng.choice((0, 1, 2, 5))
+                    elif what < 0.84:
+                        period = rng.choice((17, 17, 16, 40, 51, 52, 0))        # 0: the chip says nothing
+                    elif what < 0.88:
+                        tick = (tick + rng.choice((90, 91, 92, 100, 5000, 0x80000000, -tick & 0xFFFFFFFF))) & 0xFFFFFFFF
+                    else:
+                        st.update(mode=1, position=1, shown=0, hold=0, relative=0, unit=1, bits=rng.choice(quiet_bits))
+                        period = 17
+                left -= 1
+                tick = (tick + 10) & 0xFFFFFFFF
+                since += 1
+                fresh = 0
+                if period and since >= period:
+                    fresh, since = rng.choice((1, 1, 1, 2)), 0
+                    frames = (frames + fresh) & 0xFF
+                bits = st["bits"]
+                if (bits & 0x7FFFFFFF) < ONE and bits not in (0, 0x80000000) and rng.random() < 0.004:
+                    bits = fbits(151.0)          # the count before its decimal point, for one scan
+                    seen["resets"] += 1
+                gap = (tick - model.tick) & 0xFFFFFFFF > GAP_TICKS
+                idle = 255 if gap and not fresh else 0 if fresh else min(255, idle + 1)
+                k.w32(X_TICK_COUNT, tick)
+                k.w8(VOLTS_FRAMES, frames)
+                k.w8(SYSTEM_MODE, st["mode"])
+                k.w8(METER_POSITION, st["position"])
+                k.w8(METER_MEASURED, st["measured"])
+                k.w8(METER_SHOWN, st["shown"])
+                k.w8(METER_HOLD, st["hold"])
+                k.w8(METER_RELATIVE, st["relative"])
+                k.w8(METER_UNIT, st["unit"])
+                k.w32(METER_VALUE, bits)
+                k.call(sym["link_key_scan"], 0)
+                model.scan(tick, frames, st["mode"], st["position"], st["measured"], st["shown"], st["hold"], st["unit"], bits, st["relative"])
+                history.append(dict(st, bits=bits, fresh=fresh, gap=gap, idle=idle))
+                if volts_fields() != model.fields():
+                    wrong.append(("fields", n, volts_fields(), model.fields()))
+                    break
+                seen["looks"] += (model.dc == VALID_SCANS) + (model.ac == VALID_SCANS)
+                seen["both"] += bool(model.dc and model.ac)
+                if st["mode"] == 1:
+                    for code in (2, 13, 14, 4, 15):
+                        got = k.call(sym["key_refusal"], code)
+                        want = model.refusal(code, 1, st["position"], st["measured"])
+                        if got != want:
+                            wrong.append(("refusal", n, code, got, want))
+                        if st["position"] == 1 and code in FN_KEYS:
+                            seen[{0: "go", K_LOOK: "look", K_WAITING: "not yet"}.get(got, "go")] += 1
+                            by_record = (said_by_history(history, n, 1) and said_by_history(history, n, 2) and now_by_history(history, n))
+                            if (got == 0) != by_record:
+                                wrong.append(("record", n, code, got, by_record))
+                    if wrong:
+                        break
+            return wrong, seen
+
+        # -- each entry of the menu, each key, each state of the looks
+        kb = Keyboard(image, 1)
+        k = kb.e
+        k.audit = False
+
+        def meter(position=1, measured=1, value=0.0, shown=0, unit=1, hold=0, bits=None):
+            k.w8(METER_RELATIVE, 0)
+            k.w8(METER_POSITION, position)
+            k.w8(METER_MEASURED, measured)
+            k.w32(METER_VALUE, fbits(value) if bits is None else bits)
+            k.w8(METER_SHOWN, shown)
+            k.w8(METER_UNIT, unit)
+            k.w8(METER_HOLD, hold)
+
+        def looks(dc=0, ac=0, fn=0, run=0, got=0):
+            k.w16(VOLTS_DC, dc)
+            k.w16(VOLTS_AC, ac)
+            k.w8(VOLTS_FN, fn)
+            k.w8(VOLTS_RUN, run)
+            k.w8(VOLTS_GOT, got)
+
+        wrong, n_cases, counts = [], 0, {0: 0, K_LOOK: 0, K_WAITING: 0, K_BUSY: 0}
+        for code in KEY_LIST[1]:
+            for position in range(10):
+                for measured in (0, 1, 2, 3, 5):
+                    for dc in (0, 1, 400):
+                        for ac in (0, 1, 400):
+                            for fn in (0, 1, 2):
+                                for run in (0, 19, 20, 150):
+                                    for got in (0, 1, 6):
+                                        meter(position=position, measured=measured, value=230.0)
+                                        looks(dc, ac, fn, run, got)
+                                        got_r = k.call(sym["key_refusal"], code)
+                                        if position > 7:
+                                            want = K_BUSY
+                                        elif position == 5 and code == 13:
+                                            want = K_LOOK
+                                        elif position == 1 and code in FN_KEYS:
+                                            want = (K_LOOK if not dc or not ac
+                                                    else K_WAITING if fn != measured or run < 20 or not got else 0)
+                                        else:
+                                            want = 0
+                                        n_cases += 1
+                                        counts[want] += 1
+                                        if got_r != want:
+                                            wrong.append((code, position, measured, dc, ac, fn, run, got, got_r))
+        check("keys, multimeter: key_refusal() over %d states (each key of the list, entries 0 to 9 of the menu, what is measured, "
+              "each look none, in its last scan or fresh, the function watched, the run at 0, 19, 20 and 150 scans, 0, 1 or 6 frames): "
+              "in the voltage entry AUTO, left and right want both looks (%d refused) and then 20 quiet scans of the function it is "
+              "on with a frame (%d not yet); left in the temperature entry is always refused; beyond entry 7 everything is (%d); the "
+              "rest go (%d), whatever number the screen has"
+              % (n_cases, counts[K_LOOK], counts[K_WAITING], counts[K_BUSY], counts[0]),
+              not wrong and all(counts.values()), str(wrong[:4]))
+        looks()
+        meter(position=0)
+
+        # -- stock's own handlers say which keys lead where: the rule guards every way into the source
+        def lands(code, position, variant):
+            h = make(image, ram)
+            for routine in (KEY_SEND, 0x080423A8, 0x080421D8, 0x08041C38, 0x0804178C, 0x08041610):
+                h.stub(routine, lambda emu: 1)
+            h.mu.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))
+            h.w8(SYSTEM_MODE, 1)
+            h.w8(METER_POSITION, position)
+            h.w8(METER_MEASURED, 0x55)
+            h.w8(0x2000102E, variant)
+            entry = struct.unpack_from("<I", stock, KEY_TABLE - 0x08007000 + 4 * (code - 1))[0]
+            h.call(entry & ~1, limit=3000000)
+            return h.r8(METER_POSITION), h.r8(METER_MEASURED)
+
+        way = {(code, p): lands(code, p, 1) for code in (2, 4, 13, 14, 15) for p in range(8)}
+        SOURCE = (2, 3, 4)                       # continuity and diode, resistance, capacitance
+        into_source = sorted((code, p) for (code, p), (to, _) in way.items() if to in SOURCE and p not in SOURCE)
+        into_auto = sorted((code, p) for (code, p), (to, _) in way.items() if to == 0 and p != 0)
+        check("keys, multimeter: stock's handlers, each run from each entry of the menu: right goes one entry on and left one back, "
+              "round the eight; AUTO goes to Automatic from all; MOVE and the blue key stay in the entry. So the keys that take the "
+              "multimeter into continuity, resistance or capacitance from outside the three are right in the voltage entry and left "
+              "in the temperature entry, and no other, and the first is refused without the looks and the second always",
+              all(way[(14, p)][0] == (p + 1) % 8 and way[(13, p)][0] == (p - 1) % 8 and way[(2, p)][0] == 0
+                  and way[(4, p)][0] == p and way[(15, p)][0] == p for p in range(8))
+              and into_source == [(13, 5), (14, 1)]
+              and into_auto == [(2, p) for p in range(1, 8)] + [(13, 1), (14, 7)]
+              and way[(14, 0)][1] == 1 and way[(13, 2)][1] == 1 and way[(4, 1)][1] in (1, 2),
+              "%s %s %s" % (into_source, into_auto, {key: v for key, v in way.items() if key[0] in (13, 14)}))
+
+        # -- the whole of it: stock's scan, orders by request, frames through stock's USART handler
+        f_dc = bytes.fromhex("5AA5E60BCA070A00820000FD")       # 0.0151 V, from the unit
+        echo = bytes.fromhex("AA55050C000000AA0011")
+
+        class Bench:
+            """The instrument in its multimeter with a host attached: a scan every 10 ms, a frame of the
+            meter chip every `period` scans through stock's USART2 handler and the link's own poll,
+            and the handlers of MOVE, left and right as stock's were seen to act on the entry."""
+
+            def __init__(self, position=1, measured=1, value=0.0):
+                nonlocal k, kb
+                self.kb = kb = Keyboard(image, 1)
+                k = kb.e
+                k.audit = False
+                self.period, self.since, self.frame = 17, 0, f_dc
+                self.record, self.idle = None, 255   # a list here, and every scan is written down in it
+                self.volts = {1: value, 2: 0.0}  # what the leads would read in DC and in AC
+                meter(position=position, measured=measured, value=value)
+                kb.e.stub(KEY_SEND, self._send)
+
+            def _send(self, emu):
+                code = emu.mu.mem_read(emu.mu.reg_read(A.UC_ARM_REG_R1), 1)[0]
+                self.kb.sent.append((self.kb.scans, code, 0, 0))
+                position, measured = k.r8(METER_POSITION), k.r8(METER_MEASURED)
+                if code == 4 and position == 1:
+                    k.w8(METER_MEASURED, 3 - measured)   # the number stays: stock's handler does not touch it
+                    self.since = -6              # the chip takes a while to answer in the new function
+                elif code in (13, 14):
+                    k.w8(METER_POSITION, (position + (1 if code == 14 else -1)) % 8)
+                    k.w8(METER_MEASURED, 1 if k.r8(METER_POSITION) == 1 else 5)
+                elif code == 2:
+                    k.w8(METER_POSITION, 0)
+                elif code == 15:
+                    k.w8(METER_HOLD, 1 - k.r8(METER_HOLD))
+
+            def run(self, scans):
+                for _ in range(scans):
+                    self.since += 1
+                    fresh = 0
+                    if self.period and self.since >= self.period:
+                        self.since, fresh = 0, 1
+                        feed_meter(k, self.frame)
+                        if k.r8(METER_POSITION) == 1 and k.r8(METER_MEASURED) in (1, 2) and not k.r8(METER_HOLD):
+                            k.w32(METER_VALUE, fbits(self.volts[k.r8(METER_MEASURED)]))
+                    if self.record is not None:
+                        self.idle = 0 if fresh else min(255, self.idle + 1)
+                        self.record.append({"mode": k.r8(SYSTEM_MODE), "position": k.r8(METER_POSITION), "measured": k.r8(METER_MEASURED),
+                                            "shown": k.r8(METER_SHOWN), "hold": k.r8(METER_HOLD), "relative": k.r8(METER_RELATIVE),
+                                            "unit": k.r8(METER_UNIT), "bits": k.r32(METER_VALUE), "fresh": fresh,
+                                            "gap": not self.record, "idle": self.idle, "scan": self.kb.scans + 1})
+                    self.kb.scan()
+                return self
+
+            def until_frame(self):
+                """Scans up to and with the one a frame comes in."""
+                self.run(1)
+                while self.since:
+                    self.run(1)
+                return self
+
+            def order(self, code):
+                self.seq = (getattr(self, "seq", 0x30) + 1) & 0xFF
+                return self.kb.order(code, seq=self.seq)[9]
+
+            def result(self):
+                return self.kb.order(0)[9]
+
+            def looks(self):
+                rs = self.kb.order(0)
+                return struct.unpack_from("<HHBBBB", rs, 16)
+
+        b = Bench()
+        frames0 = k.r8(VOLTS_FRAMES)
+        feed_meter(k, f_dc)
+        feed_meter(k, echo)
+        feed_meter(k, bytes.fromhex("00FF5A00AA00"))
+        feed_meter(k, f_dc, sof_every=2)
+        check("keys, multimeter: the frames a look counts are the meter chip's data frames as stock's USART2 handler takes them in: "
+              "two of them, an echo of a command and some noise count two", (k.r8(VOLTS_FRAMES) - frames0) & 0xFF == 2)
+
+        b = Bench()
+        story = {}
+        story["right at once"] = b.order(14)
+        b.run(16)
+        story["before the first frame"] = b.looks()[3]
+        b.run(1 + 148)                           # the scan of the first frame is the first of the run
+        story["149 scans under 1 V in DC"] = b.looks()[:2]
+        b.run(1)
+        story["150 scans"] = b.looks()[:2]
+        story["right with the DC look alone"] = b.order(14)
+        story["MOVE"] = (b.order(4), b.run(40).result(), k.r8(METER_MEASURED))
+        story["right 0.4 s into AC"] = b.order(14)
+        b.run(108)
+        story["1.47 s into AC"] = tuple(bool(x) for x in b.looks()[:2])
+        b.run(4)
+        story["1.51 s into AC"] = tuple(bool(x) for x in b.looks()[:2])
+        story["right with both looks"] = (b.order(14), b.run(40).result(), k.r8(METER_POSITION), b.kb.codes())
+        check("keys, multimeter, leads on nothing, with stock's scan run for real: right is refused for want of a look at first and "
+              "with the DC look alone; no scan counts before the chip's first frame; the DC look is there at the 150th scan under "
+              "1 V and not at the 149th, and counts for 400; MOVE goes, and the AC look is there 1.5 s later, with the six frames "
+              "it needs; with both looks right goes, once, and the multimeter is in continuity",
+              story == {"right at once": K_LOOK, "before the first frame": 0, "149 scans under 1 V in DC": (0, 0), "150 scans": (400, 0),
+                        "right with the DC look alone": K_LOOK, "MOVE": (K_WAITING, K_SENT, 2), "right 0.4 s into AC": K_LOOK,
+                        "1.47 s into AC": (True, False), "1.51 s into AC": (True, True),
+                        "right with both looks": (K_WAITING, K_SENT, 2, [4, 14])}, str(story))
+
+        slow = {}
+        b = Bench()
+        b.period = 26
+        b.run(26 + 149)                          # 150 scans from the first frame, and five frames in them
+        slow["a frame every 260 ms: 150 scans"] = b.looks()[:2] + (b.looks()[4],)
+        b.run(6)
+        slow["156 scans"] = b.looks()[:2]
+        b.run(1)
+        slow["the sixth frame"] = b.looks()[:2]
+        b = Bench()
+        b.period = 52
+        b.run(700)
+        slow["a frame every 520 ms, 7 s"] = b.looks()[:2]
+        b = Bench()
+        k.w8(METER_RELATIVE, 1)                  # as after PRM with 9 V on the leads: the screen says 0.000
+        b.run(700)
+        slow["relative, 7 s of 0.000 V"] = (b.looks()[:2], b.order(14))
+        check("keys, multimeter: with a frame of the chip every 260 ms the look waits for the sixth; with one every 520 ms there is "
+              "never one; with the reference of PRM on, when 0.000 on the screen can be any voltage, there is never one either",
+              slow == {"a frame every 260 ms: 150 scans": (0, 0, 5), "156 scans": (0, 0), "the sixth frame": (400, 0),
+                       "a frame every 520 ms, 7 s": (0, 0), "relative, 7 s of 0.000 V": ((0, 0), K_LOOK)}, str(slow))
+
+        def attempt(dc_volts, ac_volts, key=14, first=1):
+            """Leads on something that reads `dc_volts` in DC and `ac_volts` in AC: the DC look, MOVE, the
+            AC look, and the key, each given all the time it could want. What the key's orders ended as."""
+            b = Bench(measured=first, value=dc_volts if first == 1 else ac_volts)
+            b.volts = {1: dc_volts, 2: ac_volts}
+            ends = [b.order(key)]
+            b.run(250)
+            ends.append(b.order(key))
+            b.order(4)
+            b.run(300)
+            ends.append(b.order(key))
+            b.run(120)
+            ends.append(b.result())
+            first_sent, first_position = b.kb.codes().count(key), k.r8(METER_POSITION)
+            b.order(4)
+            b.run(300)
+            ends.append(b.order(key))
+            b.run(120)
+            ends.append(b.result())
+            return ends, b.kb.codes().count(key), k.r8(METER_POSITION), first_sent, first_position
+
+        cases = {"the mains: 0 V DC, 230 V AC": attempt(0.0, 230.0), "a battery: 9 V DC, 0 V AC": attempt(9.0, 0.0),
+                 "12 V DC with ripple: 12 V and 1.2 V": attempt(12.0, 1.2), "1 V exactly in AC": attempt(0.0, 1.0),
+                 "-48 V DC": attempt(-48.0, 0.02), "the mains, starting in AC": attempt(0.0, 230.0, first=2),
+                 "the mains, left": attempt(0.0, 230.0, key=13), "the mains, AUTO": attempt(0.0, 230.0, key=2),
+                 "a battery, AUTO": attempt(9.0, 0.0, key=2)}
+        check("keys, multimeter, leads on a voltage that one of the two functions does not see (%s): through the DC look, MOVE, "
+              "the AC look and back, with all the time each could want, the key that leaves the voltage entry is refused for want "
+              "of a look every time it is ordered, is never sent, and the multimeter stays in the voltage entry" % "; ".join(cases),
+              all(ends == [K_LOOK] * 6 and sent == 0 and position == 1 for ends, sent, position, _, _ in cases.values()), str(cases))
+        clear = {"0.9999 V DC and 0.9999 V AC": attempt(0.9999, 0.9999), "-0.5 V DC, 0.3 V AC": attempt(-0.5, 0.3)}
+        check("keys, multimeter: the same with under 1 V in both: the key goes once the second look is there, once, to continuity",
+              all(ends[:4] == [K_LOOK, K_LOOK, K_WAITING, K_SENT] and first_sent == 1 and first_position == 2
+                  for ends, _, _, first_sent, first_position in clear.values()), str(clear))
+
+        def after_looks():
+            """Both looks made on quiet leads, the multimeter back on DC with 2 s of it."""
+            b = Bench()
+            b.run(200)
+            b.order(4)
+            b.run(260)
+            b.order(4)
+            b.run(160)                           # the DC look made again, the AC one with 241 scans left
+            return b
+
+        late = {}
+        b = after_looks()
+        late["both looks, back in DC"] = (b.looks()[:2], k.r8(METER_MEASURED))
+        b.volts[1] = 5.0
+        b.run(20)
+        late["5 V appear: right"] = (b.order(14), b.run(99).result(), b.run(3).result(), b.kb.codes().count(14))
+        b = after_looks()
+        k.w32(METER_VALUE, fbits(151.0))
+        late["the count before its point, for one scan: right"] = [b.order(14), b.run(1).result()]
+        k.w32(METER_VALUE, 0)
+        late["the count before its point, for one scan: right"] += [b.run(18).result(), b.run(3).result(), b.kb.codes().count(14)]
+        b = after_looks()
+        k.w8(METER_HOLD, 1)
+        late["HOLD: right"] = (b.order(14), b.run(104).result(), b.kb.codes().count(14))
+        b = after_looks()
+        k.w8(METER_RELATIVE, 1)
+        late["the reference of PRM on: right"] = (b.order(14), b.run(104).result(), b.kb.codes().count(14))
+        b = after_looks().until_frame()
+        b.period = 0
+        b.run(49)
+        late["no frame for 0.49 s: right"] = (b.order(14), b.run(3).result(), b.kb.codes().count(14))
+        b = after_looks().until_frame()
+        b.period = 0
+        b.run(52)
+        late["no frame for 0.52 s: right"] = (b.order(14), b.run(104).result(), b.kb.codes().count(14))
+        b = after_looks()
+        b.run(239)
+        late["with 2 scans left of the AC look: right"] = (b.looks()[1], b.order(14), b.run(3).result())
+        b = after_looks()
+        b.run(241)
+        late["4 s after the AC look: right"] = (b.looks()[1], b.order(14))
+        b = after_looks()
+        k.w8(METER_POSITION, 0)
+        b.run(1)
+        k.w8(METER_POSITION, 1)
+        b.run(30)
+        late["out of the voltage entry for one scan: right"] = (b.looks()[:2], b.order(14))
+        b = after_looks()
+        k.w8(SYSTEM_MODE, 3)
+        b.run(1)
+        k.w8(SYSTEM_MODE, 1)
+        b.run(30)
+        late["out of the multimeter for one scan: right"] = (b.looks()[:2], b.order(14))
+        b = after_looks()
+        k.w32(X_TICK_COUNT, 700)                 # the RAM of the link outlives a reset; the tick does not
+        b.run(30)
+        late["a reset: right"] = (b.looks()[:2], b.order(14))
+        b = after_looks()
+        k.w32(X_TICK_COUNT, k.r32(X_TICK_COUNT) + 91)
+        b.run(30)
+        late["no scan for 101 ms: right"] = (b.looks()[:2], b.order(14))
+        b = after_looks()
+        k.w32(X_TICK_COUNT, k.r32(X_TICK_COUNT) + 90)
+        b.run(30)
+        late["no scan for 100 ms: right"] = (tuple(bool(x) for x in b.looks()[:2]), b.order(14), b.run(3).result())
+        check("keys, multimeter, with both looks made: " + "; ".join(late),
+              late == {"both looks, back in DC": ((400, 241), 1),
+                       "5 V appear: right": (K_WAITING, K_WAITING, K_VOLTAGE, 0),
+                       "the count before its point, for one scan: right": [K_WAITING, K_WAITING, K_WAITING, K_SENT, 1],
+                       "HOLD: right": (K_WAITING, K_VOLTAGE, 0),
+                       "the reference of PRM on: right": (K_WAITING, K_VOLTAGE, 0),
+                       "no frame for 0.49 s: right": (K_WAITING, K_SENT, 1),
+                       "no frame for 0.52 s: right": (K_WAITING, K_VOLTAGE, 0),
+                       "with 2 scans left of the AC look: right": (2, K_WAITING, K_SENT),
+                       "4 s after the AC look: right": (0, K_LOOK),
+                       "out of the voltage entry for one scan: right": ((0, 0), K_LOOK),
+                       "out of the multimeter for one scan: right": ((0, 0), K_LOOK),
+                       "a reset: right": ((0, 0), K_LOOK), "no scan for 101 ms: right": ((0, 0), K_LOOK),
+                       "no scan for 100 ms: right": ((True, True), K_WAITING, K_SENT)}, str(late))
+
+        def soak(seed, scans):
+            """A host that orders the multimeter's keys at random while what the leads are on changes at
+            random: orders by request, stock's scan, frames through stock's USART handler. Every key
+            sent from the voltage entry that wants the looks is held against the record of the scans."""
+            rng = random.Random(seed)
+            b = Bench()
+            b.record = []
+            wrong, sent, asked = [], {2: 0, 13: 0, 14: 0}, 0
+            quiet, loud = (0.0, 0.004, -0.3, 0.9999), (1.0, 5.0, -12.0, 230.0)
+            n_sent = 0
+
+            def go(scans):
+                """`scans` scans, the leads changing what they are on now and then."""
+                while scans > 0:
+                    step = min(scans, rng.choice((1, 7, 20, 60)))
+                    b.run(step)
+                    scans -= step
+                    what = rng.random()
+                    if what < 0.02:
+                        b.volts[rng.choice((1, 2))] = rng.choice(loud)
+                    elif what < 0.22:
+                        b.volts[rng.choice((1, 2))] = rng.choice(quiet)
+                    elif what < 0.23:
+                        b.period = rng.choice((17, 17, 17, 30, 60))
+
+            def order(code):
+                nonlocal asked
+                b.order(code)
+                asked += 1
+
+            while b.kb.scans < scans:
+                if k.r8(METER_POSITION) != 1 and rng.random() < 0.7:
+                    k.w8(METER_POSITION, 1)      # somebody at the keyboard, back to the voltage entry
+                    k.w8(METER_MEASURED, 1)
+                if rng.random() < 0.75:          # a host that does it as it should, give or take
+                    go(rng.choice((140, 150, 170, 220, 260)))
+                    order(4)
+                    go(rng.choice((140, 152, 170, 220, 300, 420)))
+                    order(rng.choice((14, 13, 2)))
+                    go(rng.choice((30, 60, 110)))
+                else:                            # and one that knows nothing
+                    go(rng.choice((1, 3, 10, 25, 80)))
+                    order(rng.choice((4, 4, 14, 14, 13, 2, 15)))
+                for scan, code, _, _ in b.kb.sent[n_sent:]:
+                    at = scan - b.record[0]["scan"]             # the record's entry of the scan that sent it
+                    h = b.record[at]
+                    if code in sent and h["position"] == 1 and h["mode"] == 1:
+                        sent[code] += 1
+                        if not (said_by_history(b.record, at, 1) and said_by_history(b.record, at, 2) and now_by_history(b.record, at)):
+                            wrong.append((scan, code, h))
+                n_sent = len(b.kb.sent)
+            return wrong, sent, asked
+
+        soaked = [soak(seed, 30000) for seed in (11, 12, 13)]
+        soak_sent = {code: sum(s[1][code] for s in soaked) for code in (2, 13, 14)}
+        check("keys, multimeter, the whole of it at random: over 90000 scans with the leads going on and off voltages and %d orders "
+              "of a host that follows the procedure three times in four and knows nothing the fourth, right, left and AUTO were sent from the voltage entry %d, %d and %d times, and every "
+              "time the record of the scans before held the look in DC, the look in AC and the quiet 200 ms"
+              % (sum(s[2] for s in soaked), soak_sent[14], soak_sent[13], soak_sent[2]),
+              not any(s[0] for s in soaked) and all(n >= 5 for n in soak_sent.values()), str([s[0][:2] for s in soaked]) + str(soak_sent))
+
+        other = {}
+        b = Bench(position=5, measured=7)
+        other["left in temperature"] = (b.order(13), b.run(40).result(), k.r8(METER_POSITION))
+        other["right in temperature"] = (b.order(14), b.run(40).result(), k.r8(METER_POSITION))
+        b = Bench(position=8, measured=1)
+        other["entry 8, each key"] = [b.order(code) for code in KEY_LIST[1]]
+        b = Bench(position=0, measured=2, value=230.0)
+        other["Automatic showing 230 V AC: right"] = (b.order(14), b.run(40).result(), k.r8(METER_POSITION))
+        b = Bench(position=3, measured=5, value=230.0)
+        other["resistance: left"] = (b.order(13), b.run(40).result(), k.r8(METER_POSITION))
+        b = Bench(measured=2, value=230.0)
+        b.volts = {1: 0.0, 2: 230.0}
+        other["230 V AC: MOVE, the blue key, to the oscilloscope"] = [(b.order(code), b.run(40).result()) for code in (4, 15, 18)]
+        check("keys, multimeter, the rest: left in the temperature entry is refused and right goes; in entry 8 every key is refused "
+              "as busy; in Automatic right goes to the voltage entry whatever the screen shows; in resistance left goes to "
+              "continuity, the source being on the leads already; with 230 V AC on the screen MOVE, the blue key and the key to "
+              "the oscilloscope go",
+              other == {"left in temperature": (K_LOOK, K_LOOK, 5), "right in temperature": (K_WAITING, K_SENT, 6),
+                        "entry 8, each key": [K_BUSY] * len(KEY_LIST[1]),
+                        "Automatic showing 230 V AC: right": (K_WAITING, K_SENT, 1), "resistance: left": (K_WAITING, K_SENT, 2),
+                        "230 V AC: MOVE, the blue key, to the oscilloscope": [(K_WAITING, K_SENT)] * 3}, str(other))
+        # -- and at random, the image against the rule and against the record (looks_run, above)
+        runs = []
+        for seed in range(1, 10):
+            runs.append(looks_run(seed, 15000, calm=True) if seed > 5 else looks_run(seed, 12000))
+            if runs[-1][0]:
+                break
+        seen = {name: sum(r[1][name] for r in runs) for name in runs[0][1]}
+        check("keys, multimeter: over 120000 scans of a screen whose function, number, unit, hold, frames and clock change at random, "
+              "the image's looks are after every scan what the rule written again says, key_refusal() answers what it says for AUTO, "
+              "left, right, MOVE and the blue key, and a key that wants the looks goes exactly when the record of the scans themselves "
+              "holds a look in DC, a look in AC and a quiet 200 ms (%d times it went, %d refused for a look, %d for not yet; %d looks "
+              "counted, %d runs cut by a count seen before its decimal point)"
+              % (seen["go"], seen["look"], seen["not yet"], seen["looks"], seen["resets"]),
+              not any(r[0] for r in runs) and seen["go"] > 5000 and seen["look"] > 5000 and seen["not yet"] > 500 and seen["resets"] > 50,
+              str([r[0][:2] for r in runs if r[0]][:2]) + str(seen))
+
+        kb = Keyboard(image, 2)
+        k = kb.e
+        meter(position=1, measured=2, value=230.0)
+        arm(14)
+        check("keys: outside the multimeter what its screen last showed counts for nothing", hook() == (14, K_SENT, 0))
+        meter(position=0)
+
+        # -- the request
+        kb = Keyboard(image, 2)
+        k = kb.e
+        k.audit = True
+        k.writes.clear()
+        first = kb.order(0)
+        no_word = (kb.order(11, word=0), kb.order(11, word=KEY_WORD ^ 1), kb.order(0, word=0))
+        check("keys: KEY with no order yet answers none, with 16 bytes, the last 8 the multimeter's looks (none); without the word "
+              "\"KEY1\" in the address field it is a bad range and nothing is stored",
+              first[2] == 0 and first[3] == 16 and first[8:12] == bytes([0, K_NONE, 0, 2]) and struct.unpack_from("<I", first, 12)[0] == 0
+              and first[16:22] == bytes(6)
+              and all(r[2] == 2 and r[3] == 0 for r in no_word) and k.r8(KEY_CODE) == 0 and kb.scan(40).sent == [], first[:16].hex())
+        refused = [kb.order(code)[8:12] for code in (1, 9, 16, 22, 23, 24, 0xFF)]
+        check("keys: an order for the power key, SAVE, AUTO held, MENU held, 23, 24 or 255 is answered as not listed, each with its own "
+              "number, and no scan sends anything",
+              refused == [bytes([n + 1, K_NOT_LISTED, code, 2]) for n, code in enumerate((1, 9, 16, 22, 23, 24, 0xFF))]
+              and k.r8(KEY_CODE) == 0 and kb.scan(60).sent == [], str([r.hex() for r in refused]))
+        scans0, tick0 = kb.scans, k.r32(X_TICK_COUNT)
+        waiting = kb.order(11)
+        second = kb.order(12)
+        status = kb.order(0)
+        check("keys: an order of the list is answered as waiting and stored with its complement and the tick; a second one meanwhile "
+              "is refused as pending and changes nothing; the status says waiting",
+              waiting[8:12] == bytes([8, K_WAITING, 11, 2]) and second[8:12] == bytes([8, K_PENDING, 11, 2]) and status[8:12] == bytes([8, K_WAITING, 11, 2])
+              and (k.r8(KEY_CODE), k.r8(KEY_CHECK), k.r32(KEY_TICK)) == (11, 0xF4, tick0) and kb.sent == [],
+              "%s %s %s %d" % (waiting[8:12].hex(), second[8:12].hex(), status[8:12].hex(), k.r32(KEY_TICK)))
+        kb.scan(40)
+        done = kb.order(0)
+        check("keys: stock's scan, run for real, sends the order's code once, to the queue's handle with no wait, at the first scan "
+              "with 30 quiet ones behind it; the status then says sent, and the count is 1",
+              kb.sent == [(scans0 + 1, 11, FAKE_QUEUE, 0)] and done[8:12] == bytes([8, K_SENT, 11, 2]) and struct.unpack_from("<I", done, 12)[0] == 1
+              and kb.scan(100).sent == [(scans0 + 1, 11, FAKE_QUEUE, 0)], "%s %s" % (kb.sent, done[8:16].hex()))
+        ours = [w for w in k.writes if w[3] >= CAVE_ADDR and not (LINK_RAM <= w[0] < LINK_RAM_LIMIT or 0x20036000 <= w[0] < usbemu.STACK_TOP
+                                                                   or w[0] in allowed_core)]
+        check("keys: through all of that the cave's code wrote its own state and the stack, and nothing of stock's but the byte of the "
+              "scan's frame that carries the key", not ours, str([(hex(a), hex(pc)) for a, _, _, pc in ours[:4]]))
+
+        def together(first_scans, held, after, code=11, index=3):
+            """An order given while key `index` is down: held for `held` scans more, then `after` scans."""
+            kb = Keyboard(image, 2)
+            kb.scan(40)
+            kb.press(index)
+            kb.scan(first_scans)
+            base = kb.scans
+            kb.order(code)
+            kb.scan(held)
+            kb.release()
+            kb.scan(after)
+            return [(n - base, c) for n, c, _, _ in kb.sent], kb.order(0)[9]
+
+        short = together(2, 3, 60)
+        longer = together(2, 120, 60)
+        check("keys: an order given while a key is down waits for it: the key's own code goes at its release and the order's 30 scans "
+              "after; if the key stays down for more than a second the order is dropped and only the keyboard's codes go",
+              short == ([(4, 4), (34, 11)], K_SENT) and longer[1] == K_EXPIRED and [c for _, c in longer[0]] == [17],
+              "%s %s" % (short, longer))
+        kb = Keyboard(image, 2)
+        kb.scan(40)
+        kb.order(13)
+        kb.e.w8(SYSTEM_MODE, 0)
+        kb.scan(40)
+        gone = (kb.sent, kb.e.r8(KEY_RESULT))
+        check("keys: an order stored in the oscilloscope is not sent if the instrument is on the screen of the modes when its scan comes",
+              gone[0] == [] and gone[1] in (K_NOT_LISTED, K_EXPIRED), str(gone))
+
+        # -- the stub in stock's scan: registers, stack, and the scan as a whole
+        def stub_run(physical, order_code):
+            kb = Keyboard(image, 2)
+            k = kb.e
+            kb.scan(40)
+            if order_code:
+                kb.order(order_code)
+            frame = 0x20036E00
+            k.mu.mem_write(frame, bytes(range(0x40, 0x80)))
+            k.w8(frame + 10, physical)
+            regs_in = {"r1": 0x11111111, "r2": 0x22222222, "r3": 0x33333333, "r4": 0x40011008, "r5": 0x55555555, "r6": 0x66666666,
+                       "r7": 0x77777777, "r8": 0x88888888, "r9": 0x99999999, "r10": 0xAAAAAAAA, "r11": 0x20002D56, "r12": 0xCCCCCCCC,
+                       "lr": 0xDDDDDDD1, "sp": frame}
+            for name, v in regs_in.items():
+                k.mu.reg_write(getattr(A, "UC_ARM_REG_" + name.upper()), v)
+            k.audit = True
+            k.writes.clear()
+            # the function the stub calls may use r1, r2, r3 and r12 as it likes: here it finds them
+            # scribbled on at its entry, so that it is the stub that has to bring them back
+            def scribble(mu, addr, size, _):
+                for name in ("R1", "R2", "R3", "R12"):
+                    mu.reg_write(getattr(A, "UC_ARM_REG_" + name), 0xBAD00000 | ord(name[-1]))
+            junk = k.mu.hook_add(usbemu.UC_HOOK_CODE, scribble, begin=sym["link_key_scan"], end=sym["link_key_scan"])
+            # stopped by a hook: the block at 0x080404F2 was translated by the scans above, and
+            # this unicorn does not end a block it already has at the address emu_start is given
+            stop = k.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: mu.emu_stop(), begin=0x080404F2, end=0x080404F2)
+            k.mu.emu_start(sym["link_stub_key"] | 1, 0, count=5000)
+            k.mu.hook_del(stop)
+            k.mu.hook_del(junk)
+            regs_out = {name: k.mu.reg_read(getattr(A, "UC_ARM_REG_" + name.upper())) for name in regs_in}
+            low = min([w[0] for w in k.writes if 0x20036000 <= w[0] < frame] or [frame])
+            other = [w for w in k.writes if not (0x20036000 <= w[0] < frame or LINK_RAM <= w[0] < LINK_RAM_LIMIT) and w[0] != frame + 10]
+            after = bytes(k.mu.mem_read(frame, 0x40))
+            return (k.mu.reg_read(A.UC_ARM_REG_PC), k.mu.reg_read(A.UC_ARM_REG_R0), k.r8(frame + 10), regs_out == regs_in,
+                    after[:10] + after[11:] == bytes(range(0x40, 0x4A)) + bytes(range(0x4B, 0x80)), frame - low, other)
+
+        stubs = {"no key, no order": stub_run(0, 0), "a key, no order": stub_run(7, 0), "no key, an order": stub_run(0, 12),
+                 "a key and an order": stub_run(7, 12)}
+        deepest = max(v[5] for v in stubs.values())
+        # what stock's own send, called from the same place, takes before it calls anything
+        at = KEY_SEND - 0x08007000              # push {r7, lr}; sub sp, #imm7 * 4
+        send_frame = 8 + (stock[at + 2] & 0x7F) * 4 if stock[at:at + 2] == b"\x80\xb5" and stock[at + 3] == 0xB0 and stock[at + 2] & 0x80 else 0
+        check("keys: the stub leaves at 0x080404F2 with the scan's key in r0 and in the scan's frame, or the order's when there was no "
+              "key, every other register and the rest of the frame as they were whatever the function it calls does with the four it may "
+              "use, %d bytes of stack at most, which stock's send takes from the "
+              "same place once it has made one call (its frame is %d), and no write elsewhere" % (deepest, send_frame),
+              stubs["no key, no order"][:5] == (0x080404F2, 0, 0, True, True) and stubs["a key, no order"][:5] == (0x080404F2, 7, 7, True, True)
+              and stubs["no key, an order"][:5] == (0x080404F2, 12, 12, True, True) and stubs["a key and an order"][:5] == (0x080404F2, 7, 7, True, True)
+              and send_frame == 64 and deepest <= send_frame + 8 and not any(v[6] for v in stubs.values()),
+              str({n: v[:6] for n, v in stubs.items()}))
+
+        # -- stock's handlers for the keys of the list, from the scatter-loaded RAM, the sends recorded
+        def handler(mode, code, state=()):
+            h = make(image, ram)
+            # no scheduler here, and no task or queue yet in the scatter-loaded RAM: the send to a
+            # queue, the take of a semaphore, the receive from a queue and its reset, and the
+            # suspending and resuming of the meter's two tasks at a change of mode return at once
+            for routine in (KEY_SEND, 0x080423A8, 0x080421D8, 0x08041C38, 0x0804178C, 0x08041610):
+                h.stub(routine, lambda emu: 1)
+            h.mu.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))
+            reached = []
+            for place in (0x080293BC, 0x08035AFC, 0x08009C78, 0x08033F7C, 0x08020E98):
+                h.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: reached.append(addr), begin=place, end=place)
+            h.w8(SYSTEM_MODE, mode)
+            for off, v in state:
+                h.w8(STATE_BASE + off, v)
+            h.audit = True
+            h.writes.clear()
+            entry = struct.unpack_from("<I", stock, KEY_TABLE - 0x08007000 + 4 * (code - 1))[0]
+            h.call(entry & ~1, limit=3000000)
+            bad = sorted({w[0] - STATE_BASE for w in h.writes if w[0] - STATE_BASE in (0x30, 0xE10) or 0x260 <= w[0] - STATE_BASE <= 0x352})
+            flash = sorted(a for a in h.regs if 0x40022000 <= a < 0x40022400)
+            return reached, bad, flash, h.r8(SYSTEM_MODE)
+
+        variations = {1: [((0xF2D, p), (0xF2E, v)) for p in range(8) for v in (1, 2)],
+                      2: [((0x354, a), (0x2E, r)) for a in (0, 1, 2, 3, 0x80, 0x81) for r in (0, 1)],
+                      3: [((0xF69, level), (0xF6B, cursor), (0xE58, on)) for level in (0, 1, 2) for cursor in (0, 1, 2, 0x10, 0x40) for on in (0, 1)],
+                      9: [((0x355, 1), (0xF69, 1), (0xF6A, panel)) for panel in (2, 3, 4, 5)] + [((0xF69, 0), (0xF6A, 0))]}
+        wrong, n_runs, ends = [], 0, {}
+        for mode, codes in sorted(KEY_LIST.items()):
+            for code in codes:
+                for state in variations[mode]:
+                    reached, bad, flash, after = handler(mode, code, state)
+                    n_runs += 1
+                    ends.setdefault((mode, code), set()).add(after)
+                    if reached or bad or flash or after not in (1, 2, 3, 9):
+                        wrong.append((mode, code, state, reached, bad, flash, after))
+        moves = {pair: sorted(v) for pair, v in ends.items() if v != {pair[0]}}
+        check("keys: stock's own handler for each key of the list, run %d times over settings of its mode, never enters the routine that "
+              "saves the settings and switches off, the one that programs flash, the power function, the option bytes or the "
+              "calibration, never writes the calibration's flag, the save's or the tables, never touches the flash controller, and "
+              "ends in mode 1, 2 or 3 (or closes a panel): the mode changes with %s and with nothing else" % (
+                  n_runs, ", ".join("%s in mode %d (to %s)" % (builder.KEY_NAMES[c], m, "/".join(map(str, v))) for (m, c), v in sorted(moves.items()))),
+              not wrong and moves == {(1, 18): [2], (1, 19): [3], (2, 17): [1], (2, 19): [3], (3, 17): [1], (3, 18): [2], (9, 10): [2]},
+              str(wrong[:3]) + str(moves))
+
+        # -- the host tool
+        class KeyTransport(EmuTransport):
+            """The emulated device with a scan every 10 ms of bus time, and stock's change of mode for
+            the three keys that make one: the send is where the key task would take the key."""
+
+            def __init__(self, kb):
+                self.kb, self.ms, self.every = kb, 0, 10
+                EmuTransport.__init__(self, kb.e, self._ms)
+                kb.e.stub(KEY_SEND, self._send)
+
+            def _ms(self, emu):
+                self.ms += 1
+                if self.ms % self.every == 0:
+                    self.kb.scan()
+
+            def _send(self, emu):
+                code = emu.mu.mem_read(emu.mu.reg_read(A.UC_ARM_REG_R1), 1)[0]
+                self.kb.sent.append((self.kb.scans, code, 0, 0))
+                to = {17: 1, 18: 2, 19: 3}.get(code)
+                if to is not None:
+                    emu.w8(SYSTEM_MODE, to)
+                    stock_disconnect(emu)
+
+            def write(self, report):
+                if not self.kb.e.connected():
+                    raise OSError("the device is gone")
+                EmuTransport.write(self, report)
+
+            def read(self, timeout_ms):
+                try:
+                    return EmuTransport.read(self, timeout_ms)
+                except RuntimeError:
+                    if self.kb.e.connected():
+                        raise
+                    raise OSError("the device is gone") from None
+
+            def reopen(self, seconds):
+                self.kb.e.tick(SETTLE + 5)
+                self.kb.e.enumerate()
+
+        slept = []
+        real_sleep, fnlink.time.sleep = fnlink.time.sleep, lambda s: slept.append(s)
+        try:
+            kb = Keyboard(image, 3)
+            tr = KeyTransport(kb)
+            rc_list, said_list = io_capture(lambda: fnlink.main(["press"], transport=tr))
+            print(said_list, end="")
+            kb.scan(40)
+            rc_up, said_up = io_capture(lambda: fnlink.main(["press", "up"], transport=tr))
+            print(said_up, end="")
+            rc_bad, said_bad = io_capture(lambda: fnlink.main(["press", "auto"], transport=tr))
+            rc_raw, said_raw = io_capture(lambda: fnlink.main(["press", "--code", "2"], transport=tr))
+            print(said_raw, end="")
+            kb.scan(40)
+            rc_mode, said_mode = io_capture(lambda: fnlink.main(["press", "meter"], transport=tr))
+            print(said_mode, end="")
+            kb.scan(40)
+            tr.every = 1                         # a scan in every millisecond: the key goes before its order is answered
+            rc_soon, said_soon = io_capture(lambda: fnlink.main(["press", "generator"], transport=tr))
+            print(said_soon, end="")
+        finally:
+            fnlink.time.sleep = real_sleep
+        check("fnlink press: with no name, the keys of the generator's list and no order yet; `press up` is sent by the scan and "
+              "reported with the generator's line; `press auto` in the generator is refused by the tool with nothing sent, and "
+              "`press --code 2` by the image; `press meter` is sent, the link comes back in the multimeter and the tool says so; and "
+              "so it does when the change of mode takes the link away before the order itself has been answered",
+              rc_list == 0 and "keys         menu, up, down, left, right, ok, meter, scope" in said_list and "none since power-on" in said_list
+              and rc_up == 0 and "result       sent by the instrument's key scan" in said_up and "generator  " in said_up
+              and rc_bad == 2 and rc_raw == 1 and "refused: not a key the image's list has" in said_raw and kb.codes() == [11, 17, 19]
+              and rc_mode == 0 and "mode         1 (multimeter), from 3" in said_mode
+              and rc_soon == 0 and "the link went away before the answer" in said_soon and "mode         3 (signal generator), from 1" in said_soon,
+              said_list + said_up + said_bad + said_raw + said_mode + said_soon)
+
+        class BenchTransport(EmuTransport):
+            """The bench above as fnlink sees it: a scan and the meter chip's frames as bus time goes by,
+            and a clock and a sleep that are that bus time."""
+
+            def __init__(self, bench):
+                self.bench, self.ms = bench, 0
+                EmuTransport.__init__(self, bench.kb.e, self._ms)
+
+            def _ms(self, emu):
+                self.ms += 1
+                if self.ms % 10 == 0:
+                    self.bench.run(1)
+
+            def sleep(self, seconds):
+                for _ in range(int(round(seconds * 1000))):
+                    self._ms(None)
+
+            def clock(self):
+                return self.ms / 1000.0
+
+        def pressed(volts, *words, relative=0):
+            """`fnlink press ...` on a multimeter in DC volts with leads that read volts[1] in DC and volts[2] in AC."""
+            b = Bench(value=volts[1])
+            b.volts = dict(volts)
+            k.w8(METER_RELATIVE, relative)
+            tr = BenchTransport(b)
+            real = fnlink.time.sleep, fnlink.time.monotonic
+            fnlink.time.sleep, fnlink.time.monotonic = tr.sleep, tr.clock
+            try:
+                tr.sleep(0.3)
+                out = [io_capture(lambda: fnlink.main(["press"] + list(w), transport=tr)) for w in words]
+            finally:
+                fnlink.time.sleep, fnlink.time.monotonic = real
+            for _, said in out:
+                print(said, end="")
+            return out, b.kb.codes(), k.r8(METER_POSITION), k.r8(METER_MEASURED)
+
+        nothing = pressed({1: 0.0, 2: 0.004}, [], ["right"])
+        mains = pressed({1: 0.0, 2: 230.0}, ["right"], [])
+        battery = pressed({1: 9.0, 2: 0.0}, ["left"])
+        raw = pressed({1: 0.0, 2: 0.0}, ["--code", "14"], ["move"], ["ok"])
+        ref = pressed({1: 0.0, 2: 0.0}, ["right"], relative=1)
+        check("fnlink press, in the multimeter's voltage entry: with leads on nothing `press right` is refused at first for want of "
+              "the looks, the tool has the multimeter look in DC, sends MOVE, has it look in AC, orders the key again and it goes, "
+              "to continuity; with 230 V AC on the leads the tool gets the DC look, sends MOVE, finds AC not under 1 V and sends "
+              "nothing more; with 9 V DC it sends nothing at all; `press --code 14` is refused by the image and the tool makes no "
+              "look for it; `press move` and `press ok` go; with the reference of PRM on and 0.000 on the screen it sends nothing, and says why",
+              [rc for rc, _ in nothing[0]] == [0, 0] and "looks        DC not made, AC not made; now in DC volts" in nothing[0][0][1]
+              and "look         DC volts: under 1 V" in nothing[0][1][1] and "look         AC volts: under 1 V" in nothing[0][1][1]
+              and nothing[0][1][1].count("order        number") == 2 and "result       sent by the instrument's key scan" in nothing[0][1][1]
+              and nothing[1:] == ([4, 14], 2, 5)
+              and [rc for rc, _ in mains[0]] == [1, 0] and "in AC volts the multimeter does not stay under 1 V" in mains[0][0][1]
+              and "DC not made, AC not made; now in AC volts, under 1 V for 0.00 s" in mains[0][1][1] and mains[1:] == ([4], 1, 2)
+              and battery[0][0][0] == 1 and "in DC volts the multimeter does not stay under 1 V" in battery[0][0][1] and battery[1:] == ([], 1, 1)
+              and [rc for rc, _ in raw[0]] == [1, 0, 0] and "refused: this key would put the instrument's own source" in raw[0][0][1]
+              and "look  " not in raw[0][0][1].replace("looks ", "") and raw[1:] == ([4, 15], 1, 2)
+              and ref[0][0][0] == 1 and "no look can be made (the reference of PRM is on" in ref[0][0][1] and "nothing was sent" in ref[0][0][1] and ref[1:] == ([], 1, 1),
+              "%s %s %s %s %s" % (nothing[1:], mains[1:], battery[1:], raw[1:], ref[1:]))
 
     failed = [r for r in results if not r[1]]
     print("\n%d checks, %d failed" % (len(results), len(failed)))

@@ -37,6 +37,8 @@ VID, PID = 0x1209, 0x0001
 REPORT_LEN = 64
 PAYLOAD_MAX = 56
 CMD_INFO, CMD_READ, CMD_STREAM, CMD_WAVE, CMD_FREQ = 0x01, 0x02, 0x03, 0x04, 0x05
+CMD_KEY = 0x06                          # patch 9, and only an image built with --key-orders
+KEY_WORD = 0x3159454B                   # "KEY1": what a KEY request carries in its address field
 EVT_METER, EVT_SCOPE_HEADER, EVT_SCOPE_DATA, EVT_STATUS = 0x90, 0xA0, 0xA1, 0xB0
 EVENTS = (EVT_METER, EVT_SCOPE_HEADER, EVT_SCOPE_DATA, EVT_STATUS)
 STREAM_METER, STREAM_SCOPE, STREAM_STATUS = 0x01, 0x02, 0x04
@@ -49,6 +51,40 @@ FEATURE_HOLD = 0x10                     # INFO feature bit: STREAM takes STREAM_
 FEATURE_GEN_SHOWN = 0x20                # INFO feature bit: the generator's screen shows the frequency played
                                         # where it is not the one set (--generator-real-frequency)
 FEATURE_AC_NOTE = 0x40                  # INFO feature bit: the AC V screen marks its frequency (--meter-ac-note)
+FEATURE_KEYS = 0x80                     # INFO feature bit: the KEY request (--key-orders)
+# The keys an order may be: the name `press` takes, stock's code, and what the key is on the instrument.
+KEYS = {"auto": (2, "AUTO"), "move": (4, "MOVE"), "select": (5, "SELECT"), "menu": (10, "MENU"),
+        "up": (11, "the up arrow"), "down": (12, "the down arrow"), "left": (13, "the left arrow"),
+        "right": (14, "the right arrow"), "ok": (15, "the blue key"),
+        "meter": (17, "MOVE held: to the multimeter"), "scope": (18, "SELECT held: to the oscilloscope"),
+        "generator": (19, "TRIGGER held: to the signal generator")}
+# The list the image goes by (link.c, key_list): mode -> names. The image decides; this copy is so
+# that the tool can say what a mode takes without asking.
+KEY_LIST = {1: ("auto", "move", "left", "right", "ok", "scope", "generator"),
+            2: ("auto", "move", "select", "up", "down", "left", "right", "ok", "meter", "generator"),
+            3: ("menu", "up", "down", "left", "right", "ok", "meter", "scope"),
+            9: ("menu",)}
+KEY_MODE_OF = {"meter": 1, "scope": 2, "generator": 3}         # the keys that change the mode, and to which
+KEY_NONE, KEY_WAITING, KEY_SENT, KEY_NOT_LISTED, KEY_BUSY, KEY_VOLTAGE, KEY_EXPIRED, KEY_PENDING, KEY_LOOK = range(9)
+KEY_RESULTS = {
+    KEY_NONE: "no order since power-on",
+    KEY_WAITING: "waiting for the instrument's key scan",
+    KEY_SENT: "sent by the instrument's key scan",
+    KEY_NOT_LISTED: "refused: not a key the image's list has for the mode the instrument is in",
+    KEY_BUSY: "refused: the instrument is in the middle of something (AUTO's sequence, a change of mode, a save, "
+              "the meter chip's calibration) and would have thrown the key away",
+    KEY_VOLTAGE: "refused: the looks were there, and in the second the order had the multimeter did not show under 1 V "
+                 "for 200 ms on end",
+    KEY_EXPIRED: "dropped: the keyboard was in use, or the key task busy, for a second",
+    KEY_PENDING: "refused: another order is still waiting",
+    KEY_LOOK: "refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the "
+              "multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds",
+}
+# What the image's multimeter rule goes by (link.c, volts_watch and key_refusal): a look is this long
+# under 1 V in one of the two voltage functions, and counts for this long.
+KEY_LOOK_SECONDS, KEY_LOOK_VALID_SECONDS = 1.5, 4.0
+KEY_LOOK_KEYS = (2, 13, 14)             # AUTO, left and right: the keys that want the looks in the voltage entry
+VOLTS_FUNCTIONS = {1: "DC", 2: "AC"}
 STOCK_WAVEFORMS = 13                    # entries 0..12 of the generator's list are stock's
 # Sub-kinds of a status event: which block of stock's SRAM it carries.
 STATUS_GENERATOR, STATUS_SCOPE_CH1, STATUS_SCOPE_CH2, STATUS_METER = 1, 2, 3, 4
@@ -254,6 +290,7 @@ def meter_function_name(function: int, state: bytes = b"") -> str:
 # read with READ, which the link answers from the USB interrupt: each block is one instant.
 
 METER_STATE_ADDR, METER_STATE_LEN = 0x20001020, 56
+GENERATOR_LEVEL_ADDR = 0x20001061        # the generator's screen: level, a byte, then row (low nibble) and digit
 SCOPE_STATE_ADDR, SCOPE_STATE_LEN = 0x200000F8, 56
 SCOPE_MEASURED_ADDR = 0x20000208            # what the screen shows; 12 words for CH1, then 12 for CH2
 SCOPE_MEASURED_WORDS = 12
@@ -1188,6 +1225,28 @@ class HidTransport:
     def close(self) -> None:
         self.dev.close()
 
+    def reopen(self, seconds: float) -> None:
+        """Close and open again, waiting up to `seconds` for the device to come back: stock takes
+        the bus away at every change of mode and the link takes it again a second later."""
+        try:
+            self.dev.close()
+        except OSError:
+            pass
+        import hid
+        deadline = time.monotonic() + seconds
+        while True:
+            time.sleep(0.25)
+            found = hid.enumerate(VID, PID)
+            if found:
+                try:
+                    self.dev = hid.device()
+                    self.dev.open_path(found[0]["path"])
+                    return
+                except OSError:
+                    pass
+            if time.monotonic() > deadline:
+                raise LinkError("the instrument did not come back within %.0f s of the order" % seconds)
+
 
 class Link:
     def __init__(self, transport, on_event=None):
@@ -1320,6 +1379,20 @@ class Link:
         return {"divider": divider, "period": period, "on": bool(p[5]),
                 "hertz": GENERATOR_CLOCK / ((divider + 1) * (period + 1)) / WAVE_POINTS}
 
+    def key(self, code: int = 0) -> dict:
+        """Order a key (patch 9, --key-orders), or with 0 ask how the last order ended. The answer is
+        about the order "seq": its code, how it stands (KEY_*), the mode at the time of the answer
+        and how many orders the instrument's scan has sent since power-on."""
+        p = self._request(CMD_KEY, int(code), KEY_WORD)
+        if len(p) != 16:
+            raise LinkError("unexpected answer to a key request")
+        dc, ac = struct.unpack_from("<HH", p, 8)
+        # the multimeter's two looks: seconds each still counts for (0: none), the voltage function
+        # being watched (1 DC, 2 AC, 0 none), and of the run under 1 V it is in: scans, frames of the
+        # meter chip in them, and scans since the last frame
+        return {"seq": p[0], "result": p[1], "code": p[2], "mode": p[3], "sent": struct.unpack_from("<I", p, 4)[0],
+                "look_dc": dc / 100.0, "look_ac": ac / 100.0, "watching": p[12], "run": p[13], "frames": p[14], "idle": p[15]}
+
     def events(self, timeout_ms: int = 500):
         """Yield event reports until the transport stays silent for timeout_ms."""
         while True:
@@ -1386,6 +1459,8 @@ def cmd_info(link: Link, args) -> int:
                  else "; under the oscilloscope's panels and its menu it takes patch %d" % PATCH_HOLDS_PANELS))
     if i["features"] & FEATURE_GEN_SHOWN:
         print("screen       the generator's shows the frequency played where it is not the one set")
+    if i["features"] & FEATURE_KEYS:
+        print("keys         a host can order one of a short list of keys, by mode (press)")
     if i["features"] & FEATURE_AC_NOTE:
         print("screen       AC volts: the frequency in orange from 1000 Hz up, \"? Hz\" for stock's \"0 Hz\" beside a reading")
     for index, label in link.menu_names(i).items():
@@ -1497,7 +1572,7 @@ def find_tasks(block: bytes, base: int) -> list:
         text = name.split(b"\0")[0]
         end = base + off - HEAP_BLOCK_HEADER
         if not (base <= stack < top <= end and priority < 32 and len(text) >= 2
-                and all(0x20 < c < 0x7F for c in text) and len(text) < TCB_NAME_LEN):
+                and all(0x20 <= c < 0x7F for c in text) and text.strip() == text and len(text) < TCB_NAME_LEN):
             continue
         untouched = 0                   # zeros from the bottom up, but never into what is in use now
         while stack + untouched < top and block[stack - base + untouched] == 0:
@@ -1880,7 +1955,8 @@ def status_lines(mode: int, meter: bytes, scope: bytes, measured: bytes, generat
     held = held_screen(meter)
     out.append("meter        menu %d (%s), measuring %d (%s), variant %d, screen byte %d, unit code %d, HOLD %s%s" % (
         meter[5], METER_MENU.get(meter[5], "not known"), meter[6], METER_MEASURING.get(meter[6], "not known"),
-        meter[14], meter[13], meter[16], "on" if meter[20] == 1 else "off",
+        meter[14], meter[13], meter[16],
+        ("on" if meter[20] == 1 else "off") + (", REF on (PRM: the number is the reading less its reference)" if meter[21] == 1 else ""),
         "" if held is None else ", state value %s %s%s" % (held["text"], held["prefix"], held["unit"])))
     out.append("  buzzer     the meter chip's tone %s (stock's gate on menu and variant)" % (
         "reaches the buzzer" if buzzer_follows_meter_chip(mode, meter) else "does not reach the buzzer"))
@@ -2922,6 +2998,179 @@ def cmd_freq(link: Link, args) -> int:
     return 0
 
 
+def looks_line(st: dict) -> str:
+    """The multimeter's two looks, as a KEY answer has them."""
+    if st["watching"] not in VOLTS_FUNCTIONS:
+        return "none: the multimeter is not in its voltage entry"
+    look = lambda seconds: "counts for %.1f s more" % seconds if seconds else "not made"
+    return "DC %s, AC %s; now in %s volts, under 1 V for %.2f s with %d frame%s" % (
+        look(st["look_dc"]), look(st["look_ac"]), VOLTS_FUNCTIONS[st["watching"]], st["run"] / 100.0, st["frames"],
+        "" if st["frames"] == 1 else "s")
+
+
+def follow_order(link: Link, order: dict, seconds: float = 2.5):
+    """Ask after an order until it is no longer waiting: (its last answer, whether the link went away)."""
+    seq = order["seq"]
+    deadline = time.monotonic() + seconds
+    while order["result"] == KEY_WAITING and order["seq"] == seq and time.monotonic() < deadline:
+        time.sleep(0.03)
+        try:
+            order = link.key(0)
+        except (LinkError, OSError):
+            return order, True                      # a change of mode takes the bus away for a second
+    return order, False
+
+
+def make_looks(link: Link) -> bool:
+    """Have the multimeter, in its voltage entry, look at the leads in DC and in AC volts, with MOVE
+    between the two, until the image has both looks. False if it does not get them: the screen is
+    not under 1 V in one of the two, or is held, or the multimeter left the entry."""
+    def wait(function: int) -> bool:
+        """Until the look of `function` is there, while that is the function being watched."""
+        deadline = time.monotonic() + KEY_LOOK_SECONDS + KEY_LOOK_VALID_SECONDS
+        while time.monotonic() < deadline:
+            st = link.key(0)
+            if st["watching"] != function:
+                return False
+            if st["look_dc" if function == 1 else "look_ac"] > 0:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def why() -> str:
+        """What stock's own state says of a screen that may read under 1 V and still be no look."""
+        state = link.read(METER_STATE_ADDR, 24)
+        if state[20] == 1:
+            return " (HOLD is on: the screen is not a reading)"
+        if state[21] == 1:
+            return " (the reference of PRM is on: the screen is the reading less another, not what is on the leads)"
+        return ""
+
+    reason = why()
+    if reason:                                      # no number on that screen will make a look
+        print("look         no look can be made%s: nothing was sent" % reason)
+        return False
+    for attempt in range(3):
+        st = link.key(0)
+        here = st["watching"]
+        if here not in VOLTS_FUNCTIONS:
+            print("look         the multimeter is not in its voltage entry")
+            return False
+        if st["look_dc"] > 0 and st["look_ac"] > 0:
+            return True
+        other = 3 - here
+        if st["look_dc" if other == 1 else "look_ac"] > 0:
+            here, other = other, here               # only the function it is on is missing
+        else:
+            if not wait(here):
+                print("look         in %s volts the multimeter does not stay under 1 V for %.1f s: nothing was sent%s"
+                      % (VOLTS_FUNCTIONS[here], KEY_LOOK_SECONDS, why()))
+                return False
+            print("look         %s volts: under 1 V" % VOLTS_FUNCTIONS[here])
+            order, lost = follow_order(link, link.key(KEYS["move"][0]))
+            if lost or order["result"] != KEY_SENT:
+                print("look         MOVE, to go to %s volts: %s" % (VOLTS_FUNCTIONS[other], KEY_RESULTS.get(order["result"], order["result"])))
+                return False
+            deadline = time.monotonic() + 2.0       # the key task, the meter chip and its first frame
+            while link.key(0)["watching"] != other and time.monotonic() < deadline:
+                time.sleep(0.05)
+        if not wait(other):
+            print("look         in %s volts the multimeter does not stay under 1 V for %.1f s: nothing more was sent, and it "
+                  "is left in %s volts%s" % (VOLTS_FUNCTIONS[other], KEY_LOOK_SECONDS, VOLTS_FUNCTIONS[other], why()))
+            return False
+        print("look         %s volts: under 1 V" % VOLTS_FUNCTIONS[other])
+    st = link.key(0)
+    return st["look_dc"] > 0 and st["look_ac"] > 0
+
+
+def cmd_press(link: Link, args) -> int:
+    """Have the instrument's own key scan send one key, or list what it would take."""
+    info = link.info()
+    if not info["features"] & FEATURE_KEYS:
+        raise LinkError("this image takes no key orders: it needs patch 9 built with --key-orders (this is patch %d)" % info["patch"])
+    mode = info["mode"]
+    names = KEY_LIST.get(mode, ())
+    if args.name is None and args.code is None:
+        last = link.key(0)
+        print("mode         %d (%s)" % (mode, MODES.get(mode, "unknown")))
+        print("keys         %s" % (", ".join(names) if names else "none in this mode"))
+        for name in names:
+            print("  %-10s %s" % (name, KEYS[name][1]))
+        if mode == 1:
+            print("looks        %s" % looks_line(last))
+        print("last order   %s" % ("none since power-on" if last["result"] == KEY_NONE else "number %d, code %d: %s" % (
+            last["seq"], last["code"], KEY_RESULTS.get(last["result"], "result %d" % last["result"]))))
+        print("sent         %d since power-on" % last["sent"])
+        return 0
+    if args.code is not None:
+        # for testing the image's own refusals: the tool's copy of the list is not consulted, and
+        # the tool makes no look for it
+        if args.name is not None or not 1 <= args.code <= 255:
+            raise LinkError("--code takes a number from 1 to 255, and no name with it")
+        code, what, name = args.code, "by its number, whatever the tool's list says", {c: n for n, (c, _) in KEYS.items()}.get(args.code)
+    else:
+        name = args.name
+        code, what = KEYS[name]
+        if name not in names:
+            raise LinkError("%s is not a key the list has for mode %d (%s): there it has %s. Nothing was sent"
+                            % (name, mode, MODES.get(mode, "unknown"), ", ".join(names) if names else "none"))
+    before = link.key(0)["seq"]
+    try:
+        order = link.key(code)
+    except (LinkError, OSError):
+        # a key that changes the mode can take the bus away before the answer to its own order is read
+        if name not in KEY_MODE_OF:
+            raise
+        order, seq, lost = None, (before + 1) & 0xFF, True
+        print("order        %s (code %d), in mode %d (%s): the link went away before the answer" % (what, code, mode, MODES.get(mode, "unknown")))
+    else:
+        seq = order["seq"]
+        print("order        number %d: %s (code %d), in mode %d (%s)" % (seq, what, code, mode, MODES.get(mode, "unknown")))
+        order, lost = follow_order(link, order)
+    if (not lost and order["result"] == KEY_LOOK and args.code is None and mode == 1 and code in KEY_LOOK_KEYS
+            and order["watching"] in VOLTS_FUNCTIONS):
+        # the image wants to have seen under 1 V in DC and in AC before this key: have it look
+        print("result       %s" % KEY_RESULTS[KEY_LOOK])
+        print("look         %s" % looks_line(order))
+        if not make_looks(link):
+            return 1
+        order = link.key(code)
+        seq = order["seq"]
+        print("order        number %d: %s (code %d), again" % (seq, what, code))
+        order, lost = follow_order(link, order)
+    if lost or (name in KEY_MODE_OF and order["result"] == KEY_SENT):
+        reopen = getattr(link.t, "reopen", None)
+        if reopen is None:
+            raise LinkError("the link was lost after the order and this transport cannot open it again")
+        reopen(10.0)
+        order = link.key(0)
+    if order["seq"] != seq or order["code"] != code:
+        raise LinkError("the instrument now reports order %d, of code %d, not %d of code %d" % (order["seq"], order["code"], seq, code))
+    print("result       %s" % KEY_RESULTS.get(order["result"], "result %d" % order["result"]))
+    if order["result"] != KEY_SENT:
+        if mode == 1:
+            print("looks        %s" % looks_line(order))
+        return 1
+    time.sleep(0.3)                                 # the key task and the screen
+    now = link.info()["mode"]
+    print("mode         %d (%s)%s" % (now, MODES.get(now, "unknown"), "" if now == mode else ", from %d" % mode))
+    if name in KEY_MODE_OF and now != KEY_MODE_OF[name]:
+        print("warning      the key was sent and the mode is not %d" % KEY_MODE_OF[name])
+        return 1
+    lines = status_lines(now, link.read(METER_STATE_ADDR, METER_STATE_LEN), link.read(SCOPE_STATE_ADDR, SCOPE_STATE_LEN),
+                         link.read(SCOPE_MEASURED_ADDR, 96), link.read(GENERATOR_ADDR, GENERATOR_LEN),
+                         link.read(ARROWS_ADDR, 1)[0], link.menu_names(info))
+    wanted = {1: ("meter",), 2: ("scope", "arrows", "CH"), 3: ("generator",), 9: ("scope",)}.get(now, ())
+    for line in lines:
+        if line.lstrip().startswith(wanted):
+            print(line)
+    if now == 3:
+        level, _, cursor = link.read(GENERATOR_LEVEL_ADDR, 3)
+        print("  rows       level %d (%s), row %d, digit %d" % (
+            level, {0: "the list of waveforms", 1: "a row chosen", 2: "a row's digits being set"}.get(level, "?"), cursor & 0x0F, cursor >> 4))
+    return 0
+
+
 def cmd_sweep_read(args) -> int:
     """What a log of `sweep` says, without the instrument."""
     kind, head, steps = read_sweep_log(args.log)
@@ -3100,6 +3349,12 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("log", type=Path, metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: seconds, unit, both meters' means in SI")
     p.set_defaults(fn=cmd_steps, offline=True)
+    p = sub.add_parser("press", help="have the instrument's own key scan send one key of a short list (patch 9 built with "
+                                   "--key-orders), or with no name show the keys the mode takes and how the last order ended")
+    p.add_argument("name", nargs="?", choices=sorted(KEYS))
+    p.add_argument("--code", type=int, metavar="N", help="send stock's key code N instead of a name, without consulting the tool's "
+                                                         "copy of the list: for testing that the image refuses what its list does not have")
+    p.set_defaults(fn=cmd_press)
     p = sub.add_parser("freq", help="set the signal generator's frequency in whole hertz, 1 to 50000 (patch 7), or show it")
     p.add_argument("hertz", nargs="?", type=int)
     p.set_defaults(fn=cmd_freq)

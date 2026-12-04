@@ -188,6 +188,45 @@ Meter state, from `0x20001020` (unit; details in `formats.md`): menu entry `+5`,
 HOLD flag `+20` (`0x20001034`), MAX / MEAN / MIN floats `+32`, `+36`, `+40`, their decimals
 `+44..46` and unit codes `+50..52` (0 mV, 1 V, 5 nF, 9 °C, 10 µA).
 
+How a frame becomes the number on the screen, and when that number is not the reading.
+The USART handler resets its index at the twelfth byte and gives the semaphore
+(`0x0802E89A`) if the byte at `0x2000000F` is `0x0A` and HOLD (`ms[0xF3C]`) is off: with
+HOLD on the frame is dropped there. The task (`0x0803DAC0`) wakes on the semaphore. For a number it first stores the count of the four digits, as a
+float, in `ms[0xF30]` (`0x0803DC24`), then the decimals in `ms[0xF34]`, then calls the C
+library's `pow` (`0x080438E0`) and three conversions, and only then stores the count
+divided into the reading (`0x0803E16A`): run in emulation on RAM of the unit, 4989
+instructions lie between the two stores. So for a while in every frame `ms[0xF30]` is not
+what the screen shows: 15.1 mV is 151.0. (code, emulation) On the unit the link copies the
+state into each meter event at the first start-of-frame after the frame's last byte, so
+within a millisecond of it. In the 32 413 events of the sessions of this repository (to
+2026-12-03) that show a number of one count or more with decimals and no HOLD, the float
+was the count in 18 444; in the 9 128 of them whose reading differs from the frame before,
+it was the count in 5 187, the reading of the frame before in 1 502, the new reading in
+2 434 and neither in 5 (`test/test_shown_value.py`). (unit) Anything that reads
+`ms[0xF30]` from outside that task has to allow for it.
+
+A new reading does not come with every frame: in six sweeps of 2026-12-02, where the
+voltage kept changing, a frame came every 166 ms and a reading stayed for two frames most
+often, in DC and in AC, and next most often for four in DC and three in AC (the same
+test). (unit)
+
+The handlers of left, right, AUTO and MOVE do not write `ms[0xF30]`: run on RAM of the
+unit showing 9.199 V, each left it at 9.199. After one of them the float is still the
+reading of the function before, until a frame of the new one has been worked out.
+(emulation on the unit's RAM)
+
+PRM in the multimeter is a reference (the screen's `REF`): its handler sets `ms[0xF3D]` to
+1, copies the reading to `ms[0xF40]` and zeroes `ms[0xF30]`; pressed again, `ms[0xF3D]`
+goes back to 0. With it on, the task's frame handling leaves in `ms[0xF30]` the reading
+less the reference (`0x080098F2` reads the flag and the reference): on RAM of the unit
+showing 9.199 V DC, PRM and then the same frame again left 0.0. (code, emulation on the
+unit's RAM; not pressed on the unit) A screen at zero with `ms[0xF3D]` set says nothing of
+the voltage on the leads.
+
+One kind of frame makes the task set the screen's status to 4, the text `CAL` of the
+table above, and with it the menu entry `ms[0xF2D]` to 8, one past the eight of the menu
+(`0x0803DD1C`). (code)
+
 Buzzer. PC3 (EXTI line 3) carries the meter chip's own buzzer tone. Stock's handler at
 `0x08009C10` turns the buzzer on at each edge (duty 10 to TMR11 C1DT, `0x40015434`) only in
 the multimeter and with menu entry 0, or entry 2 with variant 2: Automatic and Continuity on
@@ -486,6 +525,53 @@ its own takes it from there. (code)
 - After every key taken from the queue, handled or not: the buzzer's duty is set to the volume
   `ms[0xF62]` when that is not 0 (the click, see the buzzer above) and the idle counter
   `ms[0xF6C]` is zeroed.
+- The scan is the callback of a FreeRTOS timer, `Timer1`, of 10 ticks, created at
+  `0x0802CC92` with `0x080400B8`; `Timer2`, of 1000 ticks, calls `0x080406C8`. Both run in
+  the timer service task, `Tmr Svc`: 512 bytes of stack and priority 4, the key task's. In
+  RAM read from the unit on 2026-11-24 it had 252 bytes in use while waiting, and 168 to
+  180 never reached. (code, unit)
+- The scan builds a word with a bit for each key that is down (`0x20002D56`), keeps three
+  bytes for each from `0x20002D58`, and counts the events of the scan. Codes are in a
+  table at `0x08046528`: fifteen for a key pressed, 1 to 15 in the order of the bits, and
+  fifteen for a key held for 70 scans, `0 16 0 17 18 19 20 0 21 22 0 0 0 0 23`. With one
+  event it sends the code from `[sp, #10]` at `0x08040504`, by `0x08041CF0(queue, item,
+  ticks)` with no wait; with two or more in one scan it sends nothing. Run in emulation,
+  a key down for five scans sends its code once, at its release. (code, emulation)
+- The queue, at the handle (`0x200063B0` on the unit): the number of tasks waiting to
+  receive at `+0x24`, the items waiting at `+0x38`, its length, 15, at `+0x3C`, and the
+  size of an item, 1, at `+0x40`. With no key in course: one task waiting, no item. (unit,
+  2026-11-24)
+- The handlers of the table at `0x08046548`, by code. Pressed: 1 power, 2 AUTO, 3 CH1,
+  4 MOVE, 5 SELECT, 6 TRIGGER, 7 PRM, 8 CH2, 9 SAVE, 10 MENU, 11 up, 12 down, 13 left,
+  14 right, 15 the blue key. Held: 16 AUTO, 17 MOVE, 18 SELECT, 19 TRIGGER, 20 PRM,
+  21 SAVE, 22 MENU, 23 the blue key. The arrows are told apart by running each handler on
+  RAM read from the unit: 13 took the multimeter's entry from 1 to 0 and 14 from 1 to 2,
+  12 the generator's row from 0 to 1, and 11 and 12 the oscilloscope's trigger level one
+  up and one down. (code, emulation on the unit's RAM)
+- What the held keys do, from the same runs; none but MENU has been held on the unit.
+  MOVE: to the multimeter (mode 1) from the oscilloscope and the generator. SELECT: to the
+  oscilloscope (2) from the other two. TRIGGER: to the generator (3) from the other two.
+  MENU: the screen of the modes (0). AUTO, in the oscilloscope: `ms[0x30]` to 1, the
+  calibration the `fpga` task then runs (`0x08020E98`). SAVE, in the oscilloscope: mode 5.
+  The blue key: in the generator `ms[0xE58]` from 1 to 0 with TMR7 stopped, in the
+  oscilloscope the positions to 0. PRM, in the oscilloscope: `ms[0x48]` from 0 to 1.
+  The three that change the mode call two routines of the scheduler with the handles of
+  the meter's tasks (`0x0804178C` and `0x08041610`, handles at `0x20002DA0` and
+  `0x20002DA4`).
+- Where left, right and AUTO take the multimeter, each handler run from each of the eight
+  entries (emulation, from the scatter-loaded RAM and from RAM of the unit, the same):
+  right goes to the next entry and left to the one before, round the eight; AUTO to entry
+  0 from all; MOVE and the blue key stay. Entries 2, 3 and 4 (continuity and diode,
+  resistance, capacitance) are the ones where the instrument puts its own source on the
+  leads, so the keys that enter them from outside are right in entry 1 and left in entry
+  5, and no other. On the unit (2026-11-26, the table below) left and right went round
+  both ends and AUTO went back to entry 0.
+- Flash. One routine erases and programs the settings page, `0x080293BC(r0)`: with `0x55`
+  it saves the settings in use, with anything else the defaults, and then it switches the
+  instrument off. It is called from four places: the power function (`0x08009F8C`), the
+  handler of the power key (`0x08009FE2`), the factory reset of Settings (`0x0800CB4A`)
+  and the callback of `Timer2` (`0x0804072E`, the automatic power-off). The routine that
+  programs a half-word, `0x08035AFC`, is called from nowhere else. (code)
 
 What each key did on the unit (2026-11-26; not looked up in the code beyond the handler of
 SELECT). The rows with a change are from the guided logs of `fnlink.py keys`
@@ -497,7 +583,7 @@ link not lost. Short presses, except where said.
 |---|---|---|---|
 | right, left | the next and the previous entry of the list of functions, going round at both ends (0 to 7 and 7 to 0) | at levels 0 and 1 nothing; at 2 the digit that up and down change, kept in the high nibble of `ms[0xF6B]`: left one up, right one down | arrows' mode 0: the time base, right one index down. Modes 1 and 2: the horizontal position `ms[0x1A]`, right one up |
 | up, down | nothing | by level, `ms[0xF69]`: at 0 the previous and the next waveform; at 1 `ms[0xF6B]`, 0 to 2 with down; at 2 the frequency, one unit of the chosen digit more and less (1, 10 and 100 Hz seen) | mode 0: the range, up one index up. Mode 1: the channel's position `ms[4]`, the trigger level `ms[0x1C]` moving with it. Mode 2: the trigger level alone |
-| blue | HOLD, byte 20 of the meter's state, to 1 | `ms[0xF69]` one up: 0 to 1, 1 to 2 | `ms[0x2E]` 1 to 0 (stopped) and back to 1 |
+| blue | HOLD, byte 20 of the meter's state, to 1 | `ms[0xF69]` one up: 0 to 1, 1 to 2; at 2, back to 1 (2026-12-03) | `ms[0x2E]` 1 to 0 (stopped) and back to 1 |
 | MENU | nothing | at 0 nothing; `ms[0xF69]` 2 to 1 and 1 to 0 | after CH1, CH2, TRIGGER or PRM, the link comes back. With no panel up the link is lost (once, 2026-11-30) and came back at the second MENU after it |
 | SELECT | nothing | not asked for in the guided log; the owner: nothing | the arrows' mode: 0, 1, 2, 0; with the cursors on 0, 1, 2, 3, 0 |
 | MOVE | the other variant of the entry, both ways: DC and AC in the voltage entry, continuity and diode in entry 2 | not asked for | with CH1 alone nothing; with both channels on, bit 7 of the arrows' byte: the channel that up and down act on, and in mode 3 the cursor of each pair that the arrows move |
@@ -760,7 +846,7 @@ SysTick handler `0x0802A994`, `xTaskIncrementTick` `0x0804278C`, `xTickCount`
 | | |
 |---|---|
 | Code cave | from `0x080BE700`, first 0x100-aligned address after the image |
-| RAM | `0x20037000`-`0x20037987`, above stock's stack top (`0x20036F90`) and below the factory bootloader's RAM magic at `0x20037FE0` |
+| RAM | `0x20037000`-`0x20037A73`, above stock's stack top (`0x20036F90`) and below the factory bootloader's RAM magic at `0x20037FE0` |
 
 ## Factory bootloader
 

@@ -147,6 +147,23 @@
                                                                      (".OL", blank, "CAL"...)   */
 #define METER_SHOWN_HERTZ    (*(volatile uint16_t *)0x20001032u)  /* state[0xF3A]: what the AC V
                                                                      screen prints as "%d Hz"   */
+#define METER_POSITION       (*(volatile uint8_t *)0x20001025u)   /* state[0xF2D]: the entry of
+                                                                     the list of functions; 1
+                                                                     is voltage                 */
+#define METER_MEASURED       (*(volatile uint8_t *)0x20001026u)   /* state[0xF2E]: 1 DC V and
+                                                                     2 AC V                     */
+#define METER_UNIT           (*(volatile uint8_t *)0x20001030u)   /* state[0xF38]: 1 is V      */
+#define METER_HOLD           (*(volatile uint8_t *)0x20001034u)   /* state[0xF3C]              */
+#define METER_RELATIVE       (*(volatile uint8_t *)0x20001035u)   /* state[0xF3D]: 1 after PRM,
+                                                                     when the number shown is the
+                                                                     reading less the one it had
+                                                                     at the key ("REF")        */
+#define STOCK_STATE(offset)  (*(volatile uint8_t *)(0x200000F8u + (offset)))
+#define KEY_QUEUE            (*(volatile uint32_t *)0x20002D70u)  /* handle of the keys' queue */
+#define KEY_BITMAP           (*(volatile uint16_t *)0x20002D56u)  /* the keys the scan in
+                                                                     course has found down      */
+#define QUEUE_RECEIVERS(q)   (*(volatile uint32_t *)((q) + 0x24u))   /* tasks waiting on it    */
+#define QUEUE_MESSAGES(q)    (*(volatile uint32_t *)((q) + 0x38u))   /* items waiting in it    */
 #define FPGA_OP_READ_CH1     4u
 #define FPGA_OP_READ_CH2     5u
 
@@ -206,7 +223,7 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #define LINK_RAM_LIMIT       0x20037FE0u                   /* factory IAP keeps a magic here   */
 #define LINK_MAGIC           0x4B4E4C33u                   /* "3LNK"                           */
 #define LINK_PROTO_VERSION   1u                            /* v1 requests and events unchanged */
-#define LINK_PATCH_VERSION   8u
+#define LINK_PATCH_VERSION   9u
 #ifdef LINK_MENU
 #include "menu_waves.h"                                    /* written by build_link_image.py   */
 #define LINK_FEATURES_LINK   0x1Fu                         /* ... bit 2 = entries added to the
@@ -232,7 +249,13 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #else
 #define LINK_FEATURE_AC      0u
 #endif
-#define LINK_FEATURES        (LINK_FEATURES_LINK | LINK_FEATURE_GEN | LINK_FEATURE_AC)
+#ifdef LINK_KEYS
+#define LINK_FEATURE_KEYS    0x80u                         /* bit 7 = the KEY request (patch 9,
+                                                              and only an image built for it)  */
+#else
+#define LINK_FEATURE_KEYS    0u
+#endif
+#define LINK_FEATURES        (LINK_FEATURES_LINK | LINK_FEATURE_GEN | LINK_FEATURE_AC | LINK_FEATURE_KEYS)
 #define AC_NOTE_HERTZ        1000u
 #define AC_NOTE_COLOUR       0xFD20u                       /* RGB565 orange                    */
 #define AC_NOTE_COUNTS       20u                           /* a reading under this is nothing  */
@@ -250,6 +273,53 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #define CMD_STREAM           0x03u
 #define CMD_WAVE             0x04u
 #define CMD_FREQ             0x05u
+#define CMD_KEY              0x06u
+#define KEY_WORD             0x3159454Bu                   /* "KEY1": the request's address
+                                                              field has to carry it            */
+/* How an order of KEY ended, or stands. */
+#define KEY_NONE             0u                            /* none since power-on              */
+#define KEY_WAITING          1u                            /* stored: the scan has not got to it */
+#define KEY_SENT             2u                            /* handed to stock's scan, which sent it */
+#define KEY_NOT_LISTED       3u                            /* not a key the list has for the mode */
+#define KEY_BUSY             4u                            /* stock would not take a key now   */
+#define KEY_VOLTAGE          5u                            /* the multimeter is on a voltage   */
+#define KEY_EXPIRED          6u                            /* the keyboard was not left alone  */
+#define KEY_PENDING          7u                            /* another order is waiting: not stored */
+#define KEY_LOOK             8u                            /* the key would put the instrument's
+                                                              source on the leads, and the
+                                                              multimeter has not shown under 1 V
+                                                              both in DC and in AC lately      */
+#define KEY_CODES            23u                           /* stock's codes go from 1 to 23    */
+#define KEY_AUTO             2u
+#define KEY_MOVE             4u
+#define KEY_SELECT           5u
+#define KEY_MENU             10u
+#define KEY_UP               11u
+#define KEY_DOWN             12u
+#define KEY_LEFT             13u
+#define KEY_RIGHT            14u
+#define KEY_OK               15u                           /* the blue key                     */
+#define KEY_TO_METER         17u                           /* MOVE held                        */
+#define KEY_TO_SCOPE         18u                           /* SELECT held                      */
+#define KEY_TO_GENERATOR     19u                           /* TRIGGER held                     */
+#define KEY_QUIET_SCANS      30u                           /* scans with no key before an order
+                                                              goes: 300 ms                     */
+#define KEY_TTL_TICKS        1000u                         /* an order not sent by then is dropped */
+#define KEY_VOLTS_BITS       0x3F800000u                   /* 1.0f                             */
+#define METER_ENTRY_VOLTAGE  1u                            /* entries of the multimeter's menu */
+#define METER_ENTRY_TEMPERATURE 5u
+#define METER_LAST_ENTRY     7u
+#define VOLTS_NOW_SCANS      20u                           /* 200 ms under 1 V: quiet now      */
+#define VOLTS_LOOK_SCANS     150u                          /* 1.5 s under 1 V ...              */
+#define VOLTS_LOOK_FRAMES    6u                            /* ... with six frames of the chip
+                                                              in them (it sends six a second): a
+                                                              look                             */
+#define VOLTS_IDLE_SCANS     50u                           /* half a second without a frame:
+                                                              the number is not a reading      */
+#define VOLTS_VALID_SCANS    400u                          /* a look counts for 4 s            */
+#define VOLTS_GAP_TICKS      100u                          /* scans come every 10 ticks: after
+                                                              a gap of ten of them, or a reset,
+                                                              what was seen before is nothing  */
 #define WAVE_MAX_SAMPLES     (PAYLOAD_MAX / 2u)            /* 28 samples of 16 bits a request  */
 #define EVT_METER            0x90u
 #define EVT_SCOPE_HEADER     0xA0u
@@ -278,6 +348,7 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #define MODE_METER           1u
 #define MODE_SCOPE           2u
 #define MODE_GENERATOR       3u
+#define MODE_SCOPE_PANEL     9u                            /* a panel or the menu of the oscilloscope */
 #define METER_KIND_DATA      1u                            /* 5A A5 ..., 12 bytes              */
 #define METER_KIND_ECHO      2u                            /* AA 55 ..., 10 bytes              */
 #define TX_NONE              0u
@@ -344,10 +415,43 @@ typedef struct {
     uint16_t user_wave[GENERATOR_POINTS];
     uint8_t  user_next;
     volatile uint8_t user_valid;
-    uint16_t user_rsvd;
+    /* An order of KEY. The USB interrupt stores one only while key_code is 0, and writes
+     * key_code last; the scan's hook, in the timer task, is the only one that clears it, after
+     * writing how it ended. key_check is the code's complement: both have to agree. */
+    volatile uint8_t key_code;
+    volatile uint8_t key_check;
+    volatile uint8_t key_result;    /* KEY_*: of the order key_seq                              */
+    uint8_t  key_seq;
+    uint8_t  key_last;              /* the code of the order key_seq                            */
+    uint8_t  key_quiet;             /* scans since a key was down or one was sent, up to 255    */
+    uint16_t key_rsvd;
+    uint32_t key_tick;              /* xTickCount when the order was stored                     */
+    uint32_t n_keys;                /* orders handed to the scan since power-on                 */
+    /* What the multimeter's screen has said of a voltage, kept by the scan (volts_watch). */
+    uint16_t volts_dc;              /* scans left of the last look in DC volts, 0 for none      */
+    uint16_t volts_ac;              /* ... and in AC volts                                      */
+    uint8_t  volts_fn;              /* the voltage function being watched: 1 DC, 2 AC, 0 none   */
+    uint8_t  volts_run;             /* scans in a row it has shown under 1 V, up to a look      */
+    uint8_t  volts_frames;          /* data frames of the meter chip, counted by meter_poll     */
+    uint8_t  volts_seen;            /* volts_frames at the scan before                          */
+    uint8_t  volts_got;             /* data frames that came during the run, up to 255          */
+    uint8_t  volts_idle;            /* scans since the last data frame, up to 255               */
+    uint16_t volts_rsvd;
+    uint32_t volts_tick;            /* xTickCount at the scan before                            */
 } link_state_t;
 
 _Static_assert(sizeof(link_state_t) % 4u == 0u, "state is cleared word by word");
+/* The emulator tests set up an order's fields by these places. */
+_Static_assert(__builtin_offsetof(link_state_t, key_code) == 0xA52u && __builtin_offsetof(link_state_t, key_check) == 0xA53u
+               && __builtin_offsetof(link_state_t, key_result) == 0xA54u && __builtin_offsetof(link_state_t, key_seq) == 0xA55u
+               && __builtin_offsetof(link_state_t, key_last) == 0xA56u && __builtin_offsetof(link_state_t, key_quiet) == 0xA57u
+               && __builtin_offsetof(link_state_t, key_tick) == 0xA5Cu && __builtin_offsetof(link_state_t, n_keys) == 0xA60u
+               && __builtin_offsetof(link_state_t, volts_dc) == 0xA64u && __builtin_offsetof(link_state_t, volts_ac) == 0xA66u
+               && __builtin_offsetof(link_state_t, volts_fn) == 0xA68u && __builtin_offsetof(link_state_t, volts_run) == 0xA69u
+               && __builtin_offsetof(link_state_t, volts_frames) == 0xA6Au && __builtin_offsetof(link_state_t, volts_seen) == 0xA6Bu
+               && __builtin_offsetof(link_state_t, volts_got) == 0xA6Cu && __builtin_offsetof(link_state_t, volts_idle) == 0xA6Du
+               && __builtin_offsetof(link_state_t, volts_tick) == 0xA70u
+               && sizeof(link_state_t) == 0xA74u, "test/test_link_emu.py knows where an order's fields are");
 _Static_assert(LINK_RAM + sizeof(link_state_t) <= LINK_RAM_LIMIT, "state must end below the IAP RAM magic");
 
 #define S ((link_state_t *)LINK_RAM)
@@ -587,6 +691,259 @@ static uint32_t generator_timer(uint32_t hertz, uint32_t *divider, uint32_t *per
     return 1u;
 }
 
+/* ---- key orders (patch 9, optional) -------------------------------------------------------- */
+
+#ifdef LINK_KEYS
+/* The keys an order may be, by the mode the instrument is in: bit n is stock's key code n.
+ * The list is short on purpose. It has the keys whose every effect was seen on the unit or
+ * read in stock's handlers and run in emulation, and that stay within the multimeter, the
+ * oscilloscope and the generator. It does not have, in any mode: 1 (power: stock saves its
+ * settings and switches off), 9 and 21 (SAVE: a file is written), 16 (AUTO held: the
+ * oscilloscope calibrates itself with whatever is at its inputs), 22 (MENU held: the screen
+ * of the modes, from which Settings, with its factory reset and USB Sharing, is one key
+ * away), 20 and 23, or any code stock does not have. From a panel of the oscilloscope the
+ * only key is MENU, which closes it; the keys that open panels are not here either. In any
+ * other mode there is no key at all. */
+#define KEY_BIT(code)        (1u << (code))
+static uint32_t key_list(uint32_t mode) {
+    switch (mode) {
+    case MODE_METER:
+        return KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_LEFT) | KEY_BIT(KEY_RIGHT) | KEY_BIT(KEY_OK)
+             | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR);
+    case MODE_SCOPE:
+        return KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_SELECT) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN)
+             | KEY_BIT(KEY_LEFT) | KEY_BIT(KEY_RIGHT) | KEY_BIT(KEY_OK) | KEY_BIT(KEY_TO_METER) | KEY_BIT(KEY_TO_GENERATOR);
+    case MODE_GENERATOR:
+        return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_LEFT) | KEY_BIT(KEY_RIGHT)
+             | KEY_BIT(KEY_OK) | KEY_BIT(KEY_TO_METER) | KEY_BIT(KEY_TO_SCOPE);
+    case MODE_SCOPE_PANEL:
+        return KEY_BIT(KEY_MENU);
+    default:
+        return 0u;
+    }
+}
+
+/* What the multimeter's screen says of a voltage, looked at in every scan (10 ms).
+ *
+ * In its voltage entry the multimeter measures DC or AC, and each is blind to the other: the
+ * mains on the leads read as nothing in DC volts, and a battery as nothing in AC volts. So
+ * one reading under 1 V does not say the leads are on nothing. A "look" is a second and a
+ * half in a row (VOLTS_LOOK_SCANS) of one of the two functions showing a number under 1 V,
+ * in volts, not held and not relative, with at least VOLTS_LOOK_FRAMES frames of the meter
+ * chip arriving in that time; it counts for four seconds (VOLTS_VALID_SCANS), and both looks are wanted
+ * before a key takes the multimeter out of the voltage entry (key_refusal). MOVE goes
+ * between the two functions and is never refused there, so a host makes the second look
+ * with it.
+ *
+ * Not relative: after PRM stock shows the reading less the one it had when the key was
+ * pressed, and 9.199 V on the leads are 0.000 on the screen (its frame handler run on RAM
+ * of the unit). Not held: stock's USART handler drops the frames while HOLD is on.
+ *
+ * The frames, because the number is only a reading while the chip keeps sending them:
+ * after MOVE it is still the reading of the function before, until the chip's first frame
+ * of the new one has been worked out, and a chip that stopped answering would leave the
+ * last number where it was. Half a second without one (VOLTS_IDLE_SCANS; they come every
+ * 166 ms) and the count starts again.
+ *
+ * A second and a half, because the chip gives a new reading every two or three frames, so
+ * that a look has at least three of them, and because the float is not the screen at every
+ * instant: while stock works a frame out it holds the count before the decimal point is put
+ * in (15.1 mV is 151.0 for that while). In the states sent with each frame on the unit, taken
+ * within a millisecond of the frame's last byte, that was so in 18 444 of 32 413. A sample
+ * that is not quiet starts the count again and takes nothing else away; out of the voltage
+ * entry, or out of the multimeter, both looks go.
+ *
+ * Everything here is counted in scans, so the scans have to be coming: one that is more than
+ * VOLTS_GAP_TICKS after the one before (or before it: the block of RAM outlives a reset, and
+ * the tick count starts again) finds nothing kept. */
+static void volts_watch(void) {
+    uint32_t measured = METER_MEASURED;
+    uint32_t frames = S->volts_frames;
+    uint32_t fresh = (frames - S->volts_seen) & 0xFFu;
+    uint32_t now = X_TICK_COUNT;
+
+    if ((uint32_t)(now - S->volts_tick) > VOLTS_GAP_TICKS) {
+        S->volts_dc = 0u;
+        S->volts_ac = 0u;
+        S->volts_fn = 0u;
+        S->volts_run = 0u;
+        S->volts_got = 0u;
+        S->volts_idle = 0xFFu;
+    }
+    S->volts_tick = now;
+    S->volts_seen = (uint8_t)frames;
+    if (fresh != 0u) {
+        S->volts_idle = 0u;
+    } else if (S->volts_idle < 0xFFu) {
+        S->volts_idle = (uint8_t)(S->volts_idle + 1u);
+    }
+    if (S->volts_dc != 0u) {
+        S->volts_dc = (uint16_t)(S->volts_dc - 1u);
+    }
+    if (S->volts_ac != 0u) {
+        S->volts_ac = (uint16_t)(S->volts_ac - 1u);
+    }
+    if (SYSTEM_MODE != MODE_METER || METER_POSITION != METER_ENTRY_VOLTAGE || (measured != 1u && measured != 2u)) {
+        S->volts_dc = 0u;
+        S->volts_ac = 0u;
+        S->volts_fn = 0u;
+        S->volts_run = 0u;
+        S->volts_got = 0u;
+        return;
+    }
+    if (measured != S->volts_fn) {
+        S->volts_fn = (uint8_t)measured;
+        S->volts_run = 0u;
+        S->volts_got = 0u;
+    }
+    if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || METER_RELATIVE != 0u || METER_UNIT != 1u
+        || (METER_SHOWN_VALUE & 0x7FFFFFFFu) >= KEY_VOLTS_BITS || S->volts_idle > VOLTS_IDLE_SCANS) {
+        S->volts_run = 0u;
+        S->volts_got = 0u;
+        return;
+    }
+    if (S->volts_run != 0u) {                       /* the frames of a run come after its start */
+        fresh += S->volts_got;
+        S->volts_got = (uint8_t)(fresh > 0xFFu ? 0xFFu : fresh);
+    }
+    if (S->volts_run < VOLTS_LOOK_SCANS) {
+        S->volts_run = (uint8_t)(S->volts_run + 1u);
+    }
+    if (S->volts_run >= VOLTS_LOOK_SCANS && S->volts_got >= VOLTS_LOOK_FRAMES) {
+        if (measured == 1u) {
+            S->volts_dc = VOLTS_VALID_SCANS;
+        } else {
+            S->volts_ac = VOLTS_VALID_SCANS;
+        }
+    }
+}
+
+/* Why `code` is not to be sent now: a KEY_* result, KEY_WAITING for "not yet", or 0 when it
+ * may go. Called when the order arrives (USB interrupt) and again when the scan is about to
+ * hand it over (timer task): what counts is the second, with the mode and the readings of
+ * that moment.
+ *
+ * KEY_BUSY is what stock's key task itself goes by: it throws a key away while any of four
+ * flags is up (the AUTO sequence, the calibration, the change into the multimeter...) or a
+ * capture is being saved. An order is refused then, not lost without a word.
+ *
+ * The multimeter. Three of its functions put the instrument's own source on the leads:
+ * continuity and diode (entry 2 of its menu), resistance (3) and capacitance (4). Left and
+ * right go round the menu one entry at a time, 0 Automatic, 1 voltage ... 7 amperes, and AUTO
+ * goes to Automatic from anywhere (each handler run from each entry: test/test_link_emu.py).
+ * So there are two ways into the three from outside them, and one more key that is treated
+ * as a third:
+ *   - right in the voltage entry, to continuity. It goes only with a look in DC and a look
+ *     in AC both still counting (volts_watch; KEY_LOOK if not) and the function it is on
+ *     quiet for the last 200 ms with a frame of the chip in them. Until those 200 ms are
+ *     there the answer is "not yet", and an order that runs out of time waiting for them
+ *     ends as KEY_VOLTAGE;
+ *   - left in the temperature entry (5), to capacitance. Nothing can be known of a voltage
+ *     there, so it is always refused (KEY_LOOK): the way to capacitance is round by the
+ *     voltage entry;
+ *   - left and AUTO in the voltage entry, to Automatic, where it is the meter chip that
+ *     decides what to do with the leads. Stock itself starts the multimeter in Automatic
+ *     whatever is on them; from the voltage entry the looks are there to be had, and are
+ *     asked for all the same.
+ * Everything else leaves the leads as they are or takes the source off them, and goes. With
+ * an entry beyond the eight (the chip's calibration screen writes 8) nothing does.
+ * This is what the screen says, looked at twice. It is not a protection of the input, which
+ * stays what stock's hardware is, and it says nothing of a voltage the meter does not show:
+ * above its band in AC, or on leads that were moved after the look. */
+static uint32_t key_refusal(uint32_t code) {
+    uint32_t mode = SYSTEM_MODE;
+    uint32_t position;
+
+    if (code == 0u || code > KEY_CODES || ((key_list(mode) >> code) & 1u) == 0u) {
+        return KEY_NOT_LISTED;
+    }
+    if ((STOCK_STATE(0x2Fu) | STOCK_STATE(0x30u) | STOCK_STATE(0x33u) | STOCK_STATE(0xF2Cu) | STOCK_STATE(0xE10u)) != 0u) {
+        return KEY_BUSY;
+    }
+    if (mode == MODE_METER) {
+        position = METER_POSITION;
+        if (position > METER_LAST_ENTRY) {
+            return KEY_BUSY;
+        }
+        if (position == METER_ENTRY_TEMPERATURE && code == KEY_LEFT) {
+            return KEY_LOOK;
+        }
+        if (position == METER_ENTRY_VOLTAGE && (code == KEY_AUTO || code == KEY_LEFT || code == KEY_RIGHT)) {
+            if (S->volts_dc == 0u || S->volts_ac == 0u) {
+                return KEY_LOOK;
+            }
+            if (S->volts_fn != METER_MEASURED || S->volts_run < VOLTS_NOW_SCANS || S->volts_got == 0u) {
+                return KEY_WAITING;
+            }
+        }
+    }
+    return 0u;
+}
+
+/* Called from link_stub_key, which stands in stock's key scan (the callback of its 10 ms
+ * timer, 0x080400B8) where the scan loads the key it has found, just before it sends it to
+ * the queue of the key task. `physical` is that key, 0 for none; what is returned is what
+ * the scan goes on with: the same, or an order's code when there is no key. The scan then
+ * sends it with its own call, exactly as it sends a key of the keyboard.
+ *
+ * An order goes only when all of this holds:
+ *   - the link's state is the link's (the magic), the order's code and its complement agree,
+ *     and the bus is the link's: a block of RAM left over from before a reset sends nothing;
+ *   - key_refusal() has nothing against it now. What it refuses ends the order at once;
+ *   - it is not older than KEY_TTL_TICKS. One that is, is dropped (KEY_EXPIRED, or
+ *     KEY_VOLTAGE if a voltage was what it waited for): an order acts within a second or
+ *     never;
+ *   - the scan found no key and none is down, and that has been so, with no order sent
+ *     either, for KEY_QUIET_SCANS scans: nothing comes between the two halves of a press
+ *     of the keyboard, and stock has had 300 ms for the key before;
+ *   - the queue is empty and the key task is waiting on it. Both tasks have the same
+ *     priority and every other task a lower one, so the next thing to run after the scan
+ *     is the handler of this key, in the mode checked here.
+ * A scan in which stock finds two events at once sends nothing and does not come here.
+ * Every scan that does also keeps volts_watch() going, order or no order. */
+uint32_t link_key_scan(uint32_t physical) {
+    uint32_t code, queue, reason;
+
+    if (S->magic != LINK_MAGIC) {
+        return physical;
+    }
+    volts_watch();
+    if (physical != 0u || KEY_BITMAP != 0u) {
+        S->key_quiet = 0u;
+    } else if (S->key_quiet < 0xFFu) {
+        S->key_quiet = (uint8_t)(S->key_quiet + 1u);
+    }
+    code = S->key_code;
+    if (code == 0u) {
+        return physical;
+    }
+    if (((code ^ S->key_check) & 0xFFu) != 0xFFu || UDEV_CLASS != (uint32_t)link_class_table) {
+        reason = KEY_EXPIRED;
+    } else {
+        reason = key_refusal(code);
+        if ((uint32_t)(X_TICK_COUNT - S->key_tick) > KEY_TTL_TICKS) {
+            reason = (reason == KEY_WAITING) ? KEY_VOLTAGE : KEY_EXPIRED;
+        } else if (reason == 0u || reason == KEY_WAITING) {
+            queue = KEY_QUEUE;
+            if (reason != 0u || physical != 0u || S->key_quiet < KEY_QUIET_SCANS
+                || QUEUE_MESSAGES(queue) != 0u || QUEUE_RECEIVERS(queue) != 1u) {
+                return physical;                    /* not yet: it waits, and ages */
+            }
+        }
+    }
+    if (reason == 0u) {
+        reason = KEY_SENT;
+        physical = code;
+        S->key_quiet = 0u;
+        S->n_keys = S->n_keys + 1u;
+    }
+    S->key_result = (uint8_t)reason;                /* before the code: the interrupt stores */
+    S->key_check = 0u;                              /* a new order only once the code is 0   */
+    S->key_code = 0u;
+    return physical;
+}
+#endif
+
 static void handle_request(uint32_t rx_len) {
     const uint8_t *rq = S->rx;
     uint8_t *rs = S->resp;
@@ -711,6 +1068,50 @@ static void handle_request(uint32_t rx_len) {
             rs[13] = (uint8_t)(on ? 1u : 0u);
             n = 6u;
         }
+#ifdef LINK_KEYS
+    } else if (rq[0] == CMD_KEY) {
+        /* rq[2] is one of stock's key codes, or 0 to ask how the last order ended; addr has to
+         * be KEY_WORD. Nothing is sent from here: an order that key_refusal() lets through is
+         * stored, and the hook in stock's own key scan hands it over, or drops it, within
+         * KEY_TTL_TICKS (link_key_scan). One order at a time. */
+        uint32_t code = rq[2], result;
+        if (addr != KEY_WORD) {
+            status = ST_BAD_RANGE;
+        } else {
+            if (code == 0u) {
+                result = S->key_result;
+            } else if (S->key_code != 0u) {
+                result = KEY_PENDING;               /* the one waiting is left as it is */
+            } else {
+                result = key_refusal(code);
+                S->key_seq = (uint8_t)(S->key_seq + 1u);
+                S->key_last = (uint8_t)code;
+                if (result == 0u || result == KEY_WAITING) {
+                    result = KEY_WAITING;
+                    S->key_tick = X_TICK_COUNT;
+                    S->key_result = KEY_WAITING;
+                    S->key_check = (uint8_t)~code;
+                    S->key_code = (uint8_t)code;    /* last: this is what the scan looks at */
+                } else {
+                    S->key_result = (uint8_t)result;
+                }
+            }
+            rs[8] = S->key_seq;
+            rs[9] = (uint8_t)result;
+            rs[10] = S->key_last;
+            rs[11] = SYSTEM_MODE;
+            put32(rs + 12, S->n_keys);
+            rs[16] = (uint8_t)S->volts_dc;          /* the two looks, in scans left of each */
+            rs[17] = (uint8_t)(S->volts_dc >> 8);
+            rs[18] = (uint8_t)S->volts_ac;
+            rs[19] = (uint8_t)(S->volts_ac >> 8);
+            rs[20] = S->volts_fn;
+            rs[21] = S->volts_run;
+            rs[22] = S->volts_got;
+            rs[23] = S->volts_idle;
+            n = 16u;
+        }
+#endif
     } else {
         status = ST_BAD_CMD;
     }
@@ -933,6 +1334,11 @@ static void meter_poll(void) {
         return;
     }
     S->n_meter = S->n_meter + 1u;
+#ifdef LINK_KEYS
+    if (kind == METER_KIND_DATA) {
+        S->volts_frames = (uint8_t)(S->volts_frames + 1u);  /* volts_watch: the number is a reading */
+    }
+#endif
     if (S->stream & STREAM_METER) {
         copy_bytes(S->meter_frame, METER_RX_BUF, METER_FRAME_LEN);
         S->meter_tick = X_TICK_COUNT;
