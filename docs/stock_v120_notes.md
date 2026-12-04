@@ -609,6 +609,11 @@ its own takes it from there. (code)
   then 0. The count went on to 108 and to 164, until the key was let go, and the click's
   counter did not start again. No other of the eighteen bytes changed. So on the unit a
   key is held at the 70 scans of the code, 0.7 s, and is held once. (unit)
+  In emulation AUTO, SAVE and MENU, each down for 1500 scans, sent their held code once,
+  at the 70th, and nothing after it; MENU's count stopped at 255. (emulation) On the
+  unit, with an image that counts the AUTO held it is given (`--calibration-twice`), two
+  holds whose changes in those bytes spanned 3.07 and 3.48 s were counted once each.
+  (unit, `sessions/2026-12-04_calibration_twice_boxes`)
 - The queue, at the handle (`0x200063B0` on the unit): the number of tasks waiting to
   receive at `+0x24`, the items waiting at `+0x38`, its length, 15, at `+0x3C`, and the
   size of an item, 1, at `+0x40`. With no key in course: one task waiting, no item. (unit,
@@ -630,7 +635,11 @@ its own takes it from there. (code)
   calibration the `fpga` task then runs (`0x08020E98`). SAVE, in the oscilloscope: mode 5.
   AUTO held does nothing in the multimeter and in the generator, and neither does SAVE
   pressed there (the handlers run on RAM of the unit in each mode: no byte of the state
-  written, nothing sent).
+  written, nothing sent). On the unit, 2026-12-04, with AUTO held reaching the handler
+  once in the multimeter and once in the generator: the line `fnlink.py status` has for
+  each read the same before and after. In the multimeter the click sounded at the step
+  where one reached the handler and not at the two where the image kept the key from
+  the queue.
 - What AUTO held sets going. Its handler, run on RAM of the unit in the oscilloscope,
   changes a range, the positions, the trigger level and the time base and sets `ms[0x30]`,
   one of the bytes the key task looks at before it takes a key (above): while it is not 0
@@ -651,6 +660,11 @@ its own takes it from there. (code)
   the key handlers (`0x0800B36C`, `0x0800B944`, `0x0800BDFA` and `0x0800CBE2`) and at
   start-up (`0x0802DFD2`). Run on RAM built by the image, with the three so
   emptied, the task's next frame left the reading in all three. (code, emulation)
+  On the unit, 2026-12-04, in DC volts: the three stored by a host's request with
+  1.6333 V in MAX, and read after it, -0.0171 V in each. MEAN was half of MAX plus MIN
+  in the three readings taken with the boxes apart: 1.9520 V and -1.3372 V with
+  307.40 mV, 72.600 and -53.900 mV with 9.3500 mV, 1.6333 V and -188.20 mV with
+  722.55 mV. (unit)
   `build_link_image.py --boxes-reset` has SAVE store the same three.
   The blue key: in the generator `ms[0xE58]` from 1 to 0 with TMR7 stopped, in the
   oscilloscope the positions to 0. PRM, in the oscilloscope: `ms[0x48]` from 0 to 1.

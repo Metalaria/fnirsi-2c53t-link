@@ -1,0 +1,163 @@
+# 2026-12-04, the image with --calibration-twice and --boxes-reset (0954d4fa...c341), flashed from the owner's Mac.
+# Lines starting with "#" are notes. No dump of the settings page was taken just before flashing: the step was skipped.
+
+# before flashing
+$ fnlink.py info | head -2 && fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas_pila.bin | tail -1
+stock-link   protocol 1, patch 9
+system mode  1 (multimeter)
+MATCH    the application area of the MCU flash is exactly this image
+
+# after flashing
+$ fnlink.py info | grep -E "^(stock-link|keys)" && fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas_pila_auto_cajas.bin | tail -1
+stock-link   protocol 1, patch 9
+keys         a host can order one of a short list of keys, by mode (press)
+keys         AUTO held starts the oscilloscope's calibration only when held a second time within 3 s
+keys         SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so does `boxes`
+MATCH    the application area of the MCU flash is exactly this image
+$ fnlink.py dump-cal cal_despues_auto.bin | grep "^saved"
+saved    cal_despues_auto.bin (4096 bytes)
+# the comparison the plan had here, and again at the end, failed: there was no dump from before
+
+$ fnlink.py info | grep "^system mode" && fnlink.py press | grep -E "^(AUTO held|boxes)"
+system mode  1 (multimeter)
+AUTO held    kept back 0, let through 0 since power-on; none waiting for a second
+boxes        emptied 0 since power-on
+
+# ---- AUTO held in the multimeter, leads on nothing
+# by hand: AUTO held, asked for once and for about 2 s; five seconds. The owner: no click.
+$ fnlink.py press | grep "^AUTO held" && fnlink.py status | grep "^meter"
+AUTO held    kept back 2, let through 0 since power-on; none waiting for a second
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 0, screen byte 1, unit code 255, HOLD off
+# by hand: the same again. No click.
+$ fnlink.py press | grep "^AUTO held" && fnlink.py status | grep "^meter"
+AUTO held    kept back 3, let through 0 since power-on; none waiting for a second
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 0, screen byte 1, unit code 255, HOLD off
+# by hand: AUTO held twice in a row, about a second each. This time it clicked.
+$ fnlink.py press | grep "^AUTO held" && fnlink.py status | grep "^meter"
+AUTO held    kept back 4, let through 1 since power-on; none waiting for a second
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 0, screen byte 1, unit code 255, HOLD off
+
+# ---- the boxes
+# by hand: DC volts
+$ fnlink.py status | grep "^meter"
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0221 V
+# the generator's red clip on the red lead, its black clip on the black lead; five seconds
+$ fnlink.py status | grep -E "^meter|^  boxes"
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 1.5052 V
+  boxes      MAX 1.9520 (unit code 1: V), MEAN 307.40 (unit code 0: mV), MIN -1.3372 (unit code 1: V)
+$ fnlink.py status | grep "^generator"
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+# the red clip off the lead; five seconds
+$ fnlink.py status | grep "^  boxes"
+  boxes      MAX 1.9520 (unit code 1: V), MEAN 307.40 (unit code 0: mV), MIN -1.3372 (unit code 1: V)
+# by hand: SAVE, once and short; three seconds
+$ fnlink.py status | grep "^  boxes" && fnlink.py press | grep "^boxes"
+  boxes      MAX 72.600 (unit code 0: mV), MEAN 9.3500 (unit code 0: mV), MIN -53.900 (unit code 0: mV)
+boxes        emptied 1 since power-on
+# the red clip on the lead again; five seconds
+$ fnlink.py status | grep "^  boxes"
+  boxes      MAX 1.6333 (unit code 1: V), MEAN 722.55 (unit code 0: mV), MIN -188.20 (unit code 0: mV)
+# the red clip off again; five seconds
+$ fnlink.py boxes && fnlink.py status | grep "^  boxes"
+boxes        MAX, MEAN and MIN emptied (2 since power-on)
+  boxes      MAX -0.0171 (unit code 1: V), MEAN -0.0171 (unit code 1: V), MIN -0.0171 (unit code 1: V)
+
+# ---- the generator, both clips on nothing
+$ fnlink.py press generator | grep -E "^(result|mode)" && fnlink.py status | grep "^generator"
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 1
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+# by hand: AUTO held, asked for once; five seconds
+$ fnlink.py press | grep "^AUTO held" && fnlink.py status | grep "^generator"
+AUTO held    kept back 6, let through 1 since power-on; none waiting for a second
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+# by hand: AUTO held, asked for twice in a row
+$ fnlink.py press | grep "^AUTO held" && fnlink.py status | grep "^generator"
+AUTO held    kept back 7, let through 1 since power-on; none waiting for a second
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+$ fnlink.py boxes; fnlink.py press | grep "^boxes"
+mode         3 (signal generator): the boxes are the multimeter's, nothing was done
+boxes        emptied 2 since power-on
+
+# ---- the end of the first part
+$ fnlink.py press scope | grep -E "^(result|mode)" && fnlink.py press meter | grep -E "^(result|mode)"
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 3
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 2
+$ fnlink.py tasks && fnlink.py read 0x20007830 8
+task          prio  stack at    size  in use now  deepest ever  never reached
+display          1  0x20006730  1536         276           826            710
+key              4  0x20006D98   512         276           276            236
+osc              2  0x20007000  1024         276           608            416
+fpga             3  0x20007468   512         324           324            188
+dvom_TX          2  0x200076D0   256         140           140            116
+dvom_RX          3  0x20007838   768         332           492            276
+IDLE             0  0x20007BA0   512          84            84            428
+Tmr Svc          4  0x20007E08   512         252           320            192
+bytes; 'never reached' counts the zeros left at the bottom of each stack since power-on
+20007830  00 00 00 00 08 03 00 80                          ........
+$ fnlink.py press | grep -E "^(sent|AUTO held|boxes)"
+sent         3 since power-on
+AUTO held    kept back 7, let through 1 since power-on; none waiting for a second
+boxes        emptied 2 since power-on
+$ fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas_pila_auto_cajas.bin | tail -1 && fnlink.py dump-cal cal_final_auto.bin | grep "^saved"
+MATCH    the application area of the MCU flash is exactly this image
+saved    cal_final_auto.bin (4096 bytes)
+
+# the settings page: against the dump of the end of the session of --meter-stack, and after flashing against the end
+$ fnlink.py cal-info cal_final_pila.bin cal_despues_auto.bin | tail -2
+differ   settings                 4 bytes
+SAME     the calibration table is identical in both; what differs is outside it
+$ fnlink.py cal-info cal_despues_auto.bin cal_final_auto.bin | tail -1
+SAME     the two dumps are identical
+
+# ---- the second part: the three gestures again, the scan's bytes read by `watch` during each. The unit had not been switched off.
+$ fnlink.py info | grep "^system mode" && fnlink.py press | grep "^AUTO held" && fnlink.py read 0x20037A74 8
+system mode  1 (multimeter)
+AUTO held    kept back 7, let through 1 since power-on; none waiting for a second
+20037A74  18 c7 0c 00 03 07 01 02                          ........
+
+# by hand, during the 14 s: AUTO held once
+$ fnlink.py watch 0x20002D56:18 --seconds 14 --label "AUTO held once, multimeter" --out auto_1_multimetro.txt; fnlink.py press | grep "^AUTO held"; fnlink.py read 0x20037A74 8
+256 changes added to auto_1_multimetro.txt
+watch     0x20002D56:18
+reads     6810 in 14.00 s (2.06 ms each: no change shorter than that is seen)
+changes   256
+interval  median 10.0 ms, shortest 8.2, longest 531.8 (between one change and the next)
+rate      255 changes in 3.071 s: one every 12.04 ms if none was missed
+AUTO held    kept back 8, let through 1 since power-on; none waiting for a second
+20037A74  fc fb 16 00 01 08 01 02                          ........
+
+# by hand, during the 14 s: AUTO held once, the first key after the order
+$ fnlink.py press generator | grep -E "^(result|mode)"; fnlink.py watch 0x20002D56:18 --seconds 14 --label "AUTO held once, first in the generator" --out auto_2_generador.txt; fnlink.py press | grep "^AUTO held"; fnlink.py read 0x20037A74 8; fnlink.py status | grep "^generator"
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 1
+326 changes added to auto_2_generador.txt
+watch     0x20002D56:18
+reads     6824 in 14.00 s (2.05 ms each: no change shorter than that is seen)
+changes   326
+interval  median 9.9 ms, shortest 1.9, longest 939.9 (between one change and the next)
+rate      325 changes in 3.478 s: one every 10.70 ms if none was missed
+AUTO held    kept back 9, let through 1 since power-on; none waiting for a second
+20037A74  14 de 17 00 03 09 01 02                          ........
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+
+# by hand, during the 14 s: AUTO held twice in a row
+$ fnlink.py watch 0x20002D56:18 --seconds 14 --label "AUTO held twice, generator" --out auto_3_generador_doble.txt; fnlink.py press | grep "^AUTO held"; fnlink.py read 0x20037A74 8; fnlink.py status | grep "^generator"
+256 changes added to auto_3_generador_doble.txt
+watch     0x20002D56:18
+reads     6741 in 14.00 s (2.08 ms each: no change shorter than that is seen)
+changes   256
+interval  median 10.0 ms, shortest 5.9, longest 1128.2 (between one change and the next)
+rate      255 changes in 3.670 s: one every 14.39 ms if none was missed
+AUTO held    kept back 10, let through 2 since power-on; none waiting for a second
+20037A74  ec 8c 18 00 00 0a 02 02                          ........
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+
+$ fnlink.py press meter | grep -E "^(result|mode)" && fnlink.py press | grep -E "^(sent|AUTO held|boxes)"
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 3
+sent         5 since power-on
+AUTO held    kept back 10, let through 2 since power-on; none waiting for a second
+boxes        emptied 2 since power-on

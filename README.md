@@ -26,8 +26,8 @@ that can stream what it measures.
 | The AC V screen marks a frequency it does not have, or one from 1 kHz up (`--meter-ac-note`) | yes: `1696 Hz` in orange, `? Hz` at 0.9611 V with 2643 Hz on a second meter, `400 Hz` and `49 Hz` as stock's |
 | Key orders (patch 9, `--key-orders`): a host has stock's own key scan send one of a short list of keys | yes: 51 keys sent in the multimeter, the generator and the oscilloscope. With 1.5 V DC or 1.05 V AC on the leads, a held reading or a relative one, the keys that leave the multimeter's voltage entry were refused in all eleven orders of them |
 | Stock's `dvom_RX` task with 768 bytes of stack where it has 512 (`--meter-stack`): with the reference of PRM on, stock goes under its own stack | yes. Stock's overrun first: from a fresh start, with the reference on in DC volts, the size in the header of the stack's heap block read `0x3FF00000` at the first reading. With the option: eight tasks where the emulation has them, the task 516 bytes deep with the reference on and the header as it was |
-| AUTO held asked for twice (`--calibration-twice`, with `--key-orders`): in stock one long press starts the oscilloscope's calibration, which rewrites the tables stock saves | in emulation |
-| SAVE in the multimeter empties its MAX, MEAN and MIN boxes (`--boxes-reset`, with `--key-orders`), and so does `fnlink.py boxes` | in emulation |
+| AUTO held asked for twice (`--calibration-twice`, with `--key-orders`): in stock one long press starts the oscilloscope's calibration, which rewrites the tables stock saves | yes, in the multimeter and the generator, where stock does nothing with the key; never held in the oscilloscope. With the key scan recorded: two holds, of 3.1 and 3.5 s between the first and the last change of the scan's bytes, kept back once each, and of two holds in a row the second let through. In the multimeter the key kept back gave no click. In a run before it, not recorded, three counts of five were not the expected ones, and that is not explained ([results](docs/hardware_results_2026-12-04.md)) |
+| SAVE in the multimeter empties its MAX, MEAN and MIN boxes (`--boxes-reset`, with `--key-orders`), and so does `fnlink.py boxes` | yes: in DC volts, with 1.9520 V in MAX and the signal taken off, SAVE left the three at the readings that followed (MAX 72.600 mV three seconds later); `fnlink.py boxes` left -0.0171 V in the three; in the generator it is refused |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -210,7 +210,9 @@ copies to the flash ([`docs/stock_v120_notes.md`](docs/stock_v120_notes.md); rea
 the code, never run on the unit). With `--calibration-twice` the first such key is kept
 back and nothing is sent; a second within 3 s, in the same mode, goes as stock would
 have sent the first. It is so in every mode, and in the multimeter and the generator
-stock's handler does nothing with the key, which is where it can be tried.
+stock's handler does nothing with the key, which is where it can be tried. On the unit,
+in the multimeter, there was no click at the steps where the key was kept back and
+there was one at the step where a second went.
 The multimeter's three boxes keep the highest and lowest reading since the function was
 chosen, and stock has no key to start them again. With `--boxes-reset`, SAVE, which does
 nothing in the multimeter, stores in the three the empty value stock's own keys store
