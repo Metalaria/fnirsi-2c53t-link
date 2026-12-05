@@ -12,7 +12,9 @@ multimeter's leads was the instrument's own generator, a sine of 120 Hz at 3.0 V
 - The first part is the plan as it was run. Three of the five counts of AUTO held are not
   the ones the plan expected, and nothing recorded the keyboard then.
 - The second part is the three gestures again with `fnlink.py watch 0x20002D56:18` running
-  for 14 s during each. Only the summaries `watch` prints are here; the files of changes it
-  wrote stayed on the owner's Mac.
+  for 14 s during each. The files it wrote, sent later, are
+  [`watch_1_multimeter.txt`](watch_1_multimeter.txt) (it starts with a run in which no
+  key was pressed), [`watch_2_generator.txt`](watch_2_generator.txt) and
+  [`watch_3_generator_twice.txt`](watch_3_generator_twice.txt).
 
 The tables are in [`docs/hardware_results_2026-12-04.md`](../../docs/hardware_results_2026-12-04.md).

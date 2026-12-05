@@ -1,0 +1,157 @@
+{
+  "stock_sha256": "a17c5c35c97bb898f15672a1747bc1041d8ed507c16999ddba0d1e4e2ec0c760",
+  "image_sha256": "b930028b623af94d6a234147b6623d786b3eeb0ba7e8d328afd9dc066bba05c5",
+  "image_len": 755636,
+  "cave_addr": "0x080be700",
+  "cave_len": 4276,
+  "cave_sha256": "ff443501f2e97f71bc5dbcd7f4a17e6bf19989cb2cd9c269bf9a7ea89e1f5760",
+  "hooks": [
+    "0x0802a994",
+    "0x0803e49a"
+  ],
+  "calls": [],
+  "generator_1hz": false,
+  "generator_real_frequency": false,
+  "meter_ac_note": false,
+  "key_orders": true,
+  "key_site": "0x080404ee",
+  "key_list": {
+    "1": [
+      2,
+      4,
+      13,
+      14,
+      15,
+      18,
+      19
+    ],
+    "2": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      8,
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      19
+    ],
+    "3": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      18,
+      23
+    ],
+    "9": [
+      10
+    ]
+  },
+  "menu": [],
+  "menu_sites": [],
+  "language_menu": [],
+  "language_menu_sites": [],
+  "texts": [],
+  "changed_stock_bytes": [
+    "0x0802a994",
+    "0x0802a995",
+    "0x0802a996",
+    "0x0802a997",
+    "0x0802a998",
+    "0x0802a999",
+    "0x0803e49a",
+    "0x0803e49b",
+    "0x0803e49c",
+    "0x0803e49d",
+    "0x080404ee",
+    "0x080404ef",
+    "0x080404f0",
+    "0x080404f1"
+  ],
+  "usb_vid_pid": "1209:0001",
+  "symbols": {
+    "arm_rx": "0x080be7e4",
+    "clear_report": "0x080be78a",
+    "config_desc": "0x080bf6ec",
+    "copy_bytes": "0x080be778",
+    "ctrl_send": "0x080be828",
+    "ctrl_stall": "0x080be860",
+    "d_config": "0x080bf6b0",
+    "d_device": "0x080bf6a8",
+    "d_lang": "0x080bf6b8",
+    "d_manufacturer": "0x080bf6c0",
+    "d_product": "0x080bf6c8",
+    "device_desc": "0x080bf7a0",
+    "get_config": "0x080be750",
+    "get_device": "0x080be748",
+    "get_lang": "0x080be758",
+    "get_manufacturer": "0x080be760",
+    "get_none": "0x080be770",
+    "get_product": "0x080be768",
+    "key_refusal": "0x080be8b8",
+    "lang_desc": "0x080bf79c",
+    "link_class_table": "0x080bf718",
+    "link_clear": "0x080be9d0",
+    "link_desc_table": "0x080bf740",
+    "link_ept0": "0x080be9e8",
+    "link_fpga_tail": "0x080bf4d4",
+    "link_in": "0x080bed7c",
+    "link_init": "0x080bea3c",
+    "link_key_scan": "0x080bf2bc",
+    "link_out": "0x080beeb0",
+    "link_setup": "0x080bea7c",
+    "link_sof": "0x080beda0",
+    "link_stub_fpga": "0x080be710",
+    "link_stub_key": "0x080be72c",
+    "link_stub_key_resume": "0x080be742",
+    "link_stub_tick": "0x080be700",
+    "link_tick": "0x080bf568",
+    "manufacturer_desc": "0x080bf78c",
+    "product_desc": "0x080bf768",
+    "pump": "0x080beb00",
+    "put32": "0x080be774",
+    "report_desc": "0x080bf6d0",
+    "state_check": "0x080bea0c",
+    "stream_reset": "0x080be79c",
+    "usb_connected": "0x080be9ec"
+  },
+  "key_panels": {
+    "3": {
+      "any": [
+        10,
+        11,
+        12
+      ],
+      "row0": [
+        15
+      ]
+    },
+    "4": {
+      "any": [
+        10,
+        11,
+        12
+      ],
+      "row0": [
+        15
+      ]
+    },
+    "5": {
+      "any": [
+        10,
+        11,
+        12,
+        15
+      ],
+      "row0": []
+    }
+  }
+}

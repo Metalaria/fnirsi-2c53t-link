@@ -28,6 +28,7 @@ that can stream what it measures.
 | Stock's `dvom_RX` task with 768 bytes of stack where it has 512 (`--meter-stack`): with the reference of PRM on, stock goes under its own stack | yes. Stock's overrun first: from a fresh start, with the reference on in DC volts, the size in the header of the stack's heap block read `0x3FF00000` at the first reading. With the option: eight tasks where the emulation has them, the task 516 bytes deep with the reference on and the header as it was |
 | AUTO held asked for twice (`--calibration-twice`, with `--key-orders`): in stock one long press starts the oscilloscope's calibration, which rewrites the tables stock saves | yes, in the multimeter and the generator, where stock does nothing with the key; never held in the oscilloscope. With the key scan recorded: two holds, of 3.1 and 3.5 s between the first and the last change of the scan's bytes, kept back once each, and of two holds in a row the second let through. In the multimeter the key kept back gave no click. In a run before it, not recorded, three counts of five were not the expected ones, and that is not explained ([results](docs/hardware_results_2026-12-04.md)) |
 | SAVE in the multimeter empties its MAX, MEAN and MIN boxes (`--boxes-reset`, with `--key-orders`), and so does `fnlink.py boxes` | yes: in DC volts, with 1.9520 V in MAX and the signal taken off, SAVE left the three at the readings that followed (MAX 72.600 mV three seconds later); `fnlink.py boxes` left -0.0171 V in the three; in the generator it is refused |
+| A second list of key orders (`--key-panels`, with `--key-orders`): CH1, CH2 and TRIGGER in the oscilloscope, up, down and the blue key inside their panels, the blue key held in the generator | in emulation. Each key of it was pressed by hand on the unit first, with the bytes it changes logged ([results](docs/hardware_results_2026-12-04.md)) |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -219,6 +220,28 @@ nothing in the multimeter, stores in the three the empty value stock's own keys 
 when the function changes; the key is then sent as always. `fnlink.py boxes` does the
 same by USB. SAVE in the oscilloscope is stock's, untouched, and is still not a key a
 host can order.
+`--calibration-window SECONDS` makes the 3 s of `--calibration-twice` 3 to 9: on the unit
+two holds asked for one after the other had their 70th scans 2.61 s apart, and a hold
+asked for as two seconds lasted 3.1 and 3.5 s, after which a second cannot come within 3.
+
+**A second list of keys (`--key-panels`; optional, needs `--key-orders`).** No code but
+more of the list. In the oscilloscope, CH1, CH2 and TRIGGER, which put up the panel of a
+channel or of the trigger. Inside one of those three panels, up and down, which move its
+cursor, MENU, and the blue key where the cursor is on the row of the channel on or off or
+on any row of the trigger's panel (its mode, its edge and, with both channels on, its
+channel). In the generator, the blue key held, which stops the output and starts it again.
+What stays off the list: the blue key on the other rows of a channel's panel (the probe's
+factor, with which the screen and the link's volts would read ten times off what is on the
+tip; the coupling; the FFT), the keys that put a panel up while one is up (they change the
+panel and leave the cursor on the row it was on), PRM's panel and the oscilloscope's own
+menu, where MENU is still the only key. The image tells the three panels by stock's own
+bytes, read when the scan is about to send the key: the mode 9, `ms[0xF69]` 1, `ms[0xF6A]`
+3, 4 or 5, and the row in `ms[0xF6B]`. Every key of the list was pressed by hand on the
+unit with `fnlink.py keys` logging what it changed, and its handler run in emulation on
+RAM of the unit: the two agree, and no handler reaches stock's save or its flash routine.
+One thing a host has to know is stock's and happens by hand as well: with both channels
+on, switching CH1 off takes the trigger and the arrows to CH2, and switching it on again
+does not bring them back.
 
 **Meter.** No stock code is hooked. The class's start-of-frame callback (1 kHz while a host
 is attached) watches the receive index of stock's USART2 handler and copies the 12 bytes
@@ -575,6 +598,9 @@ With `--calibration-twice` and `--boxes-reset`, which do not change it either:
 `*_patch9_keys_calibration_twice_boxes_reset.json` with `--key-orders` and the two, and
 `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_boxes_reset.json`
 with every option.
+With `--key-panels`: `*_patch9_keys_panels.json` with `--key-orders` and it, and
+`*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_window5_boxes_reset_panels.json`
+with every option and `--calibration-window 5`.
 With `--meter-stack`, which does not change the patch number: `*_patch9_meter_stack.json`
 with it alone and `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack.json`
 with every option.
@@ -588,7 +614,7 @@ python3 -m pip install unicorn
 python3 test/test_link_emu.py --stock APP_2C53T_V1.2.0_251015.bin --image APP_2C53T_V1.2.0_link.bin
 python3 test/test_decode.py
 python3 test/test_meter_stack.py --stock APP_2C53T_V1.2.0_251015.bin --image APP_2C53T_V1.2.0_link.bin
-python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin   # about half an hour: see below
+python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin   # about forty minutes: see below
 ```
 
 `test/test_link_emu.py` runs the image's own code. One thing in it is the emulator's and
@@ -613,6 +639,9 @@ the long random run met), and each now has its check. After those it builds fift
 with `--calibration-twice` and `--boxes-reset`, each with one thing wrong in their code
 (the first AUTO held let through, the mode or the 3 s not looked at, MOVE held kept back
 too, the boxes emptied in any mode, SAVE not sent...), against the same image built right.
+And sixteen with `--key-panels` and `--calibration-window 5` (the blue key on every row of
+a channel's panel, the level or the panel not looked at, PRM's panel taken for a channel's,
+CH1 in the multimeter or with the menu up, the window left at 3 s...), the same way.
 
 `test/test_shown_value.py` recounts, from the logs of `sessions/`, the two facts about
 stock's multimeter that the key orders' rule is built on: how often the number stock
@@ -688,6 +717,8 @@ python fnlink.py press                           # patch 9 with --key-orders: th
 python fnlink.py press right                     # one key, sent by the instrument's own scan; then what the mode shows.
                                                  # In the multimeter's voltage entry the tool first has it look at the leads
                                                  # in DC and in AC (with MOVE), and sends nothing if either is not under 1 V
+python fnlink.py press ch1                       # --key-panels: CH1's panel up; then `press down`, `press ok`, `press menu`
+python fnlink.py press output                    # --key-panels, in the generator: the output off, and on again
 python fnlink.py press --code 14                 # a key by stock's code, with no help from the tool: to see the image refuse
 python fnlink.py sweep frequency --second-meter --out f.txt   # patch 7: one sine at 15 frequencies from 20 Hz to 10 kHz
 python fnlink.py sweep-read dc.txt --csv dc.csv  # what such a log says, again (no device)
@@ -848,6 +879,8 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   many were kept back and how many let through, and how many times the boxes were
   emptied, each since power-on and up to 255. With bit 1, a KEY request for no key
   (byte 2 = 0) with `0x42` in byte 3 empties the boxes if the mode is 1.
+  Bit 2 = the image has the second list of keys (`--key-panels`). The high nibble is the
+  window of bit 0 in seconds when it is not 3 (`--calibration-window`), and 0 when it is.
 - `0x06` KEY (patch 9, and only an image built with `--key-orders`: feature bit 7): byte 2
   is one of stock's key codes, or 0 to ask how the last order stands; bytes 4–7 have to be
   `0x3159454B` (`"KEY1"`), or the answer is status 2. The response carries sixteen bytes:

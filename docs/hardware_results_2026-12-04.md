@@ -190,3 +190,49 @@ of the last one kept back, the mode it waits in, the two counts and the boxes' c
 So recorded, the three gave the expected counts, and the counts of the first run stay
 unexplained. In the whole session two keys were let through, each at a step where two in
 a row were asked for.
+
+## The files of the three recorded holds, and a window for the second
+
+The owner sent the three files `watch` wrote (they are now in the session's directory). In
+them, AUTO's count goes up one every 10 ms from the key going down:
+
+| | On the unit |
+|---|---|
+| One hold in the multimeter (kept back) | down for 3.07 s; the count at 255 from 2.54 s on; the click's counter 0 throughout |
+| One hold in the generator (kept back) | down for 3.48 s; the same; the word of the keys read 0 for about 2 ms before many of the scans |
+| Two holds in the generator | the first down for 1.48 s, to a count of 148, no click; 1.13 s with no key; the second for 1.06 s, to 106, with the click's counter 1 to 10 from the count of 71 to that of 80 |
+
+In the third, the count of 70, at which stock has the held key, is at 2903 ms for the first
+hold and at 5513 ms for the second: 2.61 s apart, with 3 s allowed. And after a hold of
+3.07 s a second one cannot be within 3 s of the first at all. `--calibration-window` is
+for that: it makes the 3 s a number from 3 to 9.
+
+## The keys of a second list, pressed by hand before any image had them
+
+Read-only, with the image above: `fnlink.py keys --guide` said which key to press and
+logged the bytes that changed, the link staying under the panels. Nothing was connected.
+The logs are in [`sessions/2026-12-04_panel_keys`](../sessions/2026-12-04_panel_keys).
+Both channels were on throughout (`ms[0x14]` 3), which is not what the plan had assumed;
+the sequences ran all the same and left the 56 bytes of the oscilloscope's state as they
+were before the first.
+
+| Keys | Expected, from stock's handlers run in emulation | On the unit |
+|---|---|---|
+| CH1 | mode 9, `ms[0xF69]` 1, `ms[0xF6A]` 3 | so |
+| down, three times, and a fourth | `ms[0xF6B]` 1, 2, 3; then nothing | so |
+| the blue key twice on rows 1, 2 and 3 | `ms[6]`, `ms[0]` and `ms[0xA]`, each changed and put back | so: `00>01>00`, `01>00>01`, `00>01>00` |
+| MENU | the four bytes from the mode back to `02 00 00 00` | so |
+| CH1's panel, the blue key on row 0, twice | CH1 off: `ms[0x14]` 3 to 2, `ms[0x15]` `02` to `12`, the trigger's channel `ms[0x16]` to 1, bit 7 of the arrows' byte set. On: `ms[0x14]` 3, `ms[0x15]` `02`, the other two left | so |
+| CH2's panel, the blue key on row 0 | CH2 off: `ms[0x14]` 3 to 1, `ms[0x15]` 2 to 1, and back | so, four times each way, in two logs |
+| CH2's panel with CH2 off: down, up | nothing: the panel has one row | nothing |
+| TRIGGER; the blue key three times | `ms[0xF6A]` 5; `ms[0x17]` 1 to 2, to 0, to 1 | so |
+| down; the blue key twice | row 1; `ms[0x18]` 0 to 1 and back | so |
+| a second down, with both channels on | row 2 | so |
+| a second down, with CH2 off | nothing | nothing |
+| In the generator, the blue key held, twice | `ms[0xE58]` 1 to 0, and 0 to 1 | so: `01>00` and `00>01`, the rest of the generator's block the same |
+
+Not pressed here: the blue key on row 2 of the trigger's panel (its channel; in the log of
+2026-11-30 it changed it), and anything on rows 1 and 2 of CH2's panel. After CH1 was
+switched off and on, the trigger's channel and the arrows' bit were on CH2; at the start
+of the next log, 58 s after that one ended, both read 0 again, and nothing was logging in
+between.

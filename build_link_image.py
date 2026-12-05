@@ -108,7 +108,19 @@ KEY_LIST = {                    # mode: the key codes an order may be
     9: (10,),
 }
 KEY_NAMES = {2: "auto", 4: "move", 5: "select", 10: "menu", 11: "up", 12: "down", 13: "left", 14: "right", 15: "ok",
-             17: "meter", 18: "scope", 19: "generator"}
+             17: "meter", 18: "scope", 19: "generator", 3: "ch1", 6: "trigger", 8: "ch2", 23: "output"}
+# --key-panels: what link.c's key_list() adds with LINK_KEY_PANELS. By mode, and in mode 9 by the
+# panel that is up (state[0xF6A] with state[0xF69] at 1): the codes on any row, and the ones on
+# row 0 only (state[0xF6B]). Anything else in mode 9 keeps KEY_LIST[9].
+KEY_LIST_MORE = {2: (3, 6, 8), 3: (23,)}
+KEY_PANELS = {3: {"any": (10, 11, 12), "row0": (15,)},
+              4: {"any": (10, 11, 12), "row0": (15,)},
+              5: {"any": (10, 11, 12, 15), "row0": ()}}
+
+
+def key_list(panels: bool) -> dict:
+    """The list by mode of an image, with or without --key-panels."""
+    return {mode: tuple(sorted(codes + (KEY_LIST_MORE.get(mode, ()) if panels else ()))) for mode, codes in KEY_LIST.items()}
 KEY_FACTS = (
     (0x0802CC80, bytes.fromhex("40f2b902c8f800000ff6b060c0f604020a2116f079f8"),
      "start-up: the timer \"Timer1\", every 10 ticks, calls 0x080400B9"),
@@ -681,7 +693,7 @@ def run(cmd: list[str]) -> str:
 
 
 def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), langmenu=False, gen1hz=False,
-               keys=False, gate=()) -> tuple[bytes, dict[str, int]]:
+               keys=False, gate=(), more=()) -> tuple[bytes, dict[str, int]]:
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         defs = ["-DLINK_USB_VID=%#x" % vid, "-DLINK_USB_PID=%#x" % pid]
@@ -692,6 +704,7 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
         if keys:
             defs += ["-DLINK_KEYS"]
         defs += ["-D" + name for name in gate]           # LINK_CAL_TWICE, LINK_BOXES: in the key orders' hook
+        defs += ["-D" + name for name in more]           # LINK_KEY_PANELS, LINK_CAL_WINDOW=n: link.c alone
         if menu:
             (t / "menu_waves.h").write_text(menu_header(menu))
             defs += ["-DLINK_MENU", "-I", str(t)]
@@ -892,6 +905,13 @@ def main() -> int:
     ap.add_argument("--calibration-twice", action="store_true",
                     help="with --key-orders: AUTO held, which starts the oscilloscope's calibration, does it only "
                          "when held a second time within 3 s (the calibration rewrites the tables stock saves)")
+    ap.add_argument("--calibration-window", type=int, default=3, metavar="SECONDS",
+                    help="with --calibration-twice: how long after the first AUTO held a second one still counts, 3 to 9 s "
+                         "(default 3)")
+    ap.add_argument("--key-panels", action="store_true",
+                    help="with --key-orders: a second list of keys. In the oscilloscope CH1, CH2 and TRIGGER, which put a panel "
+                         "up; inside those panels up, down and, on the row of the channel on or off and on the trigger's rows, "
+                         "the blue key; in the generator the blue key held, which stops and starts the output")
     ap.add_argument("--boxes-reset", action="store_true",
                     help="with --key-orders: SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so "
                          "does `fnlink.py boxes`")
@@ -943,6 +963,14 @@ def main() -> int:
         gate = (("LINK_CAL_TWICE",) if args.calibration_twice else ()) + (("LINK_BOXES",) if args.boxes_reset else ())
         if gate and not args.key_orders:
             raise BuildError("--calibration-twice and --boxes-reset stand in the hook of --key-orders: give it too")
+        if args.key_panels and not args.key_orders:
+            raise BuildError("--key-panels is more of the list of --key-orders: give it too")
+        if args.calibration_window != 3 and not args.calibration_twice:
+            raise BuildError("--calibration-window is the window of --calibration-twice: give it too")
+        if not 3 <= args.calibration_window <= 9:
+            raise BuildError("--calibration-window is 3 to 9 seconds")
+        more = (("LINK_KEY_PANELS",) if args.key_panels else ()) + (
+            ("LINK_CAL_WINDOW=%d" % args.calibration_window,) if args.calibration_window != 3 else ())
         if langmenu and args.languages:
             raise BuildError("--language-menu and --languages are two ways of choosing the language: give one")
         menu = parse_menu(args.menu_wave, args.menu_usb_wave)
@@ -952,7 +980,7 @@ def main() -> int:
         if args.menu_names and not menu:
             raise BuildError("--menu-names without --menu-wave or --menu-usb-wave: there is no entry to name")
         parse_menu_names(args.menu_names, menu, stock)
-        cave, syms = build_cave(find_tools(), args.vid, args.pid, calls, menu, langmenu, gen1hz, args.key_orders, gate)
+        cave, syms = build_cave(find_tools(), args.vid, args.pid, calls, menu, langmenu, gen1hz, args.key_orders, gate, more)
         cave = place_texts(cave, texts)
         if len(cave) > CAVE_MAX:
             raise BuildError("cave of %d bytes with the texts: the limit is %d" % (len(cave), CAVE_MAX))
@@ -976,7 +1004,7 @@ def main() -> int:
         "meter_ac_note": bool(args.meter_ac_note),
         "key_orders": bool(args.key_orders),
         "key_site": "%#010x" % KEY_HOOK[0] if args.key_orders else "",
-        "key_list": {str(mode): list(codes) for mode, codes in KEY_LIST.items()} if args.key_orders else {},
+        "key_list": {str(mode): list(codes) for mode, codes in key_list(args.key_panels).items()} if args.key_orders else {},
         "menu": [dict({"index": e["index"], "label": e["label"], "icon": e["icon"], "source": e["source"]},
                       **({"names": e["names"]} if e.get("names") else {})) for e in menu],
         "menu_sites": (["%#010x" % MENU_BUILDER[0]] + ["%#010x" % c[0] for c in MENU_CALLS]
@@ -993,6 +1021,10 @@ def main() -> int:
         manifest["calibration_twice"] = True
     if args.boxes_reset:
         manifest["boxes_reset"] = True
+    if args.calibration_window != 3:
+        manifest["calibration_window_s"] = args.calibration_window
+    if args.key_panels:
+        manifest["key_panels"] = {str(panel): {k: list(v) for k, v in rows.items()} for panel, rows in KEY_PANELS.items()}
     if args.meter_stack:                        # only then, so that an image without it has the manifest it had
         manifest["meter_stack_words"] = METER_STACK[2]
         manifest["meter_stack_site"] = "%#010x" % METER_STACK[0]
@@ -1002,9 +1034,11 @@ def main() -> int:
     print("hooks   %s: %d stock bytes changed" % (", ".join("%#010x" % h[0] for h in hooks + calls), len(diff)))
     if args.key_orders:
         print("keys    %#010x in stock's key scan; the list: %s" % (KEY_HOOK[0], "; ".join(
-            "mode %d: %s" % (mode, " ".join(KEY_NAMES[c] for c in codes)) for mode, codes in sorted(KEY_LIST.items()))))
+            "mode %d: %s" % (mode, " ".join(KEY_NAMES[c] for c in codes)) for mode, codes in sorted(key_list(args.key_panels).items()))))
+    if args.key_panels:
+        print("keys    inside the panels of CH1, CH2 and the trigger: menu up down, and ok on the channel's first row and on the trigger's rows")
     if args.calibration_twice:
-        print("keys    AUTO held starts the calibration only when held a second time within 3 s")
+        print("keys    AUTO held starts the calibration only when held a second time within %d s" % args.calibration_window)
     if args.boxes_reset:
         print("keys    SAVE in the multimeter empties the MAX, MEAN and MIN boxes")
     if args.meter_stack:

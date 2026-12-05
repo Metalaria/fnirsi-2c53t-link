@@ -12,12 +12,15 @@ and is a condition nothing tests: this script then exits with 1.
     python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin [--jobs 2] [name ...]
 
 It needs what the builder and test_link_emu.py need (arm-none-eabi-gcc, unicorn), builds
-and runs once per mutant, and takes about half an hour on two cores.
+and runs once per mutant, and takes about forty minutes on two cores.
 
 GATE_MUTANTS are the same for --calibration-twice and --boxes-reset: built with --key-orders
 and those two, after the code as it is built the same way. A window of the calibration's
 second moved by less than a scan, 3001 ticks for 3000, is not among them: the scans these
 tests run are 10 ticks apart.
+
+MORE_MUTANTS are for --key-panels and --calibration-window: built with --key-orders, the two
+above, the second list and a window of 5 s, after the code as it is built that way.
 
 Changes that are not in the list because no test can tell them from the code as it is:
   - taking `physical != 0u` out of the scan's wait: a key in the scan has already put the
@@ -200,8 +203,8 @@ MUTANTS = [
      '        return KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_SELECT)',
      '        return 2u | KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_SELECT)', 'link.c'),
     ('list: SAVE in the generator',
-     '        return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP)',
-     '        return KEY_BIT(9u) | KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP)', 'link.c'),
+     '    case MODE_GENERATOR:\n        return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP)',
+     '    case MODE_GENERATOR:\n        return KEY_BIT(9u) | KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP)', 'link.c'),
     ('list: AUTO held in the multimeter',
      '        return KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_LEFT)',
      '        return KEY_BIT(16u) | KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_LEFT)', 'link.c'),
@@ -296,11 +299,11 @@ GATE_MUTANTS = [
      ' && (uint32_t)(now - S->cal_tick) <= CAL_TWICE_TICKS) {',
      ') {', 'link.c'),
     ('gate, calibration: 3010 ticks',
-     '#define CAL_TWICE_TICKS      3000u',
-     '#define CAL_TWICE_TICKS      3010u', 'link.c'),
+     '#define CAL_TWICE_TICKS      (1000u * LINK_CAL_WINDOW) ',
+     '#define CAL_TWICE_TICKS      (1000u * LINK_CAL_WINDOW + 10u) ', 'link.c'),
     ('gate, calibration: 2990 ticks',
-     '#define CAL_TWICE_TICKS      3000u',
-     '#define CAL_TWICE_TICKS      2990u', 'link.c'),
+     '#define CAL_TWICE_TICKS      (1000u * LINK_CAL_WINDOW) ',
+     '#define CAL_TWICE_TICKS      (1000u * LINK_CAL_WINDOW - 10u) ', 'link.c'),
     ('gate, calibration: the second leaves one waiting',
      '            S->cal_mode = 0u;                       /* the second: a third starts over          */\n',
      '', 'link.c'),
@@ -331,6 +334,49 @@ GATE_MUTANTS = [
     ('gate, boxes: not counted',
      '        S->n_boxes = (uint8_t)(S->n_boxes + 1u);',
      '        S->n_boxes = (uint8_t)(S->n_boxes);', 'link.c'),
+]
+
+
+# And for --key-panels and --calibration-window, built with every option of the keys and a window of 5 s.
+MORE = GATE + ("--calibration-window", "5", "--key-panels")
+MORE_MUTANTS = [
+    ('panels: the blue key on every row of a channel',
+     '(PANEL_ROW == 0u ? KEY_BIT(KEY_OK) : 0u)', 'KEY_BIT(KEY_OK)', 'link.c'),
+    ('panels: row 1 for row 0',
+     '(PANEL_ROW == 0u ? KEY_BIT(KEY_OK) : 0u)', '(PANEL_ROW == 1u ? KEY_BIT(KEY_OK) : 0u)', 'link.c'),
+    ('panels: the level not looked at',
+     '        if (PANEL_LEVEL == 1u) {', '        if (PANEL_LEVEL <= 255u) {', 'link.c'),
+    ('panels: level 2 as well',
+     '        if (PANEL_LEVEL == 1u) {', '        if (PANEL_LEVEL == 1u || PANEL_LEVEL == 2u) {', 'link.c'),
+    ("panels: PRM's panel as a channel's",
+     'if (which == PANEL_CH1 || which == PANEL_CH2) {', 'if (which == 2u || which == PANEL_CH1 || which == PANEL_CH2) {', 'link.c'),
+    ("panels: entry 6 as the trigger's",
+     'if (which == PANEL_TRIGGER) {', 'if (which == PANEL_TRIGGER || which == 6u) {', 'link.c'),
+    ("panels: no blue key in the trigger's",
+     'if (which == PANEL_TRIGGER) {\n                return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_OK);',
+     'if (which == PANEL_TRIGGER) {\n                return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN);', 'link.c'),
+    ("panels: no arrows in a channel's",
+     'return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | (PANEL_ROW == 0u',
+     'return KEY_BIT(KEY_MENU) | (PANEL_ROW == 0u', 'link.c'),
+    ('panels: CH1 with the menu up',
+     '#endif\n        return KEY_BIT(KEY_MENU);', '#endif\n        return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_CH1);', 'link.c'),
+    ('panels: the blue key held in the oscilloscope',
+     '             | KEY_BIT(KEY_CH1) | KEY_BIT(KEY_CH2) | KEY_BIT(KEY_TRIGGER)\n',
+     '             | KEY_BIT(KEY_CH1) | KEY_BIT(KEY_CH2) | KEY_BIT(KEY_TRIGGER) | KEY_BIT(KEY_OK_HELD)\n', 'link.c'),
+    ('panels: PRM opens its panel too',
+     '             | KEY_BIT(KEY_CH1) | KEY_BIT(KEY_CH2) | KEY_BIT(KEY_TRIGGER)\n',
+     '             | KEY_BIT(KEY_CH1) | KEY_BIT(KEY_CH2) | KEY_BIT(KEY_TRIGGER) | KEY_BIT(7u)\n', 'link.c'),
+    ('panels: CH1 in the multimeter',
+     '             | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR);\n',
+     '             | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR) | KEY_BIT(KEY_CH1);\n', 'link.c'),
+    ('panels: no key for the output',
+     '             | KEY_BIT(KEY_OK_HELD)\n', '\n', 'link.c'),
+    ('window: 3 s whatever was asked',
+     '#define CAL_TWICE_TICKS      (1000u * LINK_CAL_WINDOW) ', '#define CAL_TWICE_TICKS      3000u ', 'link.c'),
+    ('window: not said in INFO',
+     '#define LINK_FEATURE2_WINDOW ((uint32_t)LINK_CAL_WINDOW << 4)', '#define LINK_FEATURE2_WINDOW 0u', 'link.c'),
+    ('panels: not said in INFO',
+     '#define LINK_FEATURE2_PANELS 0x04u ', '#define LINK_FEATURE2_PANELS 0u ', 'link.c'),
 ]
 
 
@@ -391,9 +437,9 @@ def main() -> int:
     ap.add_argument("names", nargs="*", help="only these")
     args = ap.parse_args()
     if args.list:
-        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS))
+        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS))
         return 0
-    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS + GATE_MUTANTS}]
+    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS}]
     if unknown:
         ap.error("no such mutant: %s" % ", ".join(unknown))
     # the code as it is goes first: it has to pass, or a "killed" would mean nothing
@@ -401,6 +447,9 @@ def main() -> int:
     gate = [m + GATE for m in GATE_MUTANTS if not args.names or m[0] in args.names]
     if gate:                                    # with their own baseline, built as they are
         todo += [("the code as it is, with the two options", None, None, "link.c") + GATE] + gate
+    more = [m + MORE for m in MORE_MUTANTS if not args.names or m[0] in args.names]
+    if more:
+        todo += [("the code as it is, with the second list and a window of 5 s", None, None, "link.c") + MORE] + more
     stock = args.stock.resolve()
     counts = {}
     with tempfile.TemporaryDirectory() as tmp:

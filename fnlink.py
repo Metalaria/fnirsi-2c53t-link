@@ -54,13 +54,17 @@ FEATURE_AC_NOTE = 0x40                  # INFO feature bit: the AC V screen mark
 FEATURE_KEYS = 0x80                     # INFO feature bit: the KEY request (--key-orders)
 FEATURE2_CAL_TWICE = 0x01               # INFO, second byte of features: AUTO held calibrates at its second (--calibration-twice)
 FEATURE2_BOXES = 0x02                   # ... SAVE in the multimeter, and `boxes`, empty MAX, MEAN and MIN (--boxes-reset)
+FEATURE2_PANELS = 0x04                  # ... the second list of keys: the panels of CH1, CH2 and the trigger, the output (--key-panels)
 KEY_BOXES = 0x42                        # fourth byte of a KEY request for no key: empty the multimeter's boxes
 # The keys an order may be: the name `press` takes, stock's code, and what the key is on the instrument.
 KEYS = {"auto": (2, "AUTO"), "move": (4, "MOVE"), "select": (5, "SELECT"), "menu": (10, "MENU"),
         "up": (11, "the up arrow"), "down": (12, "the down arrow"), "left": (13, "the left arrow"),
         "right": (14, "the right arrow"), "ok": (15, "the blue key"),
         "meter": (17, "MOVE held: to the multimeter"), "scope": (18, "SELECT held: to the oscilloscope"),
-        "generator": (19, "TRIGGER held: to the signal generator")}
+        "generator": (19, "TRIGGER held: to the signal generator"),
+        "ch1": (3, "CH1: the panel of channel 1"), "ch2": (8, "CH2: the panel of channel 2"),
+        "trigger": (6, "TRIGGER: the trigger's panel"),
+        "output": (23, "the blue key held: the generator's output off, and on again")}
 # The list the image goes by (link.c, key_list): mode -> names. The image decides; this copy is so
 # that the tool can say what a mode takes without asking.
 KEY_LIST = {1: ("auto", "move", "left", "right", "ok", "scope", "generator"),
@@ -68,6 +72,52 @@ KEY_LIST = {1: ("auto", "move", "left", "right", "ok", "scope", "generator"),
             3: ("menu", "up", "down", "left", "right", "ok", "meter", "scope"),
             9: ("menu",)}
 KEY_MODE_OF = {"meter": 1, "scope": 2, "generator": 3}         # the keys that change the mode, and to which
+# What an image built with --key-panels adds (INFO's FEATURE2_PANELS): by mode, and in mode 9 by the
+# panel that is up, where "ok" is only for the rows whose setting an order may change.
+KEY_LIST_MORE = {2: ("ch1", "ch2", "trigger"), 3: ("output",)}
+KEY_PANEL_OPENERS = ("ch1", "ch2", "trigger")
+PANELS = {3: ("CH1's", ("the channel on or off", "the probe's factor", "the coupling", "the FFT")),
+          4: ("CH2's", ("the channel on or off", "the probe's factor", "the coupling", "the FFT")),
+          5: ("the trigger's", ("its mode", "its edge", "its channel"))}
+
+
+def panel_of(ui: bytes):
+    """(panel, row) from stock's bytes ms[0xF60..0xF6F] when one of the three panels the second list knows
+    is up (ms[0xF69] 1 and ms[0xF6A] 3, 4 or 5), else None: the oscilloscope's menu and PRM's panel are
+    mode 9 as well."""
+    if len(ui) >= 12 and ui[8] == 9 and ui[9] == 1 and ui[10] in PANELS:
+        return ui[10], ui[11]
+    return None
+
+
+def panel_ok(panel: int, row: int) -> bool:
+    """Whether the image takes the blue key on that row: the channel on or off, and every row of the trigger's."""
+    return panel == 5 or row == 0
+
+
+def key_names(mode: int, features2: int, ui: bytes = b"") -> tuple:
+    """The names `press` takes in a mode: the image's list as this tool knows it."""
+    names = KEY_LIST.get(mode, ())
+    if not features2 & FEATURE2_PANELS:
+        return names
+    if mode == 9:
+        at = panel_of(ui)
+        if at is not None:
+            names = names + ("up", "down") + (("ok",) if panel_ok(*at) else ())
+        return names
+    return names + KEY_LIST_MORE.get(mode, ())
+
+
+def panel_line(ui: bytes) -> str:
+    """What is up in mode 9, for a line of `press`."""
+    at = panel_of(ui)
+    if at is None:
+        return "panel        not one of CH1's, CH2's or the trigger's (level %d, entry %d): MENU closes it" % (ui[9], ui[10])
+    panel, row = at
+    name, rows = PANELS[panel]
+    return "panel        %s, the cursor on row %d (%s)%s" % (
+        name, row, rows[row] if row < len(rows) else "not known",
+        "" if panel_ok(panel, row) else ": the blue key is not taken here")
 KEY_NONE, KEY_WAITING, KEY_SENT, KEY_NOT_LISTED, KEY_BUSY, KEY_VOLTAGE, KEY_EXPIRED, KEY_PENDING, KEY_LOOK = range(9)
 KEY_RESULTS = {
     KEY_NONE: "no order since power-on",
@@ -1472,9 +1522,12 @@ def cmd_info(link: Link, args) -> int:
     if i["features"] & FEATURE_KEYS:
         print("keys         a host can order one of a short list of keys, by mode (press)")
     if i.get("features2", 0) & FEATURE2_CAL_TWICE:
-        print("keys         AUTO held starts the oscilloscope's calibration only when held a second time within 3 s")
+        print("keys         AUTO held starts the oscilloscope's calibration only when held a second time within %d s"
+              % ((i["features2"] >> 4) or 3))
     if i.get("features2", 0) & FEATURE2_BOXES:
         print("keys         SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so does `boxes`")
+    if i.get("features2", 0) & FEATURE2_PANELS:
+        print("keys         a second list: CH1, CH2 and TRIGGER and the inside of their panels, the generator's output (press)")
     if i["features"] & FEATURE_AC_NOTE:
         print("screen       AC volts: the frequency in orange from 1000 Hz up, \"? Hz\" for stock's \"0 Hz\" beside a reading")
     for index, label in link.menu_names(i).items():
@@ -3121,10 +3174,14 @@ def cmd_press(link: Link, args) -> int:
     if not info["features"] & FEATURE_KEYS:
         raise LinkError("this image takes no key orders: it needs patch 9 built with --key-orders (this is patch %d)" % info["patch"])
     mode = info["mode"]
-    names = KEY_LIST.get(mode, ())
+    features2 = info.get("features2", 0)
+    ui = link.read(UI_ADDR, UI_LEN) if mode == 9 else b""
+    names = key_names(mode, features2, ui)
     if args.name is None and args.code is None:
         last = link.key(0)
         print("mode         %d (%s)" % (mode, MODES.get(mode, "unknown")))
+        if mode == 9 and features2 & FEATURE2_PANELS:
+            print(panel_line(ui))
         print("keys         %s" % (", ".join(names) if names else "none in this mode"))
         for name in names:
             print("  %-10s %s" % (name, KEYS[name][1]))
@@ -3153,6 +3210,8 @@ def cmd_press(link: Link, args) -> int:
         if name not in names:
             raise LinkError("%s is not a key the list has for mode %d (%s): there it has %s. Nothing was sent"
                             % (name, mode, MODES.get(mode, "unknown"), ", ".join(names) if names else "none"))
+    if mode == 9 or name in KEY_PANEL_OPENERS:
+        link.hold()                                 # a panel is mode 9, where the link stays only for a host that asks
     before = link.key(0)["seq"]
     try:
         order = link.key(code)
@@ -3193,6 +3252,8 @@ def cmd_press(link: Link, args) -> int:
     time.sleep(0.3)                                 # the key task and the screen
     now = link.info()["mode"]
     print("mode         %d (%s)%s" % (now, MODES.get(now, "unknown"), "" if now == mode else ", from %d" % mode))
+    if now == 9 and features2 & FEATURE2_PANELS:
+        print(panel_line(link.read(UI_ADDR, UI_LEN)))
     if name in KEY_MODE_OF and now != KEY_MODE_OF[name]:
         print("warning      the key was sent and the mode is not %d" % KEY_MODE_OF[name])
         return 1
