@@ -1,0 +1,284 @@
+# 2026-12-05, the image with --key-panels and --calibration-window 5 (659a8978...eab1), flashed from the owner's Mac.
+# Lines starting with "#" are notes.
+
+# before flashing
+$ fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas_pila_auto_cajas.bin | tail -1 && fnlink.py dump-cal cal_antes_paneles.bin | grep "^saved"
+MATCH    the application area of the MCU flash is exactly this image
+saved    cal_antes_paneles.bin (4096 bytes)
+
+# after flashing (a first try at this, while the unit was still starting, found no device)
+$ fnlink.py info | grep -E "^(stock-link|keys)"
+stock-link   protocol 1, patch 9
+keys         a host can order one of a short list of keys, by mode (press)
+keys         AUTO held starts the oscilloscope's calibration only when held a second time within 5 s
+keys         SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so does `boxes`
+keys         a second list: CH1, CH2 and TRIGGER and the inside of their panels, the generator's output (press)
+$ fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas_pila_auto5_cajas_paneles.bin | tail -1
+MATCH    the application area of the MCU flash is exactly this image
+$ fnlink.py dump-cal cal_despues_paneles.bin | grep "^saved" && fnlink.py cal-info cal_antes_paneles.bin cal_despues_paneles.bin | tail -2
+saved    cal_despues_paneles.bin (4096 bytes)
+differ   scratch after the table  30 bytes
+SAME     the calibration table is identical in both; what differs is outside it
+# `press menu` in the multimeter, twice, by the plan's line for a block that fails:
+error: menu is not a key the list has for mode 1 (multimeter): there it has auto, move, left, right, ok, scope, generator. Nothing was sent
+
+# ---- the oscilloscope
+$ fnlink.py press scope | grep -E "^(result|mode)"
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 1
+$ fnlink.py read 0x2000010C 3; fnlink.py read 0x2000044C 1
+2000010C  03 02 00                                         ...
+2000044C  00                                               .
+
+$ fnlink.py press ch1
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up), from 2
+panel        CH1's, the cursor on row 0 (the channel on or off)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press down
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        CH1's, the cursor on row 1 (the probe's factor): the blue key is not taken here
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+
+$ fnlink.py press ok
+error: ok is not a key the list has for mode 9 (oscilloscope with a panel or its menu up): there it has menu, up, down. Nothing was sent
+$ fnlink.py press --code 15 | grep "^result"
+result       refused: not a key the image's list has for the mode the instrument is in
+$ fnlink.py press ch2
+error: ch2 is not a key the list has for mode 9 (oscilloscope with a panel or its menu up): there it has menu, up, down. Nothing was sent
+$ fnlink.py read 0x200000FE 1
+200000FE  00                                               .
+
+$ fnlink.py press up
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        CH1's, the cursor on row 0 (the channel on or off)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        CH1's, the cursor on row 0 (the channel on or off)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH2, trigger Auto rising CH2
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        CH1's, the cursor on row 0 (the channel on or off)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py press menu
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 9
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+
+# the trigger's panel
+$ fnlink.py press trigger
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up), from 2
+panel        the trigger's, the cursor on row 0 (its mode)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py press down
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 1 (its edge)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py press down
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 2 (its channel)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 2 (its channel)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press up
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 1 (its edge)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 1 (its edge)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto falling CH1
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 1 (its edge)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press up
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 0 (its mode)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 0 (its mode)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Single rising CH1
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 0 (its mode)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Normal rising CH1
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 0 (its mode)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press menu
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 9
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+
+# the same block given a second time: with the trigger on CH1 its fourth order takes it to CH2, which is not the line the block
+# expects, and the block stops there, the panel up
+$ fnlink.py press trigger
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up), from 2
+panel        the trigger's, the cursor on row 0 (its mode)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press down
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 1 (its edge)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press down
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 2 (its channel)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 2 (its channel)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py read 0x2000044C 1; fnlink.py read 0x200000F8 56
+2000044C  80                                               .
+200000F8  01 01 08 00 2e d4 00 00 00 00 00 00 00 00 00 00  ................
+20000108  00 00 00 00 03 02 01 01 00 00 00 00 2e 00 00 00  ................
+20000118  00 00 00 00 00 00 00 00 00 00 00 00 00 13 01 00  ................
+20000128  00 00 ff 00 00 00 00 00                          ........
+$ fnlink.py press generator
+error: generator is not a key the list has for mode 9 (oscilloscope with a panel or its menu up): there it has menu, up, down, ok. Nothing was sent
+$ fnlink.py press menu | grep -E "^(result|mode)"; fnlink.py info | grep "^system mode"; fnlink.py read 0x2000010C 3; fnlink.py read 0x2000044C 1
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 9
+system mode  2 (oscilloscope)
+2000010C  03 02 01                                         ...
+2000044C  80                                               .
+
+# ---- do the trigger's channel and the arrows go back to CH1 by themselves? CH1 off and on, the panel closed, and the bytes
+# read at once and after waits of 5, 10, 20 and 30 s
+$ fnlink.py press ch1
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up), from 2
+panel        CH1's, the cursor on row 0 (the channel on or off)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        CH1's, the cursor on row 0 (the channel on or off)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH2, trigger Auto rising CH2
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        CH1's, the cursor on row 0 (the channel on or off)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py press menu
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 9
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py read 0x2000010C 3; fnlink.py read 0x2000044C 1      (five times: at once, then after sleep 5, 10, 20 and 30)
+2000010C  03 02 01                                         ...
+2000044C  80                                               .
+2000010C  03 02 01                                         ...
+2000044C  80                                               .
+2000010C  03 02 01                                         ...
+2000044C  80                                               .
+2000010C  03 02 01                                         ...
+2000044C  80                                               .
+2000010C  03 02 01                                         ...
+2000044C  80                                               .
+
+# the trigger's channel back to CH1, and the arrows
+$ fnlink.py press trigger
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up), from 2
+panel        the trigger's, the cursor on row 0 (its mode)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py press down
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 1 (its edge)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py press down
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 2 (its channel)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH2
+$ fnlink.py press ok
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the trigger's, the cursor on row 2 (its channel)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py press menu
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 9
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py read 0x2000044C 1 | grep -q "2000044C  80" && fnlink.py press move
+result       sent by the instrument's key scan
+mode         2 (oscilloscope)
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py read 0x2000044C 1; fnlink.py read 0x200000F8 56
+2000044C  00                                               .
+200000F8  01 01 08 00 2e d4 00 00 00 00 00 00 00 00 00 00  ................
+20000108  00 00 00 00 03 02 00 01 00 00 00 00 2e 00 00 00  ................
+20000118  00 00 00 00 00 00 00 00 00 00 00 00 00 13 01 00  ................
+20000128  00 00 ff 00 00 00 00 00                          ........
+
+# ---- the generator's output
+$ fnlink.py press generator
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 2
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1
+$ fnlink.py press output
+result       sent by the instrument's key scan
+mode         3 (signal generator)
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 0
+$ fnlink.py press output
+result       sent by the instrument's key scan
+mode         3 (signal generator)
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1
+
+# ---- the multimeter
+$ fnlink.py press meter | grep -E "^(result|mode)"; fnlink.py press | grep "^AUTO held"
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 3
+AUTO held    kept back 0, let through 0 since power-on; none waiting for a second
+# a first run of the watch below, of 14 s: AUTO was not pressed in time (0 changes; the counts still 0 and 0)
+$ fnlink.py boxes; fnlink.py tasks | grep -E "dvom_RX|Tmr Svc"; fnlink.py read 0x20007830 8; fnlink.py press | grep -E "^(sent|AUTO held|boxes)"
+boxes        MAX, MEAN and MIN emptied (1 since power-on)
+dvom_RX          3  0x20007838   768         332           392            376
+Tmr Svc          4  0x20007E08   512         252           332            180
+20007830  00 00 00 00 08 03 00 80                          ........
+sent         38 since power-on
+AUTO held    kept back 0, let through 0 since power-on; none waiting for a second
+boxes        emptied 1 since power-on
+$ fnlink.py verify APP_2C53T_V1.2.0_link_p9_es6_1hz_pantallas_teclas_pila_auto5_cajas_paneles.bin | tail -1 && fnlink.py dump-cal cal_final_paneles.bin | grep "^saved" && fnlink.py cal-info cal_antes_paneles.bin cal_final_paneles.bin | tail -1
+MATCH    the application area of the MCU flash is exactly this image
+saved    cal_final_paneles.bin (4096 bytes)
+SAME     the calibration table is identical in both; what differs is outside it
+
+# ---- the window of 5 s. By hand, during the 20 s: AUTO held, let go, a pause, AUTO held again
+$ fnlink.py info | grep "^system mode"; fnlink.py press | grep "^AUTO held"
+system mode  1 (multimeter)
+AUTO held    kept back 0, let through 0 since power-on; none waiting for a second
+$ fnlink.py watch 0x20002D56:18 --seconds 20 --label "AUTO held twice with a pause, window of 5 s" --out watch_window.txt; fnlink.py press | grep "^AUTO held"
+363 changes added to watch_window.txt
+watch     0x20002D56:18
+reads     9929 in 20.00 s (2.01 ms each: no change shorter than that is seen)
+changes   363
+interval  median 10.0 ms, shortest 8.6, longest 2409.0 (between one change and the next)
+rate      362 changes in 6.020 s: one every 16.63 ms if none was missed
+AUTO held    kept back 1, let through 1 since power-on; none waiting for a second
