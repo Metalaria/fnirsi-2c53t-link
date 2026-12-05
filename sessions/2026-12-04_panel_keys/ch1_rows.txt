@@ -1,0 +1,35 @@
+keys      2026-12-04T16:36:17  CH1 panel, rows 1 to 3
+            the link is asked to stay on the screen of the modes and under a menu or a panel (patch 9)
+20000F50   10  0100000078000000321e
+20001020   56  e3060000000000000000000004010101ff0000000000000000000000000000000000c07f0000c07f0000c07f030303000000000000000000
+20001058   16  05640a0001000464020000000000002e
+2000044C    1  00
+200000F8   56  010108002ed4000000000000000000000000000003020001000000002e000000000000000000000000000000001301000000ff0000000000
+20000328   48  0100b5ff4b003200ceff0000000000000000000000000000000000000000000000000000000000000000000000000000
+            12 keys, one every 6 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     CH1
+    2.917 s  ui        [0xF68] 02>09 [0xF69] 00>01 [0xF6A] 00>03   system mode 9 (oscilloscope with a panel or its menu up)
+    6.017 s  press     down
+    8.143 s  ui        [0xF6B] 00>01
+   12.015 s  press     blue
+   13.229 s  scope     [6] 00>01
+   18.061 s  press     blue
+   19.140 s  scope     [6] 01>00
+   24.012 s  press     down
+   25.760 s  ui        [0xF6B] 01>02
+   30.058 s  press     blue
+   30.808 s  scope     [0] 01>00
+   32.583 s  ui        [0xF66] 04>05
+   32.648 s  ui        [0xF66] 05>04
+   36.043 s  press     blue
+   37.108 s  scope     [0] 00>01
+   42.038 s  press     down
+   43.317 s  ui        [0xF6B] 02>03
+   48.012 s  press     blue
+   48.949 s  scope     [10] 00>01
+   54.054 s  press     blue
+   55.029 s  scope     [10] 01>00
+   60.061 s  press     down
+   66.048 s  press     MENU
+   68.063 s  ui        [0xF68] 09>02 [0xF69] 01>00 [0xF6A] 03>00 [0xF6B] 03>00   system mode 2 (oscilloscope)
+end       72.0 s, 1077 reads of the 6 blocks

@@ -281,10 +281,32 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #else
 #define LINK_FEATURE2_BOXES  0u
 #endif
-#define LINK_FEATURES2       (LINK_FEATURE2_CAL | LINK_FEATURE2_BOXES)
+#ifdef LINK_KEY_PANELS
+#ifndef LINK_KEYS
+#error "LINK_KEY_PANELS is more of the key orders' list: build with LINK_KEYS"
+#endif
+#define LINK_FEATURE2_PANELS 0x04u                         /* ... bit 2: the second list of keys   */
+#else
+#define LINK_FEATURE2_PANELS 0u
+#endif
+/* The window of LINK_CAL_TWICE in seconds, 3 unless the builder says otherwise. INFO has it in
+ * the high nibble of byte 47 when it is not 3, so that an image built before it was a choice
+ * reads as it did. */
+#ifndef LINK_CAL_WINDOW
+#define LINK_CAL_WINDOW      3u
+#endif
+#if LINK_CAL_WINDOW < 3 || LINK_CAL_WINDOW > 9
+#error "LINK_CAL_WINDOW is 3 to 9 seconds"
+#endif
+#if defined(LINK_CAL_TWICE) && LINK_CAL_WINDOW != 3
+#define LINK_FEATURE2_WINDOW ((uint32_t)LINK_CAL_WINDOW << 4)
+#else
+#define LINK_FEATURE2_WINDOW 0u
+#endif
+#define LINK_FEATURES2       (LINK_FEATURE2_CAL | LINK_FEATURE2_BOXES | LINK_FEATURE2_PANELS | LINK_FEATURE2_WINDOW)
 #define KEY_SAVE             9u
 #define KEY_AUTO_HELD        16u
-#define CAL_TWICE_TICKS      3000u                         /* the second long press, within 3 s    */
+#define CAL_TWICE_TICKS      (1000u * LINK_CAL_WINDOW)     /* the second long press, within 3 s    */
 #define KEY_BOXES            0x42u                         /* rq[3] of a KEY request for no key    */
 #define METER_BOX(n)         (*(volatile uint32_t *)(0x20001040u + 4u * (n)))   /* state[0xF48..]: MAX, MEAN, MIN */
 #define BOX_EMPTY            0x7FC00000u                   /* the NaN stock stores in an empty box */
@@ -334,6 +356,16 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #define KEY_TO_METER         17u                           /* MOVE held                        */
 #define KEY_TO_SCOPE         18u                           /* SELECT held                      */
 #define KEY_TO_GENERATOR     19u                           /* TRIGGER held                     */
+#define KEY_CH1              3u                            /* the second list (LINK_KEY_PANELS) */
+#define KEY_TRIGGER          6u
+#define KEY_CH2              8u
+#define KEY_OK_HELD          23u                           /* the blue key held                */
+#define PANEL_LEVEL          STOCK_STATE(0xF69u)           /* 1 inside a panel of the oscilloscope */
+#define PANEL_WHICH          STOCK_STATE(0xF6Au)           /* 3 CH1's, 4 CH2's, 5 the trigger's */
+#define PANEL_ROW            STOCK_STATE(0xF6Bu)           /* the row the cursor is on, from 0 */
+#define PANEL_CH1            3u
+#define PANEL_CH2            4u
+#define PANEL_TRIGGER        5u
 #define KEY_QUIET_SCANS      30u                           /* scans with no key before an order
                                                               goes: 300 ms                     */
 #define KEY_TTL_TICKS        1000u                         /* an order not sent by then is dropped */
@@ -749,7 +781,23 @@ static uint32_t generator_timer(uint32_t hertz, uint32_t *divider, uint32_t *per
  * of the modes, from which Settings, with its factory reset and USB Sharing, is one key
  * away), 20 and 23, or any code stock does not have. From a panel of the oscilloscope the
  * only key is MENU, which closes it; the keys that open panels are not here either. In any
- * other mode there is no key at all. */
+ * other mode there is no key at all.
+ *
+ * LINK_KEY_PANELS adds a second list, each key of it pressed on the unit with the bytes it
+ * changes logged (2026-12-04) and its handler run in emulation on RAM of the unit:
+ *   - in the oscilloscope CH1, CH2 and TRIGGER, which put up the panel of a channel or of
+ *     the trigger (mode 9, state[0xF69] 1, state[0xF6A] 3, 4 or 5);
+ *   - inside one of those three panels, and nowhere else in mode 9, up and down, which move
+ *     its cursor (state[0xF6B]), and the blue key where the row it would change is the
+ *     channel on or off (row 0 of a channel's panel) or any row of the trigger's (mode,
+ *     edge, channel). Not on the other rows of a channel's panel: the probe's factor, with
+ *     which the screen and the link's volts would read ten times off what the tip has, the
+ *     coupling and the FFT;
+ *   - in the generator the blue key held, which stops the output and starts it again
+ *     (state[0xE58]).
+ * The keys that open a panel are not taken while one is up: they would change the panel
+ * and leave the cursor on the row it was on. PRM's panel and the oscilloscope's own menu,
+ * which are mode 9 too, keep MENU alone. */
 #define KEY_BIT(code)        (1u << (code))
 static uint32_t key_list(uint32_t mode) {
     switch (mode) {
@@ -758,11 +806,30 @@ static uint32_t key_list(uint32_t mode) {
              | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR);
     case MODE_SCOPE:
         return KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_SELECT) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN)
-             | KEY_BIT(KEY_LEFT) | KEY_BIT(KEY_RIGHT) | KEY_BIT(KEY_OK) | KEY_BIT(KEY_TO_METER) | KEY_BIT(KEY_TO_GENERATOR);
+             | KEY_BIT(KEY_LEFT) | KEY_BIT(KEY_RIGHT) | KEY_BIT(KEY_OK) | KEY_BIT(KEY_TO_METER) | KEY_BIT(KEY_TO_GENERATOR)
+#ifdef LINK_KEY_PANELS
+             | KEY_BIT(KEY_CH1) | KEY_BIT(KEY_CH2) | KEY_BIT(KEY_TRIGGER)
+#endif
+             ;
     case MODE_GENERATOR:
         return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_LEFT) | KEY_BIT(KEY_RIGHT)
-             | KEY_BIT(KEY_OK) | KEY_BIT(KEY_TO_METER) | KEY_BIT(KEY_TO_SCOPE);
+             | KEY_BIT(KEY_OK) | KEY_BIT(KEY_TO_METER) | KEY_BIT(KEY_TO_SCOPE)
+#ifdef LINK_KEY_PANELS
+             | KEY_BIT(KEY_OK_HELD)
+#endif
+             ;
     case MODE_SCOPE_PANEL:
+#ifdef LINK_KEY_PANELS
+        if (PANEL_LEVEL == 1u) {
+            uint32_t which = PANEL_WHICH;
+            if (which == PANEL_TRIGGER) {
+                return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_OK);
+            }
+            if (which == PANEL_CH1 || which == PANEL_CH2) {
+                return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | (PANEL_ROW == 0u ? KEY_BIT(KEY_OK) : 0u);
+            }
+        }
+#endif
         return KEY_BIT(KEY_MENU);
     default:
         return 0u;
@@ -1073,7 +1140,7 @@ static void handle_request(uint32_t rx_len) {
         rs[44] = LINK_FEATURES;
         rs[45] = MENU_EXTRA;                        /* entries added after stock's thirteen     */
         rs[46] = MENU_USB_INDEX;                    /* the entry that plays what WAVE sent, or 0 */
-#ifdef LINK_GATE
+#if defined(LINK_GATE) || defined(LINK_KEY_PANELS)
         rs[47] = LINK_FEATURES2;                    /* the calibration asked twice, SAVE and the boxes */
 #endif
 #ifdef LINK_MENU

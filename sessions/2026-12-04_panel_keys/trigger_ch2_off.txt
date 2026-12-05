@@ -1,0 +1,34 @@
+keys      2026-12-04T16:42:26  trigger panel, both channels
+            the link is asked to stay on the screen of the modes and under a menu or a panel (patch 9)
+20000F50   10  0100000078000000321e
+20001020   56  e3060000000000000000000004010101ff0000000000000000000000000000000000c07f0000c07f0000c07f030303000000000000000000
+20001058   16  05640a0001000464020000000000002d
+2000044C    1  00
+200000F8   56  010108002ed4000000000000000000000000000003020001000000002e000000000000000000000000000000001301000000ff0000000000
+20000328   48  0100b5ff4b003200ceff0000000000000000000000000000000000000000000000000000000000000000000000000000
+            13 keys, one every 6 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     CH2
+    1.945 s  ui        [0xF68] 02>09 [0xF69] 00>01 [0xF6A] 00>04   system mode 9 (oscilloscope with a panel or its menu up)
+    6.058 s  press     blue
+    7.792 s  scope     [20] 03>01 [21] 02>01
+   12.039 s  press     MENU
+   13.277 s  ui        [0xF68] 09>02 [0xF69] 01>00 [0xF6A] 04>00   system mode 2 (oscilloscope)
+   18.004 s  press     TRIGGER
+   19.669 s  ui        [0xF68] 02>09 [0xF69] 00>01 [0xF6A] 00>05   system mode 9 (oscilloscope with a panel or its menu up)
+   24.035 s  press     down
+   25.237 s  ui        [0xF6B] 00>01
+   30.043 s  press     down
+   36.035 s  press     blue
+   37.102 s  scope     [24] 00>01
+   42.004 s  press     blue
+   43.213 s  scope     [24] 01>00
+   48.040 s  press     down
+   54.066 s  press     MENU
+   55.674 s  ui        [0xF68] 09>02 [0xF69] 01>00 [0xF6A] 05>00 [0xF6B] 01>00   system mode 2 (oscilloscope)
+   60.035 s  press     CH2
+   61.772 s  ui        [0xF68] 02>09 [0xF69] 00>01 [0xF6A] 00>04   system mode 9 (oscilloscope with a panel or its menu up)
+   66.012 s  press     blue
+   67.230 s  scope     [20] 01>03 [21] 01>02
+   72.016 s  press     MENU
+   73.298 s  ui        [0xF68] 09>02 [0xF69] 01>00 [0xF6A] 04>00   system mode 2 (oscilloscope)
+end       78.0 s, 1172 reads of the 6 blocks

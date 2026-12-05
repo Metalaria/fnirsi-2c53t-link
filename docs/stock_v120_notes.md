@@ -614,6 +614,12 @@ its own takes it from there. (code)
   unit, with an image that counts the AUTO held it is given (`--calibration-twice`), two
   holds whose changes in those bytes spanned 3.07 and 3.48 s were counted once each.
   (unit, `sessions/2026-12-04_calibration_twice_boxes`)
+  The files of those holds: AUTO's bit of the word is `0x20002D56` bit 1 and its count
+  the byte `0x20002D59`; the count went up one every 10 ms to 255 at 2.54 s and stayed
+  there until the key was let go. In the three holds the image kept from the queue the
+  click's counter stayed 0 past the count of 71; in the one it let through it read 1 to
+  10 from the count of 71 to that of 80, as with MENU. In one of the three files the word
+  reads 0 for about 2 ms before many of the scans, the count going on. (unit)
 - The queue, at the handle (`0x200063B0` on the unit): the number of tasks waiting to
   receive at `+0x24`, the items waiting at `+0x38`, its length, 15, at `+0x3C`, and the
   size of an item, 1, at `+0x40`. With no key in course: one task waiting, no item. (unit,
@@ -715,6 +721,29 @@ blue the channel. CH1's: blue alone switched the channel off, and the trigger's 
 and bit 7 of the arrows' byte went to CH2 with it; with CH1 off, down and blue switched
 it on again; down twice and blue changed its coupling. The right arrow changed nothing
 after none, one or two downs.
+
+The same with the link staying under the panel, each key logged (unit, 2026-12-04,
+`sessions/2026-12-04_panel_keys`; both channels were on). A panel is the mode 9 with
+`ms[0xF69]` 1 and `ms[0xF6A]` 3 (CH1's), 4 (CH2's) or 5 (the trigger's); down and up move
+`ms[0xF6B]`, the row, and MENU puts the four bytes back to `02 00 00 00`. CH1's panel has
+rows 0 to 3 and a fourth down changed nothing; the blue key changed `ms[6]` on row 1,
+`ms[0]` on row 2 and `ms[0xA]` on row 3, each between 0 and 1. Row 2 is the coupling of
+the log of 2026-11-30; by the order of the labels in the code rows 1 and 3 are the probe
+and the FFT. On row 0 the blue key switched CH1 off: `ms[0x14]` 3 to 2, `ms[0x15]`
+`02` to `12`, the trigger's channel `ms[0x16]` 0 to 1 and bit 7 of the arrows' byte set;
+and on again: `ms[0x14]` back to 3 and `ms[0x15]` to `02`, the trigger's channel and the
+arrows' bit left where they were. (At the start of the next log, 58 s after that one ended,
+both read 0 again; nothing was logging in between.) CH2's row 0: `ms[0x14]` 3 to 1 and `ms[0x15]` 2 to
+1, and back; with CH2 off, down and up changed nothing and the blue key switched it on.
+The trigger's panel: the blue key took `ms[0x17]`, its mode, from 1 to 2, to 0 and to 1
+on row 0, and `ms[0x18]`, its edge, between 0 and 1 on row 1; a second down went to row 2
+with both channels on and changed nothing with CH2 off. Stock's handlers, run in emulation
+on RAM of the unit with the same keys, change the same bytes in each of these, the
+trigger's channel `ms[0x16]` on row 2, and with a panel up do nothing for AUTO, MOVE,
+SELECT, left and right; CH1, CH2, TRIGGER and PRM there change `ms[0xF6A]` alone, the row
+staying as it was. (unit, emulation)
+In the generator the blue key held took `ms[0xE58]`, the output's byte, from 1 to 0, and
+held again from 0 to 1. (unit, 2026-12-04; emulation on five RAM dumps of the generator)
 
 Not in a log, from the owner at the unit: holding MENU for a few seconds, in the multimeter
 or in the generator, brings the screen where the mode is chosen; there left and right move

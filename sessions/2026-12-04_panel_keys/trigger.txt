@@ -1,0 +1,28 @@
+keys      2026-12-04T16:40:43  trigger panel, CH2 off
+            the link is asked to stay on the screen of the modes and under a menu or a panel (patch 9)
+20000F50   10  0100000078000000321e
+20001020   56  e3060000000000000000000004010101ff0000000000000000000000000000000000c07f0000c07f0000c07f030303000000000000000000
+20001058   16  05640a0001000464020000000000002e
+2000044C    1  00
+200000F8   56  010108002ed4000000000000000000000000000003020001000000002e000000000000000000000000000000001301000000ff0000000000
+20000328   48  0100b5ff4b003200ceff0000000000000000000000000000000000000000000000000000000000000000000000000000
+            9 keys, one every 6 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     TRIGGER
+    2.202 s  ui        [0xF68] 02>09 [0xF69] 00>01 [0xF6A] 00>05   system mode 9 (oscilloscope with a panel or its menu up)
+    6.042 s  press     blue
+    7.444 s  scope     [23] 01>02
+   12.035 s  press     blue
+   13.110 s  scope     [23] 02>00
+   18.021 s  press     blue
+   18.834 s  scope     [23] 00>01
+   24.018 s  press     down
+   24.953 s  ui        [0xF6B] 00>01
+   30.001 s  press     blue
+   30.936 s  scope     [24] 00>01
+   36.041 s  press     blue
+   36.994 s  scope     [24] 01>00
+   42.001 s  press     down
+   43.524 s  ui        [0xF6B] 01>02
+   48.054 s  press     MENU
+   49.871 s  ui        [0xF68] 09>02 [0xF69] 01>00 [0xF6A] 05>00 [0xF6B] 02>00   system mode 2 (oscilloscope)
+end       54.1 s, 808 reads of the 6 blocks
