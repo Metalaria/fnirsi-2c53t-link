@@ -28,7 +28,7 @@ that can stream what it measures.
 | Stock's `dvom_RX` task with 768 bytes of stack where it has 512 (`--meter-stack`): with the reference of PRM on, stock goes under its own stack | yes. Stock's overrun first: from a fresh start, with the reference on in DC volts, the size in the header of the stack's heap block read `0x3FF00000` at the first reading. With the option: eight tasks where the emulation has them, the task 516 bytes deep with the reference on and the header as it was |
 | AUTO held asked for twice (`--calibration-twice`, with `--key-orders`): in stock one long press starts the oscilloscope's calibration, which rewrites the tables stock saves | yes, in the multimeter and the generator, where stock does nothing with the key; never held in the oscilloscope. With the key scan recorded: two holds, of 3.1 and 3.5 s between the first and the last change of the scan's bytes, kept back once each, and of two holds in a row the second let through. In the multimeter the key kept back gave no click. In a run before it, not recorded, three counts of five were not the expected ones, and that is not explained ([results](docs/hardware_results_2026-12-04.md)) |
 | SAVE in the multimeter empties its MAX, MEAN and MIN boxes (`--boxes-reset`, with `--key-orders`), and so does `fnlink.py boxes` | yes: in DC volts, with 1.9520 V in MAX and the signal taken off, SAVE left the three at the readings that followed (MAX 72.600 mV three seconds later); `fnlink.py boxes` left -0.0171 V in the three; in the generator it is refused |
-| A second list of key orders (`--key-panels`, with `--key-orders`): CH1, CH2 and TRIGGER in the oscilloscope, up, down and the blue key inside their panels, the blue key held in the generator | in emulation. Each key of it was pressed by hand on the unit first, with the bytes it changes logged ([results](docs/hardware_results_2026-12-04.md)) |
+| A second list of key orders (`--key-panels`, with `--key-orders`): CH1, CH2 and TRIGGER in the oscilloscope, up, down and the blue key inside their panels, the blue key held in the generator | yes: 38 orders sent, through CH1's panel and the trigger's and to the generator's output, each doing what the key does by hand; the blue key on the probe's row and the keys that put a panel up while one is up refused; orders given by separate runs of the tool while a panel was up ([results](docs/hardware_results_2026-12-05.md)). Each key had been pressed by hand first, with the bytes it changes logged ([results](docs/hardware_results_2026-12-04.md)) |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -223,6 +223,8 @@ host can order.
 `--calibration-window SECONDS` makes the 3 s of `--calibration-twice` 3 to 9: on the unit
 two holds asked for one after the other had their 70th scans 2.61 s apart, and a hold
 asked for as two seconds lasted 3.1 and 3.5 s, after which a second cannot come within 3.
+On the unit with a window of 5 s, a second hold whose 70th scan came 4.46 s after the
+first's was let through.
 
 **A second list of keys (`--key-panels`; optional, needs `--key-orders`).** No code but
 more of the list. In the oscilloscope, CH1, CH2 and TRIGGER, which put up the panel of a

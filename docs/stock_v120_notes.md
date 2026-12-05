@@ -745,6 +745,16 @@ staying as it was. (unit, emulation)
 In the generator the blue key held took `ms[0xE58]`, the output's byte, from 1 to 0, and
 held again from 0 to 1. (unit, 2026-12-04; emulation on five RAM dumps of the generator)
 
+The same keys ordered by USB (unit, 2026-12-05, `sessions/2026-12-05_key_panels`) did the
+same. Three things more from that session. After CH1 was switched off and on with both
+channels on, the trigger's channel and the arrows' bit stayed on CH2: read 0, 5, 15, 35
+and 65 s after the panel was closed, `ms[0x14..0x16]` was `03 02 01` and the arrows' byte
+`80` each time. So what put them back between two logs of 2026-12-04 was not time alone,
+and is not known. The blue key on row 2 of the trigger's panel took the trigger's channel
+from CH2 to CH1 and, another time, from CH1 to CH2; with it back on CH1 the arrows' byte
+was still `80`, and MOVE made it `00`. And the timer task, in which the key scan runs, had
+gone 332 bytes deep of its 512 after those orders, 12 more than the day before.
+
 Not in a log, from the owner at the unit: holding MENU for a few seconds, in the multimeter
 or in the generator, brings the screen where the mode is chosen; there left and right move
 between modes and the blue key enters the one shown (the link is lost while that screen
