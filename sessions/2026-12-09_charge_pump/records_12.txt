@@ -1,0 +1,15 @@
+ 8688.683 s  CH1  seq 212  min  79  max 157  1V/div X1  50us/div  Vpp 3.12V  5kHz  -> scope_000000_ch1_t8688683.bin
+ 8688.684 s  CH2  seq 212  min 140  max 143  1V/div X1  50us/div  Vpp 120mV  -> scope_000001_ch2_t8688684.bin
+ 8688.713 s  CH1  seq 213  min  79  max 157  1V/div X1  50us/div  Vpp 3.12V  5kHz  -> scope_000002_ch1_t8688713.bin
+ 8688.744 s  CH2  seq 213  min 140  max 143  1V/div X1  50us/div  Vpp 120mV  -> scope_000003_ch2_t8688744.bin
+ 8688.772 s  CH1  seq 214  min  79  max 156  1V/div X1  50us/div  Vpp 3.08V  5kHz  -> scope_000004_ch1_t8688772.bin
+ 8688.773 s  CH2  seq 214  min 140  max 143  1V/div X1  50us/div  Vpp 120mV  -> scope_000005_ch2_t8688773.bin
+ 8688.801 s  CH1  seq 215  min  79  max 157  1V/div X1  50us/div  Vpp 3.12V  5kHz  -> scope_000006_ch1_t8688801.bin
+ 8688.832 s  CH2  seq 215  min 140  max 143  1V/div X1  50us/div  Vpp 120mV  -> scope_000007_ch2_t8688832.bin
+ 8688.860 s  CH1  seq 216  min  79  max 157  1V/div X1  50us/div  Vpp 3.12V  5kHz  -> scope_000008_ch1_t8688860.bin
+ 8688.862 s  CH2  seq 216  min 140  max 143  1V/div X1  50us/div  Vpp 120mV  -> scope_000009_ch2_t8688862.bin
+ 8688.891 s  CH1  seq 217  min  79  max 157  1V/div X1  50us/div  Vpp 3.12V  5kHz  -> scope_000010_ch1_t8688891.bin
+ 8688.921 s  CH1  seq 218  min  79  max 157  1V/div X1  50us/div  Vpp 3.12V  5kHz  -> scope_000011_ch1_t8688921.bin
+saved        12 records: 7 of CH1, 5 of CH2
+link         13 copied and 5 skipped while this ran (435 and 5 since power-on); it can copy one or two after the last saved
+lost         none between the first and the last record of each channel

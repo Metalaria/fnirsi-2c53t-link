@@ -157,3 +157,55 @@ takes each level's count over the mean of the 23 around it:
   it.
 - One range, one position of each trace, one day. Whether the pattern stays on the same
   levels when the trace is moved or the range changed has not been looked at.
+
+## 5 V from the generator's 3.0 V: a charge pump on a breadboard
+
+The generator is the only source at hand that the link can set, and it stops at 3.0 V. A
+rectifier and a charge pump after it give a steady voltage above that, with three diodes
+and three capacitors: [`sessions/2026-12-09_charge_pump`](../sessions/2026-12-09_charge_pump/README.md)
+has the circuit, which limits the current to 8 mA with 330 Ω ahead of everything else. The
+generator on its square wave, 5 kHz, 3.0 V; a Brymen BM869s in DC volts moved from point to
+point.
+
+| Point | Brymen, no probe connected | With both probes on, at X1 |
+|---|---|---|
+| The generator's clip, and after the 330 Ω | 1.5035 V both (the mean of the square) | |
+| The rectifier's rail | 2.7094 to 2.7564 V, six packets, taken while the pump was not yet working | 2.5591 V, six packets alike |
+| The pump's node | 3.8652 to 3.8670 V (its mean) | by CH1: from 2.12 to 5.08 V, a square of 5 kHz |
+| The output | 5.0268 to 5.0308 V, half a minute after the board was put right | 4.6791 to 4.6803 V; by CH2, 4.54 V |
+
+- Twice 3.0 V less three diodes would be 6.0 V less three drops: 5.03 V is 0.32 V a diode.
+- With the probes on, the node's low level is 0.44 V under the rail and its swing is 2.96 V.
+- CH2 reads the output 2.9 % under the Brymen (4.545 V the mean of its five records
+  against 4.680 V), at 1 V per division with the trace moved to the bottom of the screen.
+  One reading at one level; the oscilloscope's scale has not been measured otherwise.
+- Before the board was right the readings were 3.14 V at the output and 2.51 to 2.57 V at
+  the node: the owner found one of the electrolytic capacitors out of its row.
+
+## 600 records at 50 µs per division: the link skips, and none is lost
+
+Taken to see the new closing lines of `scope` with a record missing, on that circuit
+(`records_600.txt`):
+
+```
+saved        600 records: 382 of CH1, 218 of CH2
+link         602 copied and 218 skipped while this ran (1037 and 223 since power-on); it can copy one or two after the last saved
+lost         none between the first and the last record of each channel
+```
+
+- At this time base stock acquires faster than the link can send: CH1's records are 28 to
+  60 ms apart, 30 the median, and a record takes the link 20 ms. So the link skips, as it is
+  meant to (a record that arrives while the one before of its channel is going out is not
+  copied, and is counted): 218 times in 12.2 s, and CH2 comes out the poorer, a record
+  every 60 ms the median.
+- Every number of each channel is there, through the turn at 255: of what the link copied
+  nothing was lost. The two records lost so far were at 2 ms and 20 ms per division, where
+  pairs come 105 ms and 827 ms apart and the host waits between them; that has not been run
+  again with the new lines yet.
+- "Since power-on" is not what those two figures are. The instrument had been switched off
+  and on since the morning (the records' ticks start again), and the link's counts and its
+  numbering of records went on from the morning's: 211 was CH1's last record then and 212
+  its first here, and the count stood at 435 after the first thirteen records. The link clears its state only when it does not find its own mark in it
+  (`state_check` in `link.c`), and the mark was still there. `scope` now says "in the link's
+  count". What else of the link's state outlives a restart like that one, and whether any of
+  it matters, has not been gone through.
