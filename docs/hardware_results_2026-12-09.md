@@ -1,4 +1,6 @@
-# The generator's amplitude set from the host, on the unit, 2026-12-09
+# On the unit, 2026-12-09: the amplitude set from the host, 1 Hz over USB, and a record that did not arrive
+
+## The generator's amplitude set from the host
 
 Same unit, with the image it had (`659a8978...eab1`; nothing was flashed) and
 `fnlink.py amplitude` of this repository at `2d75318`. The generator was playing a sine of
@@ -44,3 +46,64 @@ output, a clip or the meter.
 
 Not tried: any waveform but the sine, a start from a row or from a value being changed (in
 emulation only), and the amplitude with a load on the output.
+
+## 1 Hz asked for over USB plays 1 Hz
+
+`FREQ` at 1 Hz had been run in emulation only; on the unit it had been used from 20 Hz up,
+and the 1 Hz of 2026-12-02 was set with the instrument's keys. Files:
+[`sessions/2026-12-09_one_hertz_usb_records`](../sessions/2026-12-09_one_hertz_usb_records).
+
+`fnlink.py freq 1`, twice that morning, from 120 Hz and from 1000 Hz:
+
+```
+generator    1 Hz (it had 120): divider 59999, period 39, which a clock of 240 MHz makes 1 Hz
+```
+
+which is the divider halved and the period doubled, where stock's 119999 and 19 do not fit.
+
+The second time the generator was playing its triangle ("Sawtooth wave" at 50 %) at 3.0 V
+into a resistor of 330 Ω and a capacitor marked 100 µF, and a Brymen BM869s in DC volts
+across the capacitor was read through its cable at two paces, each reading with the host's
+clock. A constant and one sine fitted by least squares at each frequency from 0.95 to
+1.05 Hz in steps of 0.00001, as on 2026-12-02:
+
+| Log | Readings | Span | Best frequency | Variation it accounts for | The same at 2.2033 Hz |
+|---|---|---|---|---|---|
+| `one_hertz_usb_a.txt` | 120, 5.09 a second | 23.4 s | 0.99992 Hz | 99.81 % | 0.00 % |
+| `one_hertz_usb_b.txt` | 120, 2.55 a second | 46.6 s | 1.00004 Hz | 99.77 % | 0.04 % |
+
+The readings go from 0.6156 to 2.3866 V. The resistor and the capacitor were not measured
+that day, and what is fitted is the triangle after them, not a sine: the frequency is what
+this gives, not the output's level.
+
+A first pair of logs, in the first run, had the Brymen's leads off the output (they read
+-8 to +9 mV) and is not kept.
+
+## Oscilloscope records: one was copied and did not arrive
+
+On 2026-12-02 one record of CH1 was missing among 100 saved, and the command's output,
+which has each record's number, had not been kept. It was kept this time, twice
+(`records_100.txt`, `records_160.txt` of the same session).
+
+| | 100 records, 2 ms per division | 160 records, 20 ms per division |
+|---|---|---|
+| The signal | the generator's sine at 1 kHz | its triangle at 1 Hz, after the resistor and the capacitor |
+| Scales | CH1 5 V, CH2 10 mV per division (CH2 clipped) | 1 V per division on both |
+| CH1 | 50 records, numbers 1 to 50, every 104 to 105 ms | 80 records, numbers 131 to 211 **without 142**; every 820 to 842 ms, and 1677 ms from 141 to 143 |
+| CH2 | 50 records, numbers 1 to 50, every 104 to 106 ms | 80 records, numbers 131 to 210, every 820 to 842 ms |
+| The link's own count, `info` before and after | 0 and 100 records, 0 skipped | not read |
+
+- The link numbers a channel's records as it copies them from stock's buffer (`link.c`,
+  `link_fpga_tail`): a number advances only there. So CH1's record 142 was copied, and it is
+  not among the files. CH2's record 142, copied 2 ms after it by the times of the pairs
+  around, is.
+- Between the copy and the file there are two places where a record can go without a word.
+  The link sends a copied record unless the next of its channel is copied first, and here
+  the next came a whole period later (838 ms from CH2's 142 to its 143). The host tool
+  puts a record together from 20 reports and drops it if one does not arrive
+  (`ScopeAssembler`), and `scope` does not say that it did. Which of the two it was, or
+  whether it was something else, is not known from these logs.
+- It is the picture of 2026-12-02: there 49 records of CH1 against 51 of CH2, a gap of two
+  periods, and the link's count one above the files.
+- Once in 80 pairs here and once in 50 then; none in the 50 pairs of the first run. Both
+  times it is CH1's record, the first of its pair to be copied.

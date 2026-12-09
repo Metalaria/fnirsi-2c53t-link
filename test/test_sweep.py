@@ -4,6 +4,7 @@ no device is needed."""
 import argparse
 import io
 import math
+import re
 import sys
 import tempfile
 from contextlib import redirect_stdout
@@ -474,9 +475,14 @@ check("... and at each of the 15 frequencies the Brymen shows the frequency the 
       len(shown) == 15 and set(off) <= {0, -1} and [hz for hz, o in zip(shown, off) if o] == [76, 4116]
       and shown[2640]["text"] == "2.643" and shown[76]["text"] == "75.99" and shown[4116]["text"] == "4.123",
       str(sorted(zip(shown, off))))
-for name, rate in (("one_hertz_a.txt", 5.09), ("one_hertz_b.txt", 2.54)):
+USB1 = ROOT / "sessions" / "2026-12-09_one_hertz_usb_records"
+for folder, name, rate, step, near, leaves, what in (
+        (UNIT7, "one_hertz_a.txt", 5.09, 5, 0.0001, 0.002, "the generator set to 1 Hz with the keys, with --generator-1hz on the unit"),
+        (UNIT7, "one_hertz_b.txt", 2.54, 5, 0.0001, 0.002, "the generator set to 1 Hz with the keys, with --generator-1hz on the unit"),
+        (USB1, "one_hertz_usb_a.txt", 5.09, 1, 0.00009, 0.0025, "`fnlink.py freq 1` on the unit, a triangle after a resistor and a capacitor"),
+        (USB1, "one_hertz_usb_b.txt", 2.55, 1, 0.00009, 0.0025, "`fnlink.py freq 1` on the unit, a triangle after a resistor and a capacitor")):
     pts = []
-    for text in (UNIT7 / name).read_text().splitlines():
+    for text in (folder / name).read_text().splitlines():
         tick, rest = text.split(" s  ", 1)                                  # the host's clock, then the 24 bytes and their text
         pts.append((float(tick), bu86x.decode_packet(bytes.fromhex(rest[:71]))["main"]["value"]))
     mean = sum(v for _, v in pts) / len(pts)
@@ -491,11 +497,46 @@ for name, rate in (("one_hertz_a.txt", 5.09), ("one_hertz_b.txt", 2.54)):
         ys, yc = sum(a * b for a, b in zip(y, s1)), sum(a * b for a, b in zip(y, c1))
         a, b = (ys * cc - yc * sc) / (ss * cc - sc * sc), (yc * ss - ys * sc) / (ss * cc - sc * sc)
         return 1 - (a * ys + b * yc) / sum(v * v for v in y)
-    best = min(range(95000, 105001, 5), key=lambda k: left(k / 100000.0)) / 100000.0
-    check("the generator set to 1 Hz with the keys, with --generator-1hz on the unit: %s, 120 readings of the Brymen at %.2f a second, "
-          "has a sine within 0.0001 Hz of 1 Hz that leaves under 0.2 %% of the variation, and one of 2.2033 Hz leaves all of it" % (name, rate),
-          len(pts) == 120 and abs((len(pts) - 1) / (pts[-1][0] - pts[0][0]) - rate) < 0.01 and abs(best - 1.0) <= 0.0001
-          and left(best) < 0.002 and left(2.2033) > 0.99, "%.5f %.4f %.4f" % (best, left(best), left(2.2033)))
+    best = min(range(95000, 105001, step), key=lambda k: left(k / 100000.0)) / 100000.0
+    check("%s: %s, 120 readings of the Brymen at %.2f a second, has a sine within %.5f Hz of 1 Hz that leaves under %.2f %% of the "
+          "variation, and one of 2.2033 Hz leaves all of it" % (what, name, rate, near, leaves * 100),
+          len(pts) == 120 and abs((len(pts) - 1) / (pts[-1][0] - pts[0][0]) - rate) < 0.01 and abs(best - 1.0) <= near
+          and left(best) < leaves and left(2.2033) > 0.99, "%.5f %.4f %.4f" % (best, left(best), left(2.2033)))
+    if folder == USB1:
+        check("... its best frequency is %s Hz and its readings go from 0.6156 V to %s V"
+              % (("0.99992", "2.3865") if name.endswith("a.txt") else ("1.00004", "2.3866")),
+              "%.5f" % best == ("0.99992" if name.endswith("a.txt") else "1.00004")
+              and "%.4f %.4f" % (min(v for _, v in pts), max(v for _, v in pts))
+              == ("0.6156 2.3865" if name.endswith("a.txt") else "0.6156 2.3866"), "%.5f" % best)
+
+
+def record_numbers(name: str) -> dict:
+    """By channel, the (milliseconds, number) of each record in a kept output of `fnlink.py scope`."""
+    out = {1: [], 2: []}
+    for text in (USB1 / name).read_text().splitlines():
+        m = re.match(r"\s*(\d+)\.(\d{3}) s  CH(\d)  seq\s+(\d+) ", text)
+        out[int(m.group(3))].append((int(m.group(1)) * 1000 + int(m.group(2)), int(m.group(4))))
+    return out
+
+
+def gaps(rows: list) -> list:
+    return [b[0] - a[0] for a, b in zip(rows, rows[1:])]
+
+
+r = record_numbers("records_100.txt")
+check("the unit's 100 records at 2 ms per division: 50 of each channel, numbered 1 to 50 with none missing, every 104 to 106 ms",
+      all([n for _, n in r[ch]] == list(range(1, 51)) for ch in (1, 2))
+      and (min(gaps(r[1])), max(gaps(r[1])), min(gaps(r[2])), max(gaps(r[2]))) == (104, 105, 104, 106),
+      str((min(gaps(r[1])), max(gaps(r[1])), min(gaps(r[2])), max(gaps(r[2])))))
+r = record_numbers("records_160.txt")
+ch1, ch2 = [n for _, n in r[1]], [n for _, n in r[2]]
+check("the unit's 160 records at 20 ms per division: CH2 has 131 to 210 and CH1 131 to 211 without 142, eighty each",
+      ch2 == list(range(131, 211)) and ch1 == [n for n in range(131, 212) if n != 142], "%d %d" % (len(ch1), len(ch2)))
+long = [(g, a[1], b[1]) for g, a, b in zip(gaps(r[1]), r[1], r[1][1:]) if g > 842]
+check("... every interval of either channel is 820 to 842 ms but the one from CH1's 141 to its 143, 1677 ms; CH2's 141 to 142 "
+      "and 142 to 143 are 839 and 838 ms",
+      long == [(1677, 141, 143)] and min(gaps(r[1]) + gaps(r[2])) == 820 and max(gaps(r[2])) == 842
+      and [g for g, a in zip(gaps(r[2]), r[2]) if a[1] in (141, 142)] == [839, 838], str(long))
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
