@@ -1,0 +1,107 @@
+# 2026-12-09, `fnlink.py amplitude` on the unit; the generator's clips on a Brymen BM869s in DC volts.
+# Lines starting with "#" are notes.
+
+$ fnlink.py info | grep "^system mode"
+system mode  3 (signal generator)
+$ fnlink.py amplitude; fnlink.py status | grep "^generator"; bu86x.py read --count 3
+amplitude    3.0 V
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+    0.223 s  00 11 10 a0 7d be 7e 7e 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5066 V DC
+    0.619 s  00 11 10 a0 7d be 7e 7e 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5066 V DC
+    1.016 s  00 11 10 a0 7d be 7e 7e 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5066 V DC
+$ fnlink.py amplitude 2.0; sleep 2; bu86x.py read --count 3
+amplitude    3.0 V, to be 2.0 V
+keys         16 of the instrument's own: ok down ok down down down down down down down down down down ok up menu
+amplitude    2.0 V
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 2.0 V, byte0 1   raw 01000000780000003214
+    0.052 s  00 11 10 a0 bf be fc f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.0093 V DC
+    0.449 s  00 11 10 a0 bf be fc da 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.0092 V DC
+    0.843 s  00 11 10 a0 bf be fc da 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.0092 V DC
+$ fnlink.py amplitude 0.1; sleep 2; bu86x.py read --count 3
+amplitude    2.0 V, to be 0.1 V
+keys         25 of the instrument's own: ok down ok down down down down down down down down down down down down down down down down down down down ok up menu
+amplitude    0.1 V
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 0.1 V, byte0 1   raw 01000000780000003201
+    0.037 s  00 11 10 be bf 7e e4 f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  0.0643 V DC
+    0.416 s  00 11 10 be bf 7e e4 f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  0.0643 V DC
+    0.814 s  00 11 10 be bf 7e e4 f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  0.0643 V DC
+$ fnlink.py amplitude 1.5; sleep 2; bu86x.py read --count 3
+amplitude    0.1 V, to be 1.5 V
+keys         20 of the instrument's own: ok down ok up up up up up up up up up up up up up up ok up menu
+amplitude    1.5 V
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 1.5 V, byte0 1   raw 0100000078000000320f
+    0.185 s  00 11 10 be a9 7e be 7c 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  0.7605 V DC
+    0.581 s  00 11 10 be a9 7e be 7c 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  0.7605 V DC
+    0.958 s  00 11 10 be a9 7e be 7c 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  0.7605 V DC
+$ fnlink.py amplitude 3.0; sleep 2; bu86x.py read --count 3; fnlink.py amplitude 3.0
+amplitude    1.5 V, to be 3.0 V
+keys         21 of the instrument's own: ok down ok up up up up up up up up up up up up up up up ok up menu
+amplitude    3.0 V
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+    0.126 s  00 11 10 a0 a1 a0 da 7e 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.1126 V DC
+    0.509 s  00 11 10 a0 db fc a0 7c 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.2915 V DC
+    0.912 s  00 11 10 a0 db 7c da a8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.2527 V DC
+amplitude    3.0 V, to be 3.0 V
+keys         none: it is that already
+$ fnlink.py amplitude 3.1; fnlink.py amplitude 0.25; fnlink.py press meter | grep -E "^(result|mode)"; fnlink.py amplitude 2.0; fnlink.py press | grep "^sent"
+error: the amplitude is 0.1 to 3.0 V in steps of 0.1 V. Nothing was sent
+error: the amplitude is 0.1 to 3.0 V in steps of 0.1 V. Nothing was sent
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 3
+error: mode 1 (multimeter): the amplitude is the signal generator's (`press generator` goes there). Nothing was sent
+sent         83 since power-on
+
+# ---- later the same morning, the same wiring
+$ fnlink.py info | grep "^system mode"; fnlink.py amplitude; bu86x.py read --count 8
+system mode  1 (multimeter)
+amplitude    3.0 V
+    0.069 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    0.465 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    0.860 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    1.256 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    1.633 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    2.029 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    2.425 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    2.820 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+$ fnlink.py info | grep "^system mode"
+system mode  1 (multimeter)
+$ fnlink.py press generator | grep -E "^(result|mode)"
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 1
+$ fnlink.py amplitude 1.5; sleep 3; bu86x.py read --count 3; fnlink.py amplitude 3.0; bu86x.py read --count 25
+amplitude    3.0 V, to be 1.5 V
+keys         21 of the instrument's own: ok down ok down down down down down down down down down down down down down down down ok up menu
+amplitude    1.5 V
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 1.5 V, byte0 1   raw 0100000078000000320f
+    0.116 s  00 11 10 be a9 7e be a0 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  0.7601 V DC
+    0.514 s  00 11 10 be a9 7e be a0 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  0.7601 V DC
+    0.911 s  00 11 10 be a9 7e be a0 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  0.7601 V DC
+amplitude    1.5 V, to be 3.0 V
+keys         21 of the instrument's own: ok down ok up up up up up up up up up up up up up up up ok up menu
+amplitude    3.0 V
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+    0.218 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    0.595 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    0.992 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    1.387 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    1.783 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    2.181 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    2.577 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    2.954 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    3.350 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    3.746 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    4.143 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    4.538 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    4.934 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    5.309 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    5.706 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    6.102 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    6.499 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    6.895 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    7.290 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    7.688 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    8.065 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    8.462 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    8.859 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    9.255 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
+    9.650 s  00 11 10 a0 7d be 7c f8 01 00 00 00 00 00 00 00 86 86 86 86 00 00 00 00  1.5053 V DC
