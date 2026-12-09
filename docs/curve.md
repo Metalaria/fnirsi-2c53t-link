@@ -44,6 +44,12 @@ the one line through all the samples, more than a count, and more than 20 mV at 
 of the 71 seen eight times or more; the line leaves 33 mV rms. Whether that is the
 converter or what stock does to its samples before the record is not established.
 
+(2026-12-09: that sine has the hundred steps of the generator's table, which fill the
+levels unequally by themselves. With a ramp that has none, `fnlink.py levels` finds the
+levels unequal all the same, from 0.28 to 2.53 of the width of the ones around, in a
+pattern of each channel's own:
+[`hardware_results_2026-12-09.md`](hardware_results_2026-12-09.md).)
+
 That is why `--base` is taken level by level and not as a line. With the LED below, in the
 twelve points under 0.46 V, where it does not conduct:
 

@@ -590,7 +590,7 @@ def read_scope_record(path) -> dict:
     channel = 1 if "_ch2_" in Path(path).name else 0
     ch = settings["channels"][channel]
     volts = [(m - ch["zero"]) / COUNTS_PER_DIV * ch["volts_per_div"] for m in data[1:]]     # sample 0 is a filler
-    return {"settings": settings, "channel": channel, "volts": volts,
+    return {"settings": settings, "channel": channel, "volts": volts, "levels": bytes(data[1:]),
             "clipped": min(data[1:]) <= 5 or max(data[1:]) >= 244}
 
 
@@ -1083,6 +1083,122 @@ def cmd_curve(args) -> int:
     return 0
 
 
+# How many levels on each side the ramp's own density is averaged over. The patterns seen on the unit repeat
+# every 4, 15 and 21 or 22 levels (2026-12-09), so 23 levels hold one of the longest.
+LEVELS_HALF = 11
+LEVELS_EDGE = 3                     # levels left out at each end beyond that: the ramp turns round there
+LEVELS_JUMP, LEVELS_JUMPS_MAX = 3, 0.01     # a sample this many levels from the one before is not a slow ramp's
+
+
+def level_table(records) -> dict:
+    """How wide each level of a channel is, from records of a slow, smooth ramp of that channel.
+
+    A ramp spends in a level a time in proportion to the level's width. The ramp's own density, which is
+    not flat (it slows where it turns), is taken as the counts averaged over LEVELS_HALF levels on each
+    side, and a level's width is its count over that: 1.0 for a level as wide as the ones around it. The
+    widths add up to where each level's centre is, and a straight line through those against the levels'
+    numbers leaves "off": how far, in levels, a centre is from an even scale. {level: (samples, width, off)}
+    for the levels that have the whole window inside the span, the ends left out."""
+    counts = Counter()
+    for r in records:
+        counts.update(r["levels"])
+    if not counts:
+        raise LinkError("no records")
+    low, high = min(counts), max(counts)
+    levels = list(range(low, high + 1))
+    n = [counts.get(k, 0) for k in levels]
+    first, last = LEVELS_HALF + LEVELS_EDGE, len(levels) - LEVELS_HALF - LEVELS_EDGE - 1
+    if last - first < 2 * LEVELS_HALF:
+        raise LinkError("the records cover %d levels (%d to %d) and it takes %d: a ramp over more of the screen" % (
+            len(levels), low, high, 4 * LEVELS_HALF + 2 * LEVELS_EDGE + 1))
+    width = {}
+    for i in range(first, last + 1):
+        width[levels[i]] = n[i] * (2 * LEVELS_HALF + 1) / sum(n[i - LEVELS_HALF:i + LEVELS_HALF + 1])
+    centre, at = {}, 0.0
+    for k in sorted(width):
+        centre[k] = at + width[k] / 2
+        at += width[k]
+    ks = sorted(centre)
+    mk, mc = sum(ks) / len(ks), sum(centre.values()) / len(ks)
+    slope = sum((k - mk) * (centre[k] - mc) for k in ks) / sum((k - mk) ** 2 for k in ks)
+    return {k: (counts[k], width[k], (centre[k] - mc) / slope - (k - mk)) for k in ks}
+
+
+def levels_between(pairs, tables=None) -> tuple:
+    """(rms in levels, samples) of what one straight line through CH1 leaves of CH2, sample by sample, in
+    these pairs; with tables (CH1's, CH2's) each level first moved by its "off". Only samples on levels both
+    tables have are taken."""
+    xs, ys = [], []
+    for one, two in pairs:
+        for a, b in zip(one["levels"], two["levels"]):
+            if tables is None or (a in tables[0] and b in tables[1]):
+                xs.append(a + (tables[0][a][2] if tables else 0.0))
+                ys.append(b + (tables[1][b][2] if tables else 0.0))
+    if len(xs) < 3:
+        return 0.0, len(xs)
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
+    return math.sqrt(sum((y - my - slope * (x - mx)) ** 2 for x, y in zip(xs, ys)) / len(xs)), len(xs)
+
+
+def cmd_levels(args) -> int:
+    """How wide each level of the records is: `scope` records of a slow, smooth ramp on the channels."""
+    names = sorted((n for n in Path(args.folder).glob("scope_*_ch?_t*") if n.suffix in (".bin", ".hex")),
+                   key=lambda n: (int(n.stem.rsplit("_t", 1)[1]), n.name))
+    records = [read_scope_record(n) for n in names]
+    if not records:
+        raise LinkError("no records saved by `scope` in %s" % args.folder)
+    s = records[0]["settings"]
+    by = [[r for r in records if r["channel"] == ch] for ch in (0, 1)]
+    print("records      %d of CH1 and %d of CH2 in %s, %s a sample" % (len(by[0]), len(by[1]), args.folder, _eng(s["sample_period"], "s")))
+    rows, tables = [], [None, None]
+    for ch in (0, 1):
+        if not by[ch]:
+            continue
+        total = sum(len(r["levels"]) for r in by[ch])
+        jumps = sum(1 for r in by[ch] for a, b in zip(r["levels"], r["levels"][1:]) if abs(a - b) > LEVELS_JUMP)
+        if jumps > LEVELS_JUMPS_MAX * total:
+            raise LinkError("CH%d moves more than %d levels from one sample to the next in %.1f %% of them: this takes a slow, "
+                            "smooth ramp (a triangle of a few hertz after a resistor and a capacitor), not a signal with steps" % (
+                                ch + 1, LEVELS_JUMP, 100.0 * jumps / total))
+        table = tables[ch] = level_table(by[ch])
+        count = by[ch][0]["settings"]["channels"][ch]["volts_per_div"] / COUNTS_PER_DIV
+        ks = sorted(table)
+        widths, offs = [table[k][1] for k in ks], [table[k][2] for k in ks]
+        rms = math.sqrt(sum(v * v for v in offs) / len(offs))
+        print("CH%d          %d samples at %s per division; levels %d to %d measured, the %d at each end of what the ramp covers left out" % (
+            ch + 1, total, _eng(count * COUNTS_PER_DIV, "V"), ks[0], ks[-1], LEVELS_HALF + LEVELS_EDGE))
+        print("  widths     %.2f to %.2f of the levels around; %d of the %d under 0.70 and %d over 1.50" % (
+            min(widths), max(widths), sum(1 for w in widths if w < 0.7), len(ks), sum(1 for w in widths if w > 1.5)))
+        print("  centres    as far as %.2f levels (%s) from an even scale, %.2f rms (%s)" % (
+            max(abs(v) for v in offs), _eng(max(abs(v) for v in offs) * count, "V"), rms, _eng(rms * count, "V")))
+        if len(by[ch]) >= 4:
+            a, b = level_table(by[ch][0::2]), level_table(by[ch][1::2])
+            both = sorted(set(a) & set(b))
+            print("  repeat     every other record against the rest: the centres differ by %.2f levels rms, %.2f at most" % (
+                math.sqrt(sum((a[k][2] - b[k][2]) ** 2 for k in both) / len(both)), max(abs(a[k][2] - b[k][2]) for k in both)))
+        rows += [(ch + 1, k) + table[k] for k in ks]
+    pairs = record_pairs(args.folder)
+    if len(pairs) >= 4:
+        made = (level_table([p[0] for p in pairs[0::2]]), level_table([p[1] for p in pairs[0::2]]))
+        count = pairs[0][1]["settings"]["channels"][1]["volts_per_div"] / COUNTS_PER_DIV
+        # the same samples both ways: those on levels both tables have
+        kept = [({"levels": bytes(a for a, b in zip(o["levels"], w["levels"]) if a in made[0] and b in made[1])},
+                 {"levels": bytes(b for a, b in zip(o["levels"], w["levels"]) if a in made[0] and b in made[1])}) for o, w in pairs[1::2]]
+        plain, n = levels_between(kept)
+        moved, n = levels_between(kept, made)
+        print("together     CH2 against one line through CH1, sample by sample in every other pair (%d samples): %.3f levels rms (%s) "
+              "as recorded, %.3f (%s) with each level moved to its centre by the tables of the other pairs" % (
+                  n, plain, _eng(plain * count, "V"), moved, _eng(moved * count, "V")))
+    if args.csv:
+        with open(args.csv, "w") as out:
+            out.write("channel,level,samples,width,off_levels\n")
+            for ch, k, samples, width, off in rows:
+                out.write("%d,%d,%d,%.4f,%.4f\n" % (ch, k, samples, width, off))
+        print("csv          %d levels written to %s" % (len(rows), args.csv))
+    return 0
+
+
 def cmd_response(args) -> int:
     """CH2 over CH1 at each tone of a multitone, from a folder of records saved by `scope`."""
     orders = sorted({int(x) for x in args.orders.split(",")})
@@ -1464,28 +1580,70 @@ class Link:
 
 
 class ScopeAssembler:
-    """Rebuilds 1024-sample records from header + data events; drops incomplete ones."""
+    """Rebuilds 1024-sample records from header + data events. A record of which a report is missing is not
+    given, and what did arrive of it is kept for `lost`."""
 
     def __init__(self):
         self.partial = {}
+        self.turns = {}         # channel: (the last 8-bit number seen, how many times the numbers have gone round)
+        self.pieces = {}        # (channel, number counted on past 255): what arrived of a record not completed
+        self.done = {}          # channel: the numbers of the records given, counted on past 255
+
+    def _number(self, ch: int, seq: int) -> int:
+        """The record's 8-bit number counted on past 255: records of a channel arrive in order."""
+        last, turns = self.turns.get(ch, (seq, 0))
+        if seq < last - 128:
+            turns += 1
+        elif seq > last + 128:                          # a straggler from before the numbers went round
+            return (turns - 1) * 256 + seq
+        self.turns[ch] = (seq, turns)
+        return turns * 256 + seq
 
     def feed(self, rs: bytes):
         ch, seq = rs[2], rs[1]
+        key = (ch, self._number(ch, seq))
         if rs[0] == EVT_SCOPE_HEADER:
             self.partial[ch] = {"channel": ch, "seq": seq, "tick": struct.unpack_from("<I", rs, 4)[0],
                                 "state": rs[8:8 + rs[3]], "data": bytearray()}
+            self.pieces[key] = {"header": True, "bytes": 0, "first": None, "hole": None}
             return None
         rec = self.partial.get(ch)
         off = struct.unpack_from("<I", rs, 4)[0]
+        piece = self.pieces.setdefault(key, {"header": False, "bytes": 0, "first": off, "hole": None})
+        piece["bytes"] += rs[3]
         if rec is None or rec["seq"] != seq or off != len(rec["data"]):
+            if rec is not None and rec["seq"] == seq and piece["hole"] is None:
+                piece["hole"] = len(rec["data"])        # the report that should have come here did not
             self.partial.pop(ch, None)                  # lost a report: wait for the next header
             return None
         rec["data"] += rs[8:8 + rs[3]]
         if len(rec["data"]) < SCOPE_RECORD_LEN:
             return None
         del self.partial[ch]
+        del self.pieces[key]
+        self.done.setdefault(ch, []).append(key[1])
         rec["data"] = bytes(rec["data"])
         return rec
+
+    def lost(self) -> list:
+        """One line for each record that is missing between the first and the last given of its channel: its
+        number, as the records' lines have it, and what arrived of it."""
+        out = []
+        for ch in sorted(self.done):
+            numbers = self.done[ch]
+            for n in sorted(set(range(numbers[0], numbers[-1] + 1)) - set(numbers)):
+                piece = self.pieces.get((ch, n))
+                if piece is None:
+                    what = "none of its reports arrived"
+                elif piece["header"]:
+                    what = "its header and %d of its %d bytes arrived%s" % (
+                        piece["bytes"], SCOPE_RECORD_LEN,
+                        "" if piece["hole"] is None else "; the report at byte %d did not" % piece["hole"])
+                else:
+                    what = "%d of its %d bytes arrived, from byte %d on, without its header" % (
+                        piece["bytes"], SCOPE_RECORD_LEN, piece["first"])
+                out.append("CH%d %d: %s" % (ch + 1, n & 0xFF, what))
+        return out
 
 
 def _progress(done: int, total: int) -> None:
@@ -3440,8 +3598,9 @@ def cmd_scope(link: Link, args) -> int:
     """Save oscilloscope records as raw files: 56 bytes of scope state, then 1024 samples."""
     args.outdir.mkdir(parents=True, exist_ok=True)
     asm = ScopeAssembler()
+    before = link.info()
     link.stream(STREAM_SCOPE)
-    count = 0
+    count, saved = 0, [0, 0]
     try:
         for rs in link.events(args.timeout):
             if rs[0] not in (EVT_SCOPE_HEADER, EVT_SCOPE_DATA):
@@ -3463,12 +3622,26 @@ def cmd_scope(link: Link, args) -> int:
             print("%9.3f s  CH%d  seq %3d  min %3d  max %3d  %s  -> %s" % (
                 rec["tick"] / 1000.0, rec["channel"] + 1, rec["seq"], min(d[1:]), max(d[1:]), summary, name.name))
             count += 1
+            saved[rec["channel"]] += 1
             if args.count and count >= args.count:
                 break
     except KeyboardInterrupt:
         pass
     finally:
         link.stream(0)
+    # What the instrument copied against what is in the files. A record is numbered by the link as it copies
+    # it, so a number missing among the files is a record that was copied and did not get here whole.
+    after = link.info()
+    print("saved        %d records: %d of CH1, %d of CH2" % (count, saved[0], saved[1]))
+    if "scope_records" in before and "scope_records" in after:
+        print("link         %d copied and %d skipped while this ran (%d and %d since power-on); it can copy one or two after the last saved"
+              % (after["scope_records"] - before["scope_records"], after["scope_skipped"] - before["scope_skipped"],
+                 after["scope_records"], after["scope_skipped"]))
+    lost = asm.lost()
+    for line in lost:
+        print("lost         %s" % line)
+    if not lost:
+        print("lost         none between the first and the last record of each channel")
     return 0 if count else 1
 
 
@@ -3544,6 +3717,10 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("--base", type=Path, help="records of the same signal on both channels, to put CH2 on CH1's scale")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write the points: volts, amperes, samples")
     p.set_defaults(fn=cmd_curve, offline=True)
+    p = sub.add_parser("levels", help="how wide each level of the records is, from records saved by `scope` of a slow smooth ramp (no device needed)")
+    p.add_argument("folder", type=Path, help="records of a triangle of a few hertz after a resistor and a capacitor, on one channel or both")
+    p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: channel, level, samples, width, how far its centre is from an even scale")
+    p.set_defaults(fn=cmd_levels, offline=True)
     p = sub.add_parser("steps", help="the levels of a log of `meter` taken while the source steps, the 2C53T against the second meter at each (no device needed)")
     p.add_argument("log", type=Path, metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: seconds, unit, both meters' means in SI")
