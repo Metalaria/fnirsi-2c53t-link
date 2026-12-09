@@ -8,6 +8,7 @@ channels, trigger Auto. Written up in
 | File | What it is |
 |---|---|
 | `records_1000.txt` | the output of `fnlink.py scope DIR --count 1000`: a line for each record saved, then the closing lines, twelve of them for records that did not arrive whole |
+| `records_1000_thread.txt` | the same a quarter of an hour later with the tool at `59f7b98`, which reads the reports in a thread of its own: none lost |
 
 The records themselves are not kept.
 
