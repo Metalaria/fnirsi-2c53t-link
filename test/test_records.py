@@ -128,39 +128,41 @@ check("scope: a record of which nothing arrives is named by the number missing b
 
 
 class SmallQueue:
-    """A transport that, as hidapi does, keeps only the last 30 reports nobody has read: the instrument puts
-    one in every millisecond of a burst whether or not anyone reads."""
+    """A transport that, as hidapi does, keeps only the last 30 reports nobody has read. The instrument's
+    clock is the reader's own: a report arrives for each one read, and `away(ms)` is the reader not reading
+    for that long while a report arrives every millisecond. So what is lost does not depend on how long a
+    sleep takes on the machine that runs this."""
 
     def __init__(self, sending: list, keep: int = 30):
         self.pending, self.kept, self.keep, self.lock, self.dropped = list(sending), [], keep, threading.Lock(), 0
-        self.feeder = threading.Thread(target=self._feed, daemon=True)
-        self.feeder.start()
 
-    def _feed(self) -> None:
-        for r in self.pending:
-            time.sleep(0.0005)
+    def read(self, timeout_ms):
+        with self.lock:
+            if self.kept:
+                return self.kept.pop(0)
+            if self.pending:
+                return self.pending.pop(0)
+        time.sleep(0.0002)
+        return None
+
+    def away(self, ms: int, someone_reads: bool = False) -> None:
+        for _ in range(ms):
             with self.lock:
-                self.kept.append(r)
+                if not self.pending:
+                    return
+                self.kept.append(self.pending.pop(0))
                 if len(self.kept) > self.keep:
                     self.kept.pop(0)
                     self.dropped += 1
-
-    def read(self, timeout_ms):
-        deadline = time.monotonic() + timeout_ms / 1000.0
-        while True:
-            with self.lock:
-                if self.kept:
-                    return self.kept.pop(0)
-            if time.monotonic() > deadline:
-                return None
-            time.sleep(0.0002)
+            if someone_reads:
+                time.sleep(0.001)                       # the thread that reads has this long to take it
 
     def write(self, report) -> None:
         pass
 
 
-def slow_reader(transport, records: int) -> tuple:
-    """Assemble records from a transport while taking 30 ms over each, as a slow save would."""
+def slow_reader(transport, queue: SmallQueue, records: int) -> tuple:
+    """Assemble records from a transport, not reading for 40 ms after each from the third on, as a slow save would."""
     asm, got = fnlink.ScopeAssembler(), 0
     while got < records:
         rs = transport.read(300)
@@ -168,18 +170,21 @@ def slow_reader(transport, records: int) -> tuple:
             break
         if asm.feed(rs) is not None:
             got += 1
-            time.sleep(0.03)
+            if got >= 3:
+                queue.away(40, someone_reads=transport is not queue)
     return got, asm.lost()
 
 
 burst = [r for n in range(1, 9) for c in (0, 1) for r in reports(c, n)]
 bare = SmallQueue(burst)
-got, lost = slow_reader(bare, 16)
-check("drain: without it, a reader that takes 30 ms over each record loses records to a queue of 30, as on the unit",
-      got < 16 and bare.dropped > 0 and len(lost) >= 1, "%d %d %s" % (got, bare.dropped, lost[:2]))
+got, lost = slow_reader(bare, bare, 16)
+check("drain: without it, a reader away for 40 ms after each record gets 10 of 16 from a queue of 30, which drops 60 reports: "
+      "the header and nine reports of six records, the kind of loss seen on the unit",
+      (got, bare.dropped) == (10, 60) and len(lost) == 6 and all("from byte 504 on, without its header" in l for l in lost),
+      "%d %d %s" % (got, bare.dropped, lost[:2]))
 small = SmallQueue(burst)
 drain = fnlink.Drain(small)
-got, lost = slow_reader(drain, 16)
+got, lost = slow_reader(drain, small, 16)
 back = drain.close()
 check("drain: with it, the same reader gets all sixteen, the queue of 30 never dropped one, and the transport comes back",
       got == 16 and lost == [] and small.dropped == 0 and back is small and drain.most >= 1, "%d %d %s" % (got, small.dropped, lost[:2]))
@@ -440,6 +445,15 @@ check("... at nine moments: 9.7, 11.6, 15.7, 16.3, 20.2, 20.8, 20.9, 21.2 and 33
       str(["%.2f" % x for x in at]))
 gap1 = sorted(b[0] - a[0] for a, b in zip(rows[1], rows[1][1:]))
 check("... a pair of records every 86 ms, the median", gap1[len(gap1) // 2] == 86)
+
+rows, closing = listing(ROOT / "sessions" / "2026-12-09_lost_records" / "records_1000_thread.txt")
+check("the same on the unit with the reports read in a thread: 500 records of each channel, the link having copied 1000, none lost; "
+      "4 ms the slowest record to save and print, and 29 reports the most that waited",
+      closing == ["saved        1000 records: 500 of CH1, 500 of CH2",
+                  "link         1000 copied and 0 skipped while this ran (3049 and 223 in the link's count); it can copy one or two after the last saved",
+                  "host         saving and printing a record took 4 ms at most; 29 reports waited at most for the main loop",
+                  "lost         none between the first and the last record of each channel"]
+      and all({(b[1] - a[1]) % 256 for a, b in zip(rows[ch], rows[ch][1:])} == {1} for ch in (1, 2)), str(closing))
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

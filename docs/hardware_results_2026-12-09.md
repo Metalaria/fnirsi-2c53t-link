@@ -250,8 +250,14 @@ and twelve lines of records lost, at nine moments of the 43.5 s:
   (`Drain`), and the loop that saves and prints takes them from there. Its closing lines
   gain one: the longest a record took to save and print, and the most reports that waited
   for that loop. With a stand-in for hidapi's queue that keeps 30, a reader that takes
-  30 ms over each record loses records without the thread and none with it
-  (`test/test_records.py`). On the unit it has not run yet.
+  40 ms over each record loses 6 records of 16 without the thread and none with it
+  (`test/test_records.py`).
+- On the unit, a quarter of an hour later, the same 1000 records with the thread
+  (`records_1000_thread.txt`): 500 of each channel, the link having copied 1000 and
+  skipped none, and none lost. Its new line says that the slowest record took 4 ms to save
+  and print and that 29 reports waited at most for the loop. So the loop was once away
+  for some 29 ms with nothing of its own that takes that long: it is not the saving that
+  keeps it, and what does is still not known. One run.
 - At 50 µs per division nothing had been lost in 600: there the reports come one after
   another without a pause and the reader is never idle when a burst starts. That fits,
   and is not more than that.
