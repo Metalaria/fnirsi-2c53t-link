@@ -101,9 +101,59 @@ which has each record's number, had not been kept. It was kept this time, twice
   The link sends a copied record unless the next of its channel is copied first, and here
   the next came a whole period later (838 ms from CH2's 142 to its 143). The host tool
   puts a record together from 20 reports and drops it if one does not arrive
-  (`ScopeAssembler`), and `scope` does not say that it did. Which of the two it was, or
+  (`ScopeAssembler`), and `scope` did not say that it did. Which of the two it was, or
   whether it was something else, is not known from these logs.
 - It is the picture of 2026-12-02: there 49 records of CH1 against 51 of CH2, a gap of two
   periods, and the link's count one above the files.
 - Once in 80 pairs here and once in 50 then; none in the 50 pairs of the first run. Both
   times it is CH1's record, the first of its pair to be copied.
+
+Since then `scope` ends with what it knows of this: how many records it saved of each
+channel, how many the link copied and skipped meanwhile (`info`, before and after), and a
+line for each number missing between the first and the last of its channel, with what
+arrived of that record: nothing, its header and so many bytes with the report that did not
+come, or bytes without their header. In emulation and with the instrument stood in for
+(`test/test_records.py`); it has not yet seen a record go missing on the unit.
+
+## The records' levels are not equally wide, with a smooth ramp too
+
+[`docs/curve.md`](curve.md) had found on 2026-12-01 that a sine falls on the 75 levels it
+crosses very unequally, and left open why. That sine came from the generator's table of 100
+steps, and a signal that waits on fifty voltages fills the levels unequally by itself. So the
+second capture above was taken for this: the generator's triangle at 1 Hz after a resistor
+and a capacitor, which is a ramp without steps, on both channels at once, 160 records
+([`sessions/2026-12-09_levels`](../sessions/2026-12-09_levels/README.md)). In it a sample is
+more than three levels from the one before in 0.03 % of CH1's samples and 0.07 % of CH2's.
+
+A ramp spends in a level a time in proportion to the level's width. `fnlink.py levels`
+takes each level's count over the mean of the 23 around it:
+
+| | CH1 | CH2 |
+|---|---|---|
+| Samples, at 1 V per division | 81840 | 81840 |
+| Levels measured (14 left out at each end of what the ramp covers) | 190 to 230 | 99 to 141 |
+| Width of a level, against the ones around it | 0.33 to 2.53 | 0.28 to 2.03 |
+| Under 0.70 | 12 of the 41: 191, 194, 198, 203, 206, 210, 214, 217, 221, 224, 225, 229 | 5 of the 43: 101, 117, 118, 131, 141 |
+| Over 1.50 | 195 and 216 | 99, 114 and 129 |
+| A level's centre, from where an even scale would have it | up to 0.72 levels (28.9 mV), 0.32 rms (12.9 mV) | up to 0.87 levels (34.8 mV), 0.32 rms (12.7 mV) |
+| The same from every other record, against the rest | 0.12 levels rms apart, 0.20 at most | 0.08 rms, 0.18 at most |
+
+- So the levels are unequal with nothing in the signal to make them so, and each channel has
+  its own pattern, which repeats: in CH1 a narrow level every 3 to 5 (once two together)
+  and its two wide ones 21 apart; in CH2 a wide one every 15.
+- Stock applies its calibration to the samples in place before the link copies them
+  ([`stock_v120_notes.md`](stock_v120_notes.md), "Oscilloscope"). Whether that is what makes
+  the levels unequal has not been shown: the arithmetic of that routine has not been set
+  beside these widths.
+- What it costs. With both probes on one point, CH2 against one straight line through CH1,
+  sample by sample in every other pair of records, leaves 0.874 levels rms (34.9 mV). With
+  each level moved to its centre by tables made from the other pairs, 0.771 (30.8 mV). Two
+  even scales with no noise would leave 0.408. So most of what the two channels differ by
+  from sample to sample is the size of a level and noise: taking the unevenness out lowers
+  it by 12 %.
+- For that reason the tools do not correct for it. `curve --base` already takes each level
+  of CH1 by itself, which is what its 43.8 µA against 1.0 µA of 2026-12-01 shows; `response`
+  fits tones over a thousand samples. `levels --csv` writes the table for anyone who wants
+  it.
+- One range, one position of each trace, one day. Whether the pattern stays on the same
+  levels when the trace is moved or the range changed has not been looked at.

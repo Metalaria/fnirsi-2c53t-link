@@ -686,10 +686,11 @@ checks fail.
 generator on the scope)
 and compares them with what the instrument showed. `test/test_bu86x.py`,
 `test/test_response.py`, `test/test_pairs.py`, `test/test_steps.py`, `test/test_sweep.py`,
-`test/test_inputs.py`, `test/test_curve.py`, `test/test_junction.py` and `test/test_current_check.py`
-are of the same kind, for the second
-multimeter's packets and its logs beside the 2C53T's, for `response` and its captures, and
-for `pairs`, `steps`, `sweep`, `curve` and `current-check`.
+`test/test_inputs.py`, `test/test_curve.py`, `test/test_junction.py`, `test/test_current_check.py`
+and `test/test_records.py` are of the same kind, for the second
+multimeter's packets and its logs beside the 2C53T's, for `response` and its captures,
+for `pairs`, `steps`, `sweep`, `curve` and `current-check`, and for what `scope` says of a
+record that did not arrive and `levels`.
 
 `test/usbemu.py` runs the image's real code in Unicorn against register-level models of the
 USB device peripheral, USART2 and SPI3, with a minimal USB host:
@@ -747,7 +748,8 @@ python fnlink.py press output                    # --key-panels, in the generato
 python fnlink.py press --code 14                 # a key by stock's code, with no help from the tool: to see the image refuse
 python fnlink.py sweep frequency --second-meter --out f.txt   # patch 7: one sine at 15 frequencies from 20 Hz to 10 kHz
 python fnlink.py sweep-read dc.txt --csv dc.csv  # what such a log says, again (no device)
-python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples
+python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples; at its end, the link's count and any record that did not arrive
+python fnlink.py levels captures/                # how wide each level of the records is, from a slow smooth ramp on the channels (no device)
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
 python fnlink.py curve captures/ --ohms 995.9    # current against voltage of a part behind a resistor, from both channels (no device)
 python fnlink.py junction part.txt --ohms 995.9  # the same from a `sweep dc` log with a second meter on the part, and the junction that fits (no device)

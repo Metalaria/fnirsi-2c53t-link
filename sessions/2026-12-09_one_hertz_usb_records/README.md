@@ -15,9 +15,9 @@ generator's black clip, its negative lead on that side. Neither part was measure
 | `one_hertz_usb_a.txt`, `one_hertz_usb_b.txt` | second run, after `fnlink.py freq 1`: a Brymen BM869s in DC volts across the capacitor, through two crocodile leads, read with `second_meter/bu86x.py read --count 120` at two paces; the generator on its third waveform, "Sawtooth wave" at 50 %, a triangle, at 3.0 V |
 | `records_160.txt` | second run, right after: the output of `fnlink.py scope DIR --count 160` with both probes asked for across the capacitor; 20 ms and 1 V per division on both channels |
 
-Not kept: the records themselves (they are stock's buffers, `*.bin`, which this repository
-does not take; those of the second run are for a look at the channels' levels that is not
-written up yet); the two logs of the Brymen from the first run, in which its leads were not
+The records of the second run are in [`../2026-12-09_levels`](../2026-12-09_levels/README.md),
+as text. Not kept: the records of the first run (they are stock's buffers, `*.bin`, which
+this repository does not take); the two logs of the Brymen from the first run, in which its leads were not
 on the output (they read -8 to +9 mV); and the records of a capture of the triangle in the
 first run, taken at the scales of `records_100.txt`.
 
