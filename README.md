@@ -20,7 +20,7 @@ that can stream what it measures.
 | The link kept on the screen where the mode is chosen, for a host that asks (patch 7) | yes |
 | The same with one of the oscilloscope's panels or its menu up (mode 9, patch 8) | yes: CH1, CH2, TRIGGER, PRM and MENU |
 | The same in mode 5 (patch 7), which one key handler stores over the oscilloscope's | in emulation; no key has shown that mode on the unit |
-| Generator's frequency (patch 7): `FREQ`, 1 to 50000 Hz, with the timer programmed as stock's own keys do | yes: at 400 Hz and at fifteen frequencies from 20 Hz to 10 kHz, each as a second meter measured it |
+| Generator's frequency (patch 7): `FREQ`, 1 to 50000 Hz, with the timer programmed as stock's own keys do | yes: at 400 Hz and at fifteen frequencies from 20 Hz to 10 kHz, each as a second meter measured it, and at 1 Hz (0.99992 and 1.00004 Hz, [results](docs/hardware_results_2026-12-09.md)) |
 | The generator at 1 Hz (`--generator-1hz`): stock plays 2.2 Hz there | yes: 1.0000 Hz on a second meter |
 | The generator's screen shows the frequency played where it is not the one set (`--generator-real-frequency`) | yes: `4 124`, `697.3` and `35 294` for 4116, 697 and 35000 Hz, stock's `01 000` at 1000 Hz and `04 116` while the digits are being set |
 | The AC V screen marks a frequency it does not have, or one from 1 kHz up (`--meter-ac-note`) | yes: `1696 Hz` in orange, `? Hz` at 0.9611 V with 2643 Hz on a second meter, `400 Hz` and `49 Hz` as stock's |
@@ -29,7 +29,7 @@ that can stream what it measures.
 | AUTO held asked for twice (`--calibration-twice`, with `--key-orders`): in stock one long press starts the oscilloscope's calibration, which rewrites the tables stock saves | yes, in the multimeter and the generator, where stock does nothing with the key; never held in the oscilloscope. With the key scan recorded: two holds, of 3.1 and 3.5 s between the first and the last change of the scan's bytes, kept back once each, and of two holds in a row the second let through. In the multimeter the key kept back gave no click. In a run before it, not recorded, three counts of five were not the expected ones, and that is not explained ([results](docs/hardware_results_2026-12-04.md)) |
 | SAVE in the multimeter empties its MAX, MEAN and MIN boxes (`--boxes-reset`, with `--key-orders`), and so does `fnlink.py boxes` | yes: in DC volts, with 1.9520 V in MAX and the signal taken off, SAVE left the three at the readings that followed (MAX 72.600 mV three seconds later); `fnlink.py boxes` left -0.0171 V in the three; in the generator it is refused |
 | A second list of key orders (`--key-panels`, with `--key-orders`): CH1, CH2 and TRIGGER in the oscilloscope, up, down and the blue key inside their panels, the blue key held in the generator | yes: 38 orders sent, through CH1's panel and the trigger's and to the generator's output, each doing what the key does by hand; the blue key on the probe's row and the keys that put a panel up while one is up refused; orders given by separate runs of the tool while a panel was up ([results](docs/hardware_results_2026-12-05.md)). Each key had been pressed by hand first, with the bytes it changes logged ([results](docs/hardware_results_2026-12-04.md)) |
-| The generator's amplitude set from the host (`fnlink.py amplitude VOLTS`; nothing new in the image, it needs `--key-orders`): the tool orders stock's own keys one by one and reads stock's bytes after each | yes: 3.0, 2.0, 0.1, 1.5 and 3.0 V asked for, 124 keys ordered in six runs, the amplitude stock shows right after each and a second meter on the output within 1.5 mV of what stock's table gives, but for one reading that did not repeat ([results](docs/hardware_results_2026-12-09.md)) |
+| The generator's amplitude set from the host (`fnlink.py amplitude VOLTS`; nothing new in the image, it needs `--key-orders`): the tool orders stock's own keys one by one and reads stock's bytes after each | yes: 3.0, 2.0, 0.1, 1.5 and 3.0 V asked for, 124 keys ordered in six runs, the amplitude stock shows right after each and a second meter on the output within 1.5 mV of what stock's table gives, but for one reading that did not repeat ([results](docs/hardware_results_2026-12-09.md#the-generators-amplitude-set-from-the-host)) |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -178,7 +178,8 @@ one in the divider with a period of 1, or over `2000 × hertz` with a period of 
 those two numbers, worked out in integers (they are stock's at every whole frequency from 2
 to 50000 Hz: `test/test_link_emu.py` goes through them all). At 1 Hz stock's divider is
 119999 and the register keeps 54463 of it, 2.2 Hz; `FREQ` halves the divider and doubles
-the period instead. The instrument's screen keeps the number it drew last, and the word is
+the period instead (on the unit, 2026-12-09: 59999 and 39, and 0.99992 and 1.00004 Hz by a
+second meter). The instrument's screen keeps the number it drew last, and the word is
 the one stock saves with its settings at power-off, as after a key.
 
 **The generator at 1 Hz (`--generator-1hz`, optional).** The same fix in stock's own

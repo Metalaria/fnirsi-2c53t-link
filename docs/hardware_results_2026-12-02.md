@@ -159,6 +159,9 @@ one inside the instrument, and CH1 read `1kHz ... Vpp 2.96V` so), both channels 
   The link counted 101 copied. A record that is copied and has not started to go out when
   the next of its channel arrives is replaced by it, and the command's output, which has
   each record's sequence number, was not kept: whether that is what happened is not known.
+  (2026-12-09: seen again with the numbers kept, and it is not that: the record was copied
+  and the next of its channel came a whole period later.
+  [`hardware_results_2026-12-09.md`](hardware_results_2026-12-09.md).)
 - One time base and one pair of ranges.
 
 ## What this leaves

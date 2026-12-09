@@ -1,0 +1,51 @@
+# 2026-12-09, later the same morning as ../2026-12-09_amplitude: what the owner pasted from the terminal, paths shortened.
+# Lines starting with "#" are notes.
+
+# ---- first run: the generator's sine, the unit in the generator
+$ fnlink.py info | grep "^system mode"; fnlink.py freq; fnlink.py status | grep "^generator"
+system mode  3 (signal generator)
+generator    120 Hz, output on
+generator    Sine Wave (index 0), 120Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000078000000321e
+$ fnlink.py freq 1
+generator    1 Hz (it had 120): divider 59999, period 39, which a clock of 240 MHz makes 1 Hz
+screen       the instrument's own screen keeps the number it drew last until it draws the generator again
+$ fnlink.py status | grep "^generator"
+generator    Sine Wave (index 0), 1Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000001000000321e
+$ fnlink.py freq 1000 | head -1; fnlink.py press scope | grep -E "^(result|mode)"
+generator    1000 Hz (it had 1): divider 1199, period 1, which a clock of 240 MHz makes 1000 Hz
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 3
+$ fnlink.py status | grep "^scope" | sed 's/   state.*//'
+scope        RUN, 2ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+$ fnlink.py info | grep "^seen"; fnlink.py scope DIR --count 100 > records_100.txt; fnlink.py info | grep "^seen"
+seen         6970 meter frames, 0 scope records (0 skipped)
+seen         6970 meter frames, 100 scope records (0 skipped)
+$ fnlink.py press generator | grep -E "^(result|mode)"; fnlink.py read 0x20001061 1
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 2
+20001061  00                                               .
+# the third waveform of the list chosen with the instrument's keys
+$ fnlink.py freq 1 | head -1; fnlink.py status | grep "^generator"
+generator    1 Hz (it had 1000): divider 59999, period 39, which a clock of 240 MHz makes 1 Hz
+generator    Sawtooth wave (index 2), 1Hz, duty 50 %, 3.0 V, byte0 1   raw 0102000001000000321e
+$ fnlink.py press scope | grep -E "^(result|mode)"
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 3
+
+# ---- second run: the time base at 20 ms with the instrument's keys, then the two scales by key orders
+$ fnlink.py info | grep "^system mode"; fnlink.py freq; fnlink.py status | grep -E "^generator|^scope|^  arrows" | sed 's/   state.*//; s/   raw.*//'
+system mode  2 (oscilloscope)
+generator    1 Hz, output on
+generator    Sawtooth wave (index 2), 1Hz, duty 50 %, 3.0 V, byte0 1
+scope        RUN, 20ms/div, CH1 5V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+# `press down` twice, and `status`:
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 10mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+# `press move`, `press up` six times, `press move`, and `status`:
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+$ bu86x.py read --count 120 --pause 0.05 > one_hertz_usb_a.txt; bu86x.py read --count 120 --pause 0.17 > one_hertz_usb_b.txt
+$ fnlink.py status | grep -E "^generator|^scope" | sed 's/   state.*//; s/   raw.*//'; fnlink.py scope DIR --count 160 > records_160.txt
+generator    Sawtooth wave (index 2), 1Hz, duty 50 %, 3.0 V, byte0 1
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
