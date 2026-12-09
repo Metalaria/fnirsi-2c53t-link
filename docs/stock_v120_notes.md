@@ -564,7 +564,10 @@ amplitude's row, left makes it `0x12` and up then adds a whole volt, right puts 
 `0x02`. Up and down on the amplitude's row change `ms[0xE61]` by one tenth of a volt and
 call the table builder each time; it stops at 30 going up (23 with a volt added is 30)
 and at 1 going down, and further keys change nothing. None of these keys reaches the
-save or the flash routine. The RAM dumps of the unit these ran on have the level 1 with
+save or the flash routine. On the unit, 2026-12-09, the same keys ordered by USB from the
+list of waveforms with a sine did what is said here: the blue key in, one down to the
+amplitude's row (a sine has no duty row), a tenth of a volt per up or down, and MENU back
+to the list. The RAM dumps of the unit these ran on have the level 1 with
 the row 0 and with the row 2, and the level 2. (emulation; `fnlink.py amplitude` is
 written on this, and reads the bytes after every key because it is)
 
