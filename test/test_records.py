@@ -8,6 +8,8 @@ import random
 import struct
 import sys
 import tempfile
+import threading
+import time
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -107,20 +109,98 @@ for n in range(41, 46):
 code, lines, files = scope(sending, 9, 10)
 check("scope: nine records saved of ten sent, one of CH1's with a report missing", code == 0 and len(files) == 9
       and sum(1 for l in lines if " seq " in l) == 9, str(len(files)))
-check("scope: the last three lines are the files, the link's own count and the record that did not arrive",
-      lines[-3:] == ["saved        9 records: 4 of CH1, 5 of CH2",
-                     "link         10 copied and 0 skipped while this ran (1010 and 3 in the link's count); it can copy one or two after the last saved",
-                     "lost         CH1 43: its header and 968 of its 1024 bytes arrived; the report at byte 168 did not"], str(lines[-3:]))
+check("scope: its closing lines are the files, the link's own count, how the host kept up and the record that did not arrive",
+      lines[-4:-2] == ["saved        9 records: 4 of CH1, 5 of CH2",
+                       "link         10 copied and 0 skipped while this ran (1010 and 3 in the link's count); it can copy one or two after the last saved"]
+      and lines[-2].startswith("host         saving and printing a record took ") and lines[-2].endswith(" reports waited at most for the main loop")
+      and lines[-1] == "lost         CH1 43: its header and 968 of its 1024 bytes arrived; the report at byte 168 did not", str(lines[-4:]))
 code, lines, files = scope([r for n in range(1, 4) for c in (0, 1) for r in reports(c, n)], 6, 7, 1)
 check("scope: with every record whole it says none was lost, and gives the link's skipped",
-      code == 0 and len(files) == 6 and lines[-3:] == [
+      code == 0 and len(files) == 6 and lines[-4:-2] == [
           "saved        6 records: 3 of CH1, 3 of CH2",
-          "link         7 copied and 1 skipped while this ran (1007 and 4 in the link's count); it can copy one or two after the last saved",
-          "lost         none between the first and the last record of each channel"], str(lines[-3:]))
+          "link         7 copied and 1 skipped while this ran (1007 and 4 in the link's count); it can copy one or two after the last saved"]
+      and lines[-1] == "lost         none between the first and the last record of each channel", str(lines[-4:]))
 code, lines, files = scope([r for n in range(7, 12) for c in (0, 1) for r in reports(c, n) if not (c == 0 and n == 10)], 9, 10)
 check("scope: a record of which nothing arrives is named by the number missing between its neighbours'",
       lines[-1] == "lost         CH1 10: none of its reports arrived", lines[-1])
 
+
+
+
+class SmallQueue:
+    """A transport that, as hidapi does, keeps only the last 30 reports nobody has read: the instrument puts
+    one in every millisecond of a burst whether or not anyone reads."""
+
+    def __init__(self, sending: list, keep: int = 30):
+        self.pending, self.kept, self.keep, self.lock, self.dropped = list(sending), [], keep, threading.Lock(), 0
+        self.feeder = threading.Thread(target=self._feed, daemon=True)
+        self.feeder.start()
+
+    def _feed(self) -> None:
+        for r in self.pending:
+            time.sleep(0.0005)
+            with self.lock:
+                self.kept.append(r)
+                if len(self.kept) > self.keep:
+                    self.kept.pop(0)
+                    self.dropped += 1
+
+    def read(self, timeout_ms):
+        deadline = time.monotonic() + timeout_ms / 1000.0
+        while True:
+            with self.lock:
+                if self.kept:
+                    return self.kept.pop(0)
+            if time.monotonic() > deadline:
+                return None
+            time.sleep(0.0002)
+
+    def write(self, report) -> None:
+        pass
+
+
+def slow_reader(transport, records: int) -> tuple:
+    """Assemble records from a transport while taking 30 ms over each, as a slow save would."""
+    asm, got = fnlink.ScopeAssembler(), 0
+    while got < records:
+        rs = transport.read(300)
+        if rs is None:
+            break
+        if asm.feed(rs) is not None:
+            got += 1
+            time.sleep(0.03)
+    return got, asm.lost()
+
+
+burst = [r for n in range(1, 9) for c in (0, 1) for r in reports(c, n)]
+bare = SmallQueue(burst)
+got, lost = slow_reader(bare, 16)
+check("drain: without it, a reader that takes 30 ms over each record loses records to a queue of 30, as on the unit",
+      got < 16 and bare.dropped > 0 and len(lost) >= 1, "%d %d %s" % (got, bare.dropped, lost[:2]))
+small = SmallQueue(burst)
+drain = fnlink.Drain(small)
+got, lost = slow_reader(drain, 16)
+back = drain.close()
+check("drain: with it, the same reader gets all sixteen, the queue of 30 never dropped one, and the transport comes back",
+      got == 16 and lost == [] and small.dropped == 0 and back is small and drain.most >= 1, "%d %d %s" % (got, small.dropped, lost[:2]))
+
+
+class Broken:
+    def read(self, timeout_ms):
+        raise fnlink.LinkError("the device went away")
+
+    def write(self, report) -> None:
+        pass
+
+
+drain = fnlink.Drain(Broken())
+try:
+    drain.read(200)
+    raised = False
+except fnlink.LinkError as e:
+    raised = "went away" in str(e)
+drain.close()
+check("drain: an error of the transport in its thread reaches whoever reads", raised)
 
 # ---------------------------------------------------------------- `levels` on built ramps
 def ramp_records(folder: Path, edges: dict, pairs: int = 40, noise: float = 0.45, low: float = 96.0, high: float = 176.0) -> None:
@@ -321,6 +401,45 @@ check("... the instrument had been restarted since the morning (ticks of 8688 s 
       "CH1's 212 after 211, and 435 records in its count after thirteen",
       first[1][0] == (8688683, 212) and morning[1][-1][1] == 211 and morning[1][-1][0] > 9556000
       and closing[1].startswith("link         13 copied and 5 skipped while this ran (435 and 5 since power-on)"), str(first[1][0]))
+
+# ---------------------------------------------------------------- the 1000 records of 2026-12-09 and their twelve losses
+rows, closing = listing(ROOT / "sessions" / "2026-12-09_lost_records" / "records_1000.txt")
+lost = [l[13:] for l in closing if l.startswith("lost")]
+check("the unit's 1000 records at 2 ms per division: 497 of CH1 and 503 of CH2 over 43.5 s, the link having copied 1012 and skipped none, twelve lost",
+      closing[:2] == ["saved        1000 records: 497 of CH1, 503 of CH2",
+                      "link         1012 copied and 0 skipped while this ran (2049 and 223 in the link's count); it can copy one or two after the last saved"]
+      and len(lost) == 12 and len(closing) == 14
+      and "%.1f" % ((max(rows[1][-1][0], rows[2][-1][0]) - min(rows[1][0][0], rows[2][0][0])) / 1000.0) == "43.5", str(closing[:2]))
+begins = sorted(int(l.split("from byte ")[1].split()[0]) for l in lost if l.startswith("CH1") and "without its header" in l)
+check("... six of CH1's lost their header and the 6 to 10 reports after it: what arrived begins at byte 336, at 392 four times and at 560",
+      begins == [336, 392, 392, 392, 392, 560], str(begins))
+check("... two of CH1's did not arrive at all, each with the CH2 record sent after it cut to its last 72 and 16 bytes",
+      [l for l in lost if "none of its reports" in l] == ["CH1 23: none of its reports arrived", "CH1 68: none of its reports arrived"]
+      and "CH2 114: 72 of its 1024 bytes arrived, from byte 952 on, without its header" in lost
+      and "CH2 159: 16 of its 1024 bytes arrived, from byte 1008 on, without its header" in lost)
+check("... one lost a single report and one its end, with the start of the next record sent",
+      "CH1 203: its header and 968 of its 1024 bytes arrived; the report at byte 336 did not" in lost
+      and "CH2 60: its header and 280 of its 1024 bytes arrived" in lost
+      and "CH1 226: 632 of its 1024 bytes arrived, from byte 392 on, without its header" in lost)
+
+
+def moment(ch: int, number: int) -> float:
+    """Seconds into the capture of a record that is not there: midway between its neighbours of the channel."""
+    r = rows[ch]
+    k = next(k for k in range(len(r) - 1) if (r[k][1] + 1) % 256 == number and (r[k + 1][1] - 1) % 256 == number)
+    return ((r[k][0] + r[k + 1][0]) / 2 - min(rows[1][0][0], rows[2][0][0])) / 1000.0
+
+
+at = sorted(moment(int(l[2]), int(l.split(":")[0].split()[1])) for l in lost)
+moments = [at[0]]
+for x in at[1:]:
+    if x - moments[-1] > 0.12:
+        moments.append(x)
+check("... at nine moments: 9.7, 11.6, 15.7, 16.3, 20.2, 20.8, 20.9, 21.2 and 33.7 s into the capture",
+      len(moments) == 9 and all(abs(x - y) < 0.06 for x, y in zip(moments, (9.7, 11.6, 15.7, 16.3, 20.2, 20.8, 20.9, 21.2, 33.7))),
+      str(["%.2f" % x for x in at]))
+gap1 = sorted(b[0] - a[0] for a, b in zip(rows[1], rows[1][1:]))
+check("... a pair of records every 86 ms, the median", gap1[len(gap1) // 2] == 86)
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
