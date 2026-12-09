@@ -3634,7 +3634,7 @@ def cmd_scope(link: Link, args) -> int:
     after = link.info()
     print("saved        %d records: %d of CH1, %d of CH2" % (count, saved[0], saved[1]))
     if "scope_records" in before and "scope_records" in after:
-        print("link         %d copied and %d skipped while this ran (%d and %d since power-on); it can copy one or two after the last saved"
+        print("link         %d copied and %d skipped while this ran (%d and %d in the link's count); it can copy one or two after the last saved"
               % (after["scope_records"] - before["scope_records"], after["scope_skipped"] - before["scope_skipped"],
                  after["scope_records"], after["scope_skipped"]))
     lost = asm.lost()

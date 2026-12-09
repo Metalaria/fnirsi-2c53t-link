@@ -109,13 +109,13 @@ check("scope: nine records saved of ten sent, one of CH1's with a report missing
       and sum(1 for l in lines if " seq " in l) == 9, str(len(files)))
 check("scope: the last three lines are the files, the link's own count and the record that did not arrive",
       lines[-3:] == ["saved        9 records: 4 of CH1, 5 of CH2",
-                     "link         10 copied and 0 skipped while this ran (1010 and 3 since power-on); it can copy one or two after the last saved",
+                     "link         10 copied and 0 skipped while this ran (1010 and 3 in the link's count); it can copy one or two after the last saved",
                      "lost         CH1 43: its header and 968 of its 1024 bytes arrived; the report at byte 168 did not"], str(lines[-3:]))
 code, lines, files = scope([r for n in range(1, 4) for c in (0, 1) for r in reports(c, n)], 6, 7, 1)
 check("scope: with every record whole it says none was lost, and gives the link's skipped",
       code == 0 and len(files) == 6 and lines[-3:] == [
           "saved        6 records: 3 of CH1, 3 of CH2",
-          "link         7 copied and 1 skipped while this ran (1007 and 4 since power-on); it can copy one or two after the last saved",
+          "link         7 copied and 1 skipped while this ran (1007 and 4 in the link's count); it can copy one or two after the last saved",
           "lost         none between the first and the last record of each channel"], str(lines[-3:]))
 code, lines, files = scope([r for n in range(7, 12) for c in (0, 1) for r in reports(c, n) if not (c == 0 and n == 10)], 9, 10)
 check("scope: a record of which nothing arrives is named by the number missing between its neighbours'",
@@ -249,6 +249,78 @@ check("... seven of CH1's records reach 244 and none of CH2's does",
       [sum(1 for r in records if r["channel"] == ch and r["clipped"]) for ch in (0, 1)] == [7, 0])
 check("... two even scales on one signal would differ by 0.408 levels rms: what is left with the tables, 0.771, is mostly not the levels",
       abs(math.sqrt(2 / 12.0) - 0.408) < 0.0005)
+
+# ---------------------------------------------------------------- the charge pump and the 600 records, 2026-12-09
+sys.path.insert(0, str(ROOT / "second_meter"))
+import bu86x  # noqa: E402
+PUMP = ROOT / "sessions" / "2026-12-09_charge_pump"
+
+
+def brymen(name: str) -> dict:
+    """The Brymen's volts in a kept log, by the label line above each group ("" when the file has none)."""
+    out, label = {}, ""
+    for text in (PUMP / name).read_text().splitlines():
+        if " s  " not in text:
+            label = text.strip()
+            continue
+        out.setdefault(label, []).append(bu86x.decode_packet(bytes.fromhex(text.split(" s  ", 1)[1][:71]))["main"]["value"])
+    return out
+
+
+nodes = brymen("nodes.txt")
+check("the pump's nodes with the Brymen: 1.5035 V on rows 1 and 6, the rail 2.7094 to 2.7564 V in six packets",
+      set(nodes["row 1"] + nodes["row 6"]) == {1.5035} and len(nodes["row 9"]) == 6
+      and (min(nodes["row 9"]), max(nodes["row 9"])) == (2.7094, 2.7564), str(nodes["row 9"]))
+check("... not yet working: the node 2.5057 to 2.5691 V and the output 3.1400 to 3.1421 V; put right, 3.8652 to 3.8670 V and 4.8033 V rising",
+      (min(nodes["row 12"]), max(nodes["row 12"])) == (2.5057, 2.5691) and (min(nodes["row 15"]), max(nodes["row 15"])) == (3.14, 3.1421)
+      and (min(nodes["row 12, again"]), max(nodes["row 12, again"])) == (3.8652, 3.867) and nodes["row 15, again"] == sorted(nodes["row 15, again"])
+      and nodes["row 15, again"][0] == 4.8033, str(nodes["row 12, again"]))
+free, loaded, rail = brymen("out_no_probes.txt")[""], brymen("out_probes.txt")[""], brymen("rail_probes.txt")[""]
+check("... the output 5.0268 to 5.0308 V with no probe, 4.6791 to 4.6803 V with both on, and the rail then 2.5591 V six times",
+      (min(free), max(free), len(free)) == (5.0268, 5.0308, 6) and (min(loaded), max(loaded), len(loaded)) == (4.6791, 4.6803, 6)
+      and rail == [2.5591] * 6, "%s %s" % (free, loaded))
+check("... twice 3.0 V less 5.03 V is 0.32 V for each of three diodes", "%.2f" % ((6.0 - sum(free) / 6) / 3) == "0.32")
+pump = [fnlink.read_scope_record(n) for n in sorted((PUMP / "pump").glob("*.hex"))]
+one = [sorted(r["volts"]) for r in pump if r["channel"] == 0]
+two = [r["volts"] for r in pump if r["channel"] == 1]
+lows, highs = [v[len(v) // 8] for v in one], [v[-len(v) // 8] for v in one]
+check("... by CH1 the node goes from 2.12 V to 5.08 V in each of its seven records: 0.44 V under the rail and a swing of 2.96 V",
+      len(one) == 7 and {"%.2f" % v for v in lows} == {"2.12"} and {"%.2f" % v for v in highs} <= {"5.08", "5.12"}
+      and "%.2f %.2f" % (rail[0] - 2.12, 5.08 - 2.12) == "0.44 2.96", "%s %s" % (lows, highs))
+mean2 = sum(sum(v) / len(v) for v in two) / len(two)
+check("... by CH2 the output is 4.545 V, the mean of its five records: 2.9 %% under the Brymen's 4.680 V",
+      len(two) == 5 and "%.3f" % mean2 == "4.545" and "%.1f" % (100 * (1 - mean2 / (sum(loaded) / 6))) == "2.9", "%.4f" % mean2)
+
+
+def listing(path: Path) -> tuple:
+    """(by channel, the (milliseconds, number) of each record; the closing lines) of a kept output of `scope`."""
+    rows, closing = {1: [], 2: []}, []
+    for text in path.read_text().splitlines():
+        if " seq " in text:
+            head = text.split()
+            rows[int(head[2][2])].append((round(float(head[0]) * 1000), int(head[4])))
+        else:
+            closing.append(text)
+    return rows, closing
+
+
+rows, closing = listing(PUMP / "records_600.txt")
+check("the unit's 600 records at 50 us per division: 382 of CH1 and 218 of CH2, the link having copied 602 and skipped 218, none lost",
+      closing == ["saved        600 records: 382 of CH1, 218 of CH2",
+                  "link         602 copied and 218 skipped while this ran (1037 and 223 since power-on); it can copy one or two after the last saved",
+                  "lost         none between the first and the last record of each channel"], str(closing))
+steps = {ch: {(b[1] - a[1]) % 256 for a, b in zip(rows[ch], rows[ch][1:])} for ch in (1, 2)}
+gap = {ch: sorted(b[0] - a[0] for a, b in zip(rows[ch], rows[ch][1:])) for ch in (1, 2)}
+check("... each channel's numbers follow one another through the turn at 255; CH1's records are 28 to 60 ms apart, 30 the median, "
+      "and CH2's 60 the median, over 12.2 s",
+      steps == {1: {1}, 2: {1}} and (gap[1][0], gap[1][-1], gap[1][len(gap[1]) // 2], gap[2][len(gap[2]) // 2]) == (28, 60, 30, 60)
+      and "%.1f" % ((max(rows[1][-1][0], rows[2][-1][0]) - rows[1][0][0]) / 1000.0) == "12.2", str(gap[1][:2]))
+first, closing = listing(PUMP / "records_12.txt")
+morning, _ = listing(ROOT / "sessions" / "2026-12-09_one_hertz_usb_records" / "records_160.txt")
+check("... the instrument had been restarted since the morning (ticks of 8688 s after 9556 s) and the link's numbers went on: "
+      "CH1's 212 after 211, and 435 records in its count after thirteen",
+      first[1][0] == (8688683, 212) and morning[1][-1][1] == 211 and morning[1][-1][0] > 9556000
+      and closing[1].startswith("link         13 copied and 5 skipped while this ran (435 and 5 since power-on)"), str(first[1][0]))
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

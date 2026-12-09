@@ -1,0 +1,2 @@
+generator    Square Wave (index 1), 5kHz, duty 50 %, 3.0 V, byte0 1
+scope        RUN, 50us/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1
