@@ -3736,6 +3736,94 @@ def main() -> int:
                   rcs[0] == 2 and rcs[8] == 2 and rc_out == 2 and K_CH1 not in scope_codes and K_TRIGGER not in scope_codes
                   and kb.codes() == [], str(rcs) + str(scope_codes))
 
+        class StockKeysTransport(KeyTransport):
+            """KeyTransport in the generator with stock's own handler run for every key the scan sends, in a
+            second emulator that keeps its RAM from one key to the next; stock's state is copied back to the
+            device's after each, so what the tool reads is what stock's code left."""
+
+            def __init__(self, kb, level=1, row=0, tenths=30, waveform=1, deaf=False):
+                KeyTransport.__init__(self, kb)
+                self.deaf = deaf
+                self.h = h = make(image, ram)
+                for routine in (KEY_SEND, 0x080423A8, 0x080421D8, 0x08041C38, 0x0804178C, 0x08041610):
+                    h.stub(routine, lambda emu: 1)
+                h.mu.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))
+                self.reached = []
+                for place in (0x080293BC, 0x08035AFC, 0x08009C78, 0x08033F7C, 0x08020E98):
+                    h.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: self.reached.append(addr), begin=place, end=place)
+                h.w8(SYSTEM_MODE, 3)
+                for off, v in ((0xF69, level), (0xF6A, 1), (0xF6B, row), (0xE58, 1), (0xE59, waveform), (0xE60, 50), (0xE61, tenths)):
+                    h.w8(STATE_BASE + off, v)
+                h.mu.mem_write(STATE_BASE + 0xE5C, struct.pack("<I", 1000))
+                h.call(0x08029E14, limit=3000000)       # stock's builder: the table of that waveform and amplitude
+                self._copy()
+
+            def _copy(self):
+                self.kb.e.mu.mem_write(STATE_BASE, bytes(self.h.mu.mem_read(STATE_BASE, 0x1000)))
+
+            def table(self):
+                return struct.unpack("<100H", bytes(self.h.mu.mem_read(0x20000F5A, 200)))
+
+            def _send(self, emu):
+                KeyTransport._send(self, emu)
+                if not self.deaf:
+                    entry = struct.unpack_from("<I", stock, KEY_TABLE - 0x08007000 + 4 * (self.kb.sent[-1][1] - 1))[0]
+                    self.h.call(entry & ~1, limit=3000000)
+                    self._copy()
+
+        def amplitude(volts, mode=3, **state):
+            kb = Keyboard(image, mode)
+            tr = StockKeysTransport(kb, **state) if mode == 3 else KeyTransport(kb)
+            kb.scan(40)
+            before = tr.table() if mode == 3 else ()
+            rc, said = io_capture(lambda: fnlink.main(["amplitude"] + ([str(volts)] if volts is not None else []), transport=tr))
+            return rc, said, kb.codes(), tr, before
+
+        real_sleep, fnlink.time.sleep = fnlink.time.sleep, lambda s: slept.append(s)
+        try:
+            rc_a, said_a, codes_a, tr_a, before_a = amplitude(2.5)
+            rc_show, said_show, codes_show, _, _ = amplitude(None, tenths=17)
+            rc_same, said_same, codes_same, _, _ = amplitude(3.0)
+            rc_list, _, codes_list, tr_list, _ = amplitude(1.2, level=0)
+            rc_edit, _, codes_edit, tr_edit, _ = amplitude(3.0, level=2, row=0x12, tenths=7, waveform=4)
+            rc_low, _, codes_low, tr_low, _ = amplitude(0.1, tenths=4, waveform=0)
+            rc_big, _, codes_big, _, _ = amplitude(3.1)
+            rc_fine, _, codes_fine, _, _ = amplitude(0.25)
+            rc_scope, _, codes_scope, _, _ = amplitude(2.0, mode=2)
+            rc_deaf, _, codes_deaf, tr_deaf, _ = amplitude(2.0, deaf=True)
+        finally:
+            fnlink.time.sleep = real_sleep
+        print(said_a, end="")
+        gen_a = bytes(tr_a.h.mu.mem_read(STATE_BASE + 0xE58, 10))
+        ui = lambda tr: (tr.h.r8(STATE_BASE + 0xF69), tr.h.r8(STATE_BASE + 0xF6B), tr.h.r8(STATE_BASE + 0xE61))
+        check("fnlink amplitude, with stock's own handler run for every key ordered: from 3.0 V with the cursor on the frequency of a "
+              "square, `amplitude 2.5` orders down, down, ok, five downs, ok, up, up; stock's byte ends at 25, its table is the one its "
+              "builder makes for 2.5 V, and the cursor is back on the frequency; no handler reaches the save, the flash routine or "
+              "the calibration",
+              rc_a == 0 and codes_a == [12, 12, 15, 12, 12, 12, 12, 12, 15, 11, 11] and gen_a[9] == 25 and ui(tr_a) == (1, 0, 25)
+              and max(before_a) == round(4094 * 30 / 33 + 20) == 3742 and max(tr_a.table()) == round(4094 * 25 / 33 + 20) == 3122
+              and min(tr_a.table()) == 20
+              and not tr_a.reached and "amplitude    3.0 V, to be 2.5 V" in said_a and "amplitude    2.5 V\n" in said_a
+              and "generator    Square Wave (index 1), 1kHz, duty 50 %, 2.5 V" in said_a,
+              str((rc_a, codes_a, gen_a.hex(), ui(tr_a), max(before_a), max(tr_a.table()), tr_a.reached)) + said_a)
+        check("fnlink amplitude: with no number it says the amplitude and sends nothing; asked for what it already is, nothing; from "
+              "the list of waveforms it goes in with the blue key and comes back out with MENU; from a value being changed, on its "
+              "tens, it comes out and goes in again, which stock does on the tenths, and ends in it; down to 0.1 V on a sine, which has "
+              "no duty row",
+              (rc_show, codes_show) == (0, []) and "amplitude    1.7 V" in said_show and (rc_same, codes_same) == (0, [])
+              and "none: it is that already" in said_same
+              and rc_list == 0 and codes_list[0] == 15 and codes_list[-1] == 10 and ui(tr_list) == (0, 0, 12)
+              and rc_edit == 0 and codes_edit == [15, 15] + [11] * 23 + [15, 15] and ui(tr_edit)[0] == 2
+              and ui(tr_edit)[1] & 0x0F == 2 and ui(tr_edit)[2] == 30
+              and rc_low == 0 and codes_low == [12, 15, 12, 12, 12, 15, 11] and ui(tr_low) == (1, 0, 1),
+              str((rc_show, codes_show, rc_same, codes_same, rc_list, codes_list, ui(tr_list), rc_edit, codes_edit[:4], ui(tr_edit),
+                   rc_low, codes_low, ui(tr_low))))
+        check("fnlink amplitude: 3.1 V, 0.25 V and the oscilloscope are refused with nothing sent; and with an instrument that takes "
+              "the key and does nothing, the command stops after that one key",
+              (rc_big, codes_big) == (2, []) and (rc_fine, codes_fine) == (2, []) and (rc_scope, codes_scope) == (2, [])
+              and (rc_deaf, codes_deaf) == (2, [12]) and ui(tr_deaf) == (1, 0, 30),
+              str((rc_big, codes_big, rc_fine, codes_fine, rc_scope, codes_scope, rc_deaf, codes_deaf)))
+
         class BenchTransport(EmuTransport):
             """The bench above as fnlink sees it: a scan and the meter chip's frames as bus time goes by,
             and a clock and a sleep that are that bus time."""

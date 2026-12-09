@@ -550,6 +550,24 @@ builder. The amplitude is held at 30 (3.0 V) by the handler (`0x0800A592`), and 
 `table * amplitude / 33 + 20` (`0x0802A1CE`). Patch 4's `WAVE` request stores into this table
 with the same scaling; what it stores lasts until one of those five calls.
 
+### The generator's screen and its keys (stock's handlers run in emulation on RAM of the unit)
+
+`ms[0xF69]` is the level: 0 with the list of waveforms open, where up and down change the
+waveform `ms[0xE59]` at once and rebuild the table; 1 with the cursor on one of the rows
+under it; 2 while that row's value is being changed. The blue key goes from 0 to 1, from 1
+to 2 and from 2 back to 1; MENU from 2 to 1 and from 1 to 0. The low nibble of `ms[0xF6B]`
+is the row: 0 the frequency, 1 the duty, 2 the amplitude. Down and up move it at level 1,
+and skip row 1 for the waveforms that have no duty: of the thirteen, only the square (1)
+and the sawtooth (2) stop on it. Left and right do nothing at level 1. At level 2 they
+move the digit that up and down change, kept in the high nibble of the same byte: on the
+amplitude's row, left makes it `0x12` and up then adds a whole volt, right puts it back to
+`0x02`. Up and down on the amplitude's row change `ms[0xE61]` by one tenth of a volt and
+call the table builder each time; it stops at 30 going up (23 with a volt added is 30)
+and at 1 going down, and further keys change nothing. None of these keys reaches the
+save or the flash routine. The RAM dumps of the unit these ran on have the level 1 with
+the row 0 and with the row 2, and the level 2. (emulation; `fnlink.py amplitude` is
+written on this, and reads the bytes after every key because it is)
+
 ### The list of waveforms (code, and stock's own routines run in emulation)
 
 What in stock depends on there being thirteen waveforms, found by going through every access

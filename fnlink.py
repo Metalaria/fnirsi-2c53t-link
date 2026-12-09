@@ -3168,6 +3168,105 @@ def cmd_boxes(link: Link, args) -> int:
     return 0
 
 
+# The generator's screen as stock keeps it (docs/stock_v120_notes.md): ms[0xF69] is 0 with the list of
+# waveforms open, 1 with the cursor on one of the rows under it and 2 while that row's value is being
+# changed; the low nibble of ms[0xF6B] is the row (0 the frequency, 1 the duty where the waveform has
+# one, 2 the amplitude) and its high nibble the digit that up and down change.
+GEN_ROWS = {0: "the frequency", 1: "the duty", 2: "the amplitude"}
+GEN_ROW_AMPLITUDE = 2
+GEN_AMPLITUDE_TENTHS = (1, 30)          # what stock's own keys keep it within: 0.1 to 3.0 V
+
+
+def cmd_amplitude(link: Link, args) -> int:
+    """Set the signal generator's amplitude with the instrument's own keys, ordered one at a time: to
+    the amplitude's row, into it, up or down a tenth of a volt at a time, out again, and back to where
+    the cursor was. After each key stock's own bytes are read, and the next is only given if they say
+    what that key does; so the amplitude is changed by stock's handler, which rebuilds the table of
+    samples, draws the number and keeps it within 0.1 and 3.0 V."""
+    info = link.info()
+    gen = link.read(GENERATOR_ADDR, GENERATOR_LEN)
+    if args.volts is None:
+        print("amplitude    %.1f V" % (gen[9] / 10))
+        return 0
+    if not info["features"] & FEATURE_KEYS:
+        raise LinkError("this image takes no key orders (it needs --key-orders): set the amplitude with the instrument's keys")
+    tenths = round(args.volts * 10)
+    if abs(args.volts * 10 - tenths) > 1e-6 or not GEN_AMPLITUDE_TENTHS[0] <= tenths <= GEN_AMPLITUDE_TENTHS[1]:
+        raise LinkError("the amplitude is %.1f to %.1f V in steps of 0.1 V. Nothing was sent"
+                        % (GEN_AMPLITUDE_TENTHS[0] / 10, GEN_AMPLITUDE_TENTHS[1] / 10))
+    if info["mode"] != 3:
+        raise LinkError("mode %d (%s): the amplitude is the signal generator's (`press generator` goes there). Nothing was sent"
+                        % (info["mode"], MODES.get(info["mode"], "unknown")))
+
+    def state():
+        ui, block = link.read(UI_ADDR, UI_LEN), link.read(GENERATOR_ADDR, GENERATOR_LEN)
+        return {"mode": ui[8], "level": ui[9], "row": ui[11] & 0x0F, "digit": ui[11] >> 4, "tenths": block[9]}
+
+    keys = []
+
+    def tap(name: str, want, meaning: str) -> dict:
+        """Order one key and read the screen's bytes until they are what the key does, or half a second has gone."""
+        order, lost = follow_order(link, link.key(KEYS[name][0]))
+        if lost or order["result"] != KEY_SENT:
+            raise LinkError("after %d keys, `%s` was not sent (%s). The screen is where those keys left it"
+                            % (len(keys), name, "the link went away" if lost else KEY_RESULTS.get(order["result"], order["result"])))
+        keys.append(name)
+        deadline = time.monotonic() + 0.5
+        while True:
+            now = state()
+            if want(now) or time.monotonic() > deadline:
+                break
+            time.sleep(0.03)
+        if not want(now):
+            raise LinkError("after `%s` (key %d of this command) the generator's screen is not %s: level %d, row %d, digit %d, "
+                            "%.1f V. Stopped there; nothing more was sent"
+                            % (name, len(keys), meaning, now["level"], now["row"], now["digit"], now["tenths"] / 10))
+        return now
+
+    at = start = state()
+    if start["mode"] != 3 or start["level"] not in (0, 1, 2) or start["row"] not in GEN_ROWS:
+        raise LinkError("the generator's screen is not in a state this command knows (level %d, row %d). Nothing was sent"
+                        % (start["level"], start["row"]))
+    print("amplitude    %.1f V, to be %.1f V" % (start["tenths"] / 10, tenths / 10))
+    if start["tenths"] == tenths:
+        print("keys         none: it is that already")
+        return 0
+    if at["level"] != 1:                            # out of the list of waveforms, or out of a value being changed
+        at = tap("ok", lambda s: s["level"] == 1, "on a row")
+    for _ in range(3):
+        if at["row"] == GEN_ROW_AMPLITUDE:
+            break
+        row = at["row"]
+        at = tap("down", lambda s: s["level"] == 1 and s["row"] > row, "on a row further down")
+    if at["row"] != GEN_ROW_AMPLITUDE:
+        raise LinkError("the cursor did not reach the amplitude's row (it is on row %d). Stopped there" % at["row"])
+    at = tap("ok", lambda s: s["level"] == 2 and s["row"] == GEN_ROW_AMPLITUDE, "changing the amplitude")
+    if at["digit"] != 0:                            # stock enters a row on its lowest digit
+        raise LinkError("the cursor is not on the digit of the tenths (digit %d). Stopped there, in the amplitude's row" % at["digit"])
+    while at["tenths"] != tenths:
+        step = 1 if at["tenths"] < tenths else -1
+        expected = at["tenths"] + step
+        at = tap("up" if step > 0 else "down", lambda s: s["level"] == 2 and s["tenths"] == expected, "at %.1f V" % (expected / 10))
+    at = tap("ok", lambda s: s["level"] == 1, "back on the amplitude's row")
+    for _ in range(3):                              # and the cursor back where it was
+        if at["row"] == start["row"]:
+            break
+        row = at["row"]
+        at = tap("up", lambda s: s["level"] == 1 and s["row"] < row, "on a row further up")
+    if start["level"] == 0:
+        at = tap("menu", lambda s: s["level"] == 0, "on the list of waveforms")
+    elif start["level"] == 2:
+        at = tap("ok", lambda s: s["level"] == 2, "changing %s again" % GEN_ROWS[start["row"]])
+    print("keys         %d of the instrument's own: %s" % (len(keys), " ".join(keys)))
+    print("amplitude    %.1f V" % (at["tenths"] / 10))
+    for line in status_lines(3, link.read(METER_STATE_ADDR, METER_STATE_LEN), link.read(SCOPE_STATE_ADDR, SCOPE_STATE_LEN),
+                             link.read(SCOPE_MEASURED_ADDR, 96), link.read(GENERATOR_ADDR, GENERATOR_LEN),
+                             link.read(ARROWS_ADDR, 1)[0], link.menu_names(info)):
+        if line.startswith("generator"):
+            print(line)
+    return 0 if at["tenths"] == tenths and (at["level"], at["row"]) == (start["level"], start["row"]) else 1
+
+
 def cmd_press(link: Link, args) -> int:
     """Have the instrument's own key scan send one key, or list what it would take."""
     info = link.info()
@@ -3457,6 +3556,10 @@ def main(argv=None, transport=None) -> int:
     p.set_defaults(fn=cmd_press)
     p = sub.add_parser("boxes", help="empty the multimeter's MAX, MEAN and MIN boxes (an image built with --boxes-reset)")
     p.set_defaults(fn=cmd_boxes)
+    p = sub.add_parser("amplitude", help="set the signal generator's amplitude, 0.1 to 3.0 V, with the instrument's own keys ordered one "
+                                         "by one (an image built with --key-orders), or show it")
+    p.add_argument("volts", nargs="?", type=float)
+    p.set_defaults(fn=cmd_amplitude)
     p = sub.add_parser("freq", help="set the signal generator's frequency in whole hertz, 1 to 50000 (patch 7), or show it")
     p.add_argument("hertz", nargs="?", type=int)
     p.set_defaults(fn=cmd_freq)
