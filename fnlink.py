@@ -28,9 +28,10 @@ import math
 import re
 import struct
 import sys
+import threading
 import time
 import zlib
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
 
 VID, PID = 0x1209, 0x0001
@@ -1577,6 +1578,59 @@ class Link:
                 return
             if rs[0] in EVENTS:
                 yield rs
+
+
+class Drain:
+    """A transport read in a thread of its own, into a queue without a limit.
+
+    hidapi keeps the reports nobody has read yet in a queue of 30 and drops the oldest when one more comes
+    (64 on Windows). The oscilloscope's stream is a report every millisecond in bursts of 40, so a reader
+    that is away for 30 ms -- saving a file, say -- loses the start of a record. This takes the reports out
+    of hidapi's queue as they come; `read` gives them in order, and `write` goes straight through."""
+    POLL_MS = 20
+
+    def __init__(self, transport):
+        self.t, self.queue, self.cond = transport, deque(), threading.Condition()
+        self.stopping, self.error, self.most = False, None, 0
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        try:
+            while not self.stopping:
+                rs = self.t.read(self.POLL_MS)
+                if rs is None:
+                    time.sleep(0.001)                   # a stand-in transport answers at once: do not spin
+                    continue
+                with self.cond:
+                    self.queue.append(rs)
+                    self.most = max(self.most, len(self.queue))
+                    self.cond.notify()
+        except Exception as e:                          # noqa: BLE001 -- handed to the reader, whatever it is
+            with self.cond:
+                self.error = e
+                self.cond.notify()
+
+    def read(self, timeout_ms: int):
+        deadline = time.monotonic() + timeout_ms / 1000.0
+        with self.cond:
+            while not self.queue:
+                if self.error is not None:
+                    raise self.error
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return None
+                self.cond.wait(left)
+            return self.queue.popleft()
+
+    def write(self, report: bytes) -> None:
+        self.t.write(report)
+
+    def close(self):
+        """Stop the thread and give the transport back; what is still queued is dropped."""
+        self.stopping = True
+        self.thread.join(1.0)
+        return self.t
 
 
 class ScopeAssembler:
@@ -3599,8 +3653,9 @@ def cmd_scope(link: Link, args) -> int:
     args.outdir.mkdir(parents=True, exist_ok=True)
     asm = ScopeAssembler()
     before = link.info()
+    drain = link.t = Drain(link.t)                      # from here to its close, the reports are read as they come
     link.stream(STREAM_SCOPE)
-    count, saved = 0, [0, 0]
+    count, saved, slowest = 0, [0, 0], 0.0
     try:
         for rs in link.events(args.timeout):
             if rs[0] not in (EVT_SCOPE_HEADER, EVT_SCOPE_DATA):
@@ -3608,6 +3663,7 @@ def cmd_scope(link: Link, args) -> int:
             rec = asm.feed(rs)
             if rec is None:
                 continue
+            began = time.monotonic()
             name = args.outdir / ("scope_%06d_ch%d_t%d.bin" % (count, rec["channel"] + 1, rec["tick"]))
             name.write_bytes(rec["state"] + rec["data"])
             d = rec["data"]
@@ -3623,12 +3679,16 @@ def cmd_scope(link: Link, args) -> int:
                 rec["tick"] / 1000.0, rec["channel"] + 1, rec["seq"], min(d[1:]), max(d[1:]), summary, name.name))
             count += 1
             saved[rec["channel"]] += 1
+            slowest = max(slowest, time.monotonic() - began)
             if args.count and count >= args.count:
                 break
     except KeyboardInterrupt:
         pass
     finally:
-        link.stream(0)
+        try:
+            link.stream(0)
+        finally:
+            link.t = drain.close()
     # What the instrument copied against what is in the files. A record is numbered by the link as it copies
     # it, so a number missing among the files is a record that was copied and did not get here whole.
     after = link.info()
@@ -3637,6 +3697,8 @@ def cmd_scope(link: Link, args) -> int:
         print("link         %d copied and %d skipped while this ran (%d and %d in the link's count); it can copy one or two after the last saved"
               % (after["scope_records"] - before["scope_records"], after["scope_skipped"] - before["scope_skipped"],
                  after["scope_records"], after["scope_skipped"]))
+    print("host         saving and printing a record took %d ms at most; %d reports waited at most for the main loop"
+          % (round(slowest * 1000), drain.most))
     lost = asm.lost()
     for line in lost:
         print("lost         %s" % line)

@@ -1,4 +1,4 @@
-# On the unit, 2026-12-09: the amplitude set from the host, 1 Hz over USB, and a record that did not arrive
+# On the unit, 2026-12-09: amplitude and 1 Hz over USB, records that did not arrive, levels, a charge pump
 
 ## The generator's amplitude set from the host
 
@@ -209,3 +209,49 @@ lost         none between the first and the last record of each channel
   (`state_check` in `link.c`), and the mark was still there. `scope` now says "in the link's
   count". What else of the link's state outlives a restart like that one, and whether any of
   it matters, has not been gone through.
+
+## Where the lost records go: the host's queue of 30 reports
+
+At 2 ms per division, where a record had been lost before, 1000 records
+([`sessions/2026-12-09_lost_records`](../sessions/2026-12-09_lost_records/README.md)) ended:
+
+```
+saved        1000 records: 497 of CH1, 503 of CH2
+link         1012 copied and 0 skipped while this ran (2049 and 223 in the link's count); it can copy one or two after the last saved
+```
+
+and twelve lines of records lost, at nine moments of the 43.5 s:
+
+| At | What arrived of the record |
+|---|---|
+| 9.7 s | CH1 203: its header and 968 of its 1024 bytes; the report at byte 336 did not |
+| 11.6 and 11.7 s | CH2 60: its header and 280 bytes. CH1 226, the next record sent: 632 bytes, from byte 392 on, without its header |
+| 15.7 s | CH1 16: 632 bytes, from byte 392 on, without its header |
+| 16.3 s | CH1 23: nothing. CH2 114, sent right after it: 72 bytes, from byte 952 on, without its header |
+| 20.2 s | CH1 68: nothing. CH2 159, sent right after it: 16 bytes, from byte 1008 on, without its header |
+| 20.8, 20.9 and 21.2 s | CH1 75, 77 and 80: from bytes 392, 560 and 336 on, without their headers |
+| 33.7 s | CH1 225: 632 bytes, from byte 392 on, without its header |
+
+- The link copied every one of them and skipped none: they left the instrument's side
+  numbered. What is missing is, in eleven of the twelve, a run of reports that ends where
+  the reading picks up again: the start of a record (its header and the 6 to 10 reports
+  after it), a whole record and the first 18 or 19 reports of the next, the end of one and
+  the start of the next. Once it is a single report.
+- That is what a queue of fixed length that drops its oldest entry does when nobody reads
+  it for a while. hidapi's backend for macOS has one: its `hid_report_callback` drops the
+  oldest report waiting when more than 30 are (`mac/hid.c`; a copy of hidapi's source was
+  read for this, not the build on the owner's Mac). A pair of records is 40 reports in
+  40 ms, so a reader that is away for 30 ms as one arrives loses the start of CH1's, which
+  is the record that was missing on 2026-12-02 and again this morning.
+- What kept the reader away, nine times in 43 s and for 37 ms or more each, is not known.
+  `scope` saved a file and printed a line for each record in the loop that read the
+  reports.
+- So `scope` now reads the reports in a thread of its own into a queue without a limit
+  (`Drain`), and the loop that saves and prints takes them from there. Its closing lines
+  gain one: the longest a record took to save and print, and the most reports that waited
+  for that loop. With a stand-in for hidapi's queue that keeps 30, a reader that takes
+  30 ms over each record loses records without the thread and none with it
+  (`test/test_records.py`). On the unit it has not run yet.
+- At 50 µs per division nothing had been lost in 600: there the reports come one after
+  another without a pause and the reader is never idle when a burst starts. That fits,
+  and is not more than that.

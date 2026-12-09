@@ -1,0 +1,1014 @@
+10005.501 s  CH1  seq  90  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000000_ch1_t10005501.bin
+10005.502 s  CH2  seq 181  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000001_ch2_t10005502.bin
+10005.587 s  CH1  seq  91  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000002_ch1_t10005587.bin
+10005.588 s  CH2  seq 182  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000003_ch2_t10005588.bin
+10005.674 s  CH1  seq  92  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000004_ch1_t10005674.bin
+10005.675 s  CH2  seq 183  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000005_ch2_t10005675.bin
+10005.759 s  CH1  seq  93  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000006_ch1_t10005759.bin
+10005.761 s  CH2  seq 184  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000007_ch2_t10005761.bin
+10005.846 s  CH1  seq  94  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000008_ch1_t10005846.bin
+10005.847 s  CH2  seq 185  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000009_ch2_t10005847.bin
+10005.932 s  CH1  seq  95  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000010_ch1_t10005932.bin
+10005.933 s  CH2  seq 186  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000011_ch2_t10005933.bin
+10006.018 s  CH1  seq  96  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000012_ch1_t10006018.bin
+10006.019 s  CH2  seq 187  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000013_ch2_t10006019.bin
+10006.104 s  CH1  seq  97  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000014_ch1_t10006104.bin
+10006.105 s  CH2  seq 188  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000015_ch2_t10006105.bin
+10006.189 s  CH1  seq  98  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000016_ch1_t10006189.bin
+10006.191 s  CH2  seq 189  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000017_ch2_t10006191.bin
+10006.277 s  CH1  seq  99  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000018_ch1_t10006277.bin
+10006.278 s  CH2  seq 190  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000019_ch2_t10006278.bin
+10006.363 s  CH1  seq 100  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000020_ch1_t10006363.bin
+10006.364 s  CH2  seq 191  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000021_ch2_t10006364.bin
+10006.449 s  CH1  seq 101  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000022_ch1_t10006449.bin
+10006.451 s  CH2  seq 192  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000023_ch2_t10006451.bin
+10006.536 s  CH1  seq 102  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  4.99kHz  -> scope_000024_ch1_t10006536.bin
+10006.537 s  CH2  seq 193  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000025_ch2_t10006537.bin
+10006.622 s  CH1  seq 103  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000026_ch1_t10006622.bin
+10006.624 s  CH2  seq 194  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000027_ch2_t10006624.bin
+10006.708 s  CH1  seq 104  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000028_ch1_t10006708.bin
+10006.709 s  CH2  seq 195  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000029_ch2_t10006709.bin
+10006.794 s  CH1  seq 105  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000030_ch1_t10006794.bin
+10006.796 s  CH2  seq 196  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000031_ch2_t10006796.bin
+10006.880 s  CH1  seq 106  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000032_ch1_t10006880.bin
+10006.882 s  CH2  seq 197  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000033_ch2_t10006882.bin
+10006.967 s  CH1  seq 107  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000034_ch1_t10006967.bin
+10006.968 s  CH2  seq 198  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000035_ch2_t10006968.bin
+10007.053 s  CH1  seq 108  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000036_ch1_t10007053.bin
+10007.055 s  CH2  seq 199  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000037_ch2_t10007055.bin
+10007.139 s  CH1  seq 109  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000038_ch1_t10007139.bin
+10007.141 s  CH2  seq 200  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000039_ch2_t10007141.bin
+10007.226 s  CH1  seq 110  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  4.99kHz  -> scope_000040_ch1_t10007226.bin
+10007.228 s  CH2  seq 201  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000041_ch2_t10007228.bin
+10007.313 s  CH1  seq 111  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000042_ch1_t10007313.bin
+10007.314 s  CH2  seq 202  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000043_ch2_t10007314.bin
+10007.399 s  CH1  seq 112  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000044_ch1_t10007399.bin
+10007.401 s  CH2  seq 203  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000045_ch2_t10007401.bin
+10007.486 s  CH1  seq 113  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000046_ch1_t10007486.bin
+10007.487 s  CH2  seq 204  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000047_ch2_t10007487.bin
+10007.572 s  CH1  seq 114  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000048_ch1_t10007572.bin
+10007.574 s  CH2  seq 205  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000049_ch2_t10007574.bin
+10007.658 s  CH1  seq 115  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000050_ch1_t10007658.bin
+10007.659 s  CH2  seq 206  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000051_ch2_t10007659.bin
+10007.744 s  CH1  seq 116  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000052_ch1_t10007744.bin
+10007.746 s  CH2  seq 207  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000053_ch2_t10007746.bin
+10007.830 s  CH1  seq 117  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000054_ch1_t10007830.bin
+10007.832 s  CH2  seq 208  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000055_ch2_t10007832.bin
+10007.917 s  CH1  seq 118  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000056_ch1_t10007917.bin
+10007.918 s  CH2  seq 209  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000057_ch2_t10007918.bin
+10008.004 s  CH1  seq 119  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000058_ch1_t10008004.bin
+10008.005 s  CH2  seq 210  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000059_ch2_t10008005.bin
+10008.089 s  CH1  seq 120  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000060_ch1_t10008089.bin
+10008.091 s  CH2  seq 211  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000061_ch2_t10008091.bin
+10008.177 s  CH1  seq 121  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  4.99kHz  -> scope_000062_ch1_t10008177.bin
+10008.178 s  CH2  seq 212  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000063_ch2_t10008178.bin
+10008.263 s  CH1  seq 122  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000064_ch1_t10008263.bin
+10008.265 s  CH2  seq 213  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000065_ch2_t10008265.bin
+10008.349 s  CH1  seq 123  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000066_ch1_t10008349.bin
+10008.351 s  CH2  seq 214  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000067_ch2_t10008351.bin
+10008.436 s  CH1  seq 124  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000068_ch1_t10008436.bin
+10008.437 s  CH2  seq 215  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000069_ch2_t10008437.bin
+10008.522 s  CH1  seq 125  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000070_ch1_t10008522.bin
+10008.523 s  CH2  seq 216  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000071_ch2_t10008523.bin
+10008.607 s  CH1  seq 126  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000072_ch1_t10008607.bin
+10008.609 s  CH2  seq 217  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000073_ch2_t10008609.bin
+10008.694 s  CH1  seq 127  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000074_ch1_t10008694.bin
+10008.695 s  CH2  seq 218  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000075_ch2_t10008695.bin
+10008.779 s  CH1  seq 128  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000076_ch1_t10008779.bin
+10008.781 s  CH2  seq 219  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000077_ch2_t10008781.bin
+10008.867 s  CH1  seq 129  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000078_ch1_t10008867.bin
+10008.868 s  CH2  seq 220  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000079_ch2_t10008868.bin
+10008.953 s  CH1  seq 130  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000080_ch1_t10008953.bin
+10008.955 s  CH2  seq 221  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000081_ch2_t10008955.bin
+10009.039 s  CH1  seq 131  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000082_ch1_t10009039.bin
+10009.041 s  CH2  seq 222  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000083_ch2_t10009041.bin
+10009.127 s  CH1  seq 132  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000084_ch1_t10009127.bin
+10009.128 s  CH2  seq 223  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000085_ch2_t10009128.bin
+10009.213 s  CH1  seq 133  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000086_ch1_t10009213.bin
+10009.215 s  CH2  seq 224  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000087_ch2_t10009215.bin
+10009.299 s  CH1  seq 134  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000088_ch1_t10009299.bin
+10009.301 s  CH2  seq 225  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000089_ch2_t10009301.bin
+10009.386 s  CH1  seq 135  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000090_ch1_t10009386.bin
+10009.388 s  CH2  seq 226  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000091_ch2_t10009388.bin
+10009.473 s  CH1  seq 136  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000092_ch1_t10009473.bin
+10009.474 s  CH2  seq 227  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000093_ch2_t10009474.bin
+10009.558 s  CH1  seq 137  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000094_ch1_t10009558.bin
+10009.560 s  CH2  seq 228  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000095_ch2_t10009560.bin
+10009.645 s  CH1  seq 138  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000096_ch1_t10009645.bin
+10009.646 s  CH2  seq 229  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000097_ch2_t10009646.bin
+10009.731 s  CH1  seq 139  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000098_ch1_t10009731.bin
+10009.732 s  CH2  seq 230  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000099_ch2_t10009732.bin
+10009.817 s  CH1  seq 140  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000100_ch1_t10009817.bin
+10009.819 s  CH2  seq 231  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000101_ch2_t10009819.bin
+10009.904 s  CH1  seq 141  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000102_ch1_t10009904.bin
+10009.905 s  CH2  seq 232  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000103_ch2_t10009905.bin
+10009.989 s  CH1  seq 142  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000104_ch1_t10009989.bin
+10009.991 s  CH2  seq 233  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000105_ch2_t10009991.bin
+10010.077 s  CH1  seq 143  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000106_ch1_t10010077.bin
+10010.078 s  CH2  seq 234  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000107_ch2_t10010078.bin
+10010.163 s  CH1  seq 144  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000108_ch1_t10010163.bin
+10010.164 s  CH2  seq 235  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000109_ch2_t10010164.bin
+10010.248 s  CH1  seq 145  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000110_ch1_t10010248.bin
+10010.250 s  CH2  seq 236  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000111_ch2_t10010250.bin
+10010.335 s  CH1  seq 146  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000112_ch1_t10010335.bin
+10010.336 s  CH2  seq 237  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000113_ch2_t10010336.bin
+10010.421 s  CH1  seq 147  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000114_ch1_t10010421.bin
+10010.422 s  CH2  seq 238  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000115_ch2_t10010422.bin
+10010.507 s  CH1  seq 148  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000116_ch1_t10010507.bin
+10010.508 s  CH2  seq 239  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000117_ch2_t10010508.bin
+10010.593 s  CH1  seq 149  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000118_ch1_t10010593.bin
+10010.594 s  CH2  seq 240  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000119_ch2_t10010594.bin
+10010.678 s  CH1  seq 150  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000120_ch1_t10010678.bin
+10010.680 s  CH2  seq 241  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000121_ch2_t10010680.bin
+10010.765 s  CH1  seq 151  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000122_ch1_t10010765.bin
+10010.766 s  CH2  seq 242  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000123_ch2_t10010766.bin
+10010.851 s  CH1  seq 152  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000124_ch1_t10010851.bin
+10010.852 s  CH2  seq 243  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000125_ch2_t10010852.bin
+10010.937 s  CH1  seq 153  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000126_ch1_t10010937.bin
+10010.938 s  CH2  seq 244  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000127_ch2_t10010938.bin
+10011.023 s  CH1  seq 154  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000128_ch1_t10011023.bin
+10011.025 s  CH2  seq 245  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000129_ch2_t10011025.bin
+10011.109 s  CH1  seq 155  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000130_ch1_t10011109.bin
+10011.111 s  CH2  seq 246  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000131_ch2_t10011111.bin
+10011.195 s  CH1  seq 156  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000132_ch1_t10011195.bin
+10011.196 s  CH2  seq 247  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000133_ch2_t10011196.bin
+10011.281 s  CH1  seq 157  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000134_ch1_t10011281.bin
+10011.282 s  CH2  seq 248  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000135_ch2_t10011282.bin
+10011.367 s  CH1  seq 158  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000136_ch1_t10011367.bin
+10011.369 s  CH2  seq 249  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000137_ch2_t10011369.bin
+10011.453 s  CH1  seq 159  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000138_ch1_t10011453.bin
+10011.455 s  CH2  seq 250  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000139_ch2_t10011455.bin
+10011.538 s  CH1  seq 160  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000140_ch1_t10011538.bin
+10011.540 s  CH2  seq 251  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000141_ch2_t10011540.bin
+10011.625 s  CH1  seq 161  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000142_ch1_t10011625.bin
+10011.626 s  CH2  seq 252  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000143_ch2_t10011626.bin
+10011.710 s  CH1  seq 162  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000144_ch1_t10011710.bin
+10011.712 s  CH2  seq 253  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000145_ch2_t10011712.bin
+10011.797 s  CH1  seq 163  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000146_ch1_t10011797.bin
+10011.798 s  CH2  seq 254  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000147_ch2_t10011798.bin
+10011.883 s  CH1  seq 164  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000148_ch1_t10011883.bin
+10011.885 s  CH2  seq 255  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000149_ch2_t10011885.bin
+10011.968 s  CH1  seq 165  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000150_ch1_t10011968.bin
+10011.970 s  CH2  seq   0  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000151_ch2_t10011970.bin
+10012.055 s  CH1  seq 166  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000152_ch1_t10012055.bin
+10012.056 s  CH2  seq   1  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000153_ch2_t10012056.bin
+10012.140 s  CH1  seq 167  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000154_ch1_t10012140.bin
+10012.142 s  CH2  seq   2  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000155_ch2_t10012142.bin
+10012.227 s  CH1  seq 168  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000156_ch1_t10012227.bin
+10012.228 s  CH2  seq   3  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000157_ch2_t10012228.bin
+10012.313 s  CH1  seq 169  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000158_ch1_t10012313.bin
+10012.314 s  CH2  seq   4  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000159_ch2_t10012314.bin
+10012.398 s  CH1  seq 170  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000160_ch1_t10012398.bin
+10012.399 s  CH2  seq   5  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000161_ch2_t10012399.bin
+10012.485 s  CH1  seq 171  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000162_ch1_t10012485.bin
+10012.486 s  CH2  seq   6  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000163_ch2_t10012486.bin
+10012.570 s  CH1  seq 172  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000164_ch1_t10012570.bin
+10012.572 s  CH2  seq   7  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000165_ch2_t10012572.bin
+10012.657 s  CH1  seq 173  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000166_ch1_t10012657.bin
+10012.658 s  CH2  seq   8  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000167_ch2_t10012658.bin
+10012.743 s  CH1  seq 174  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000168_ch1_t10012743.bin
+10012.744 s  CH2  seq   9  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000169_ch2_t10012744.bin
+10012.828 s  CH1  seq 175  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000170_ch1_t10012828.bin
+10012.829 s  CH2  seq  10  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000171_ch2_t10012829.bin
+10012.915 s  CH1  seq 176  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000172_ch1_t10012915.bin
+10012.916 s  CH2  seq  11  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000173_ch2_t10012916.bin
+10013.000 s  CH1  seq 177  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000174_ch1_t10013000.bin
+10013.002 s  CH2  seq  12  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000175_ch2_t10013002.bin
+10013.087 s  CH1  seq 178  min  79  max 157  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000176_ch1_t10013087.bin
+10013.089 s  CH2  seq  13  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000177_ch2_t10013089.bin
+10013.173 s  CH1  seq 179  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000178_ch1_t10013173.bin
+10013.175 s  CH2  seq  14  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000179_ch2_t10013175.bin
+10013.258 s  CH1  seq 180  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000180_ch1_t10013258.bin
+10013.260 s  CH2  seq  15  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000181_ch2_t10013260.bin
+10013.345 s  CH1  seq 181  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000182_ch1_t10013345.bin
+10013.346 s  CH2  seq  16  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000183_ch2_t10013346.bin
+10013.430 s  CH1  seq 182  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000184_ch1_t10013430.bin
+10013.432 s  CH2  seq  17  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000185_ch2_t10013432.bin
+10013.517 s  CH1  seq 183  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000186_ch1_t10013517.bin
+10013.518 s  CH2  seq  18  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000187_ch2_t10013518.bin
+10013.603 s  CH1  seq 184  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000188_ch1_t10013603.bin
+10013.604 s  CH2  seq  19  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000189_ch2_t10013604.bin
+10013.688 s  CH1  seq 185  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000190_ch1_t10013688.bin
+10013.690 s  CH2  seq  20  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000191_ch2_t10013690.bin
+10013.775 s  CH1  seq 186  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000192_ch1_t10013775.bin
+10013.776 s  CH2  seq  21  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000193_ch2_t10013776.bin
+10013.860 s  CH1  seq 187  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000194_ch1_t10013860.bin
+10013.862 s  CH2  seq  22  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000195_ch2_t10013862.bin
+10013.947 s  CH1  seq 188  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000196_ch1_t10013947.bin
+10013.948 s  CH2  seq  23  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000197_ch2_t10013948.bin
+10014.033 s  CH1  seq 189  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000198_ch1_t10014033.bin
+10014.035 s  CH2  seq  24  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000199_ch2_t10014035.bin
+10014.118 s  CH1  seq 190  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000200_ch1_t10014118.bin
+10014.120 s  CH2  seq  25  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000201_ch2_t10014120.bin
+10014.205 s  CH1  seq 191  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000202_ch1_t10014205.bin
+10014.206 s  CH2  seq  26  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000203_ch2_t10014206.bin
+10014.291 s  CH1  seq 192  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000204_ch1_t10014291.bin
+10014.292 s  CH2  seq  27  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000205_ch2_t10014292.bin
+10014.377 s  CH1  seq 193  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000206_ch1_t10014377.bin
+10014.378 s  CH2  seq  28  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000207_ch2_t10014378.bin
+10014.463 s  CH1  seq 194  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000208_ch1_t10014463.bin
+10014.464 s  CH2  seq  29  min 139  max 147  1V/div X1  2ms/div  Vpp 320mV  -> scope_000209_ch2_t10014464.bin
+10014.548 s  CH1  seq 195  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000210_ch1_t10014548.bin
+10014.549 s  CH2  seq  30  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000211_ch2_t10014549.bin
+10014.634 s  CH1  seq 196  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000212_ch1_t10014634.bin
+10014.636 s  CH2  seq  31  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000213_ch2_t10014636.bin
+10014.720 s  CH1  seq 197  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000214_ch1_t10014720.bin
+10014.721 s  CH2  seq  32  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000215_ch2_t10014721.bin
+10014.807 s  CH1  seq 198  min  79  max 158  1V/div X1  2ms/div  Vpp 3.16V  5kHz  -> scope_000216_ch1_t10014807.bin
+10014.808 s  CH2  seq  33  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000217_ch2_t10014808.bin
+10014.893 s  CH1  seq 199  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000218_ch1_t10014893.bin
+10014.894 s  CH2  seq  34  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000219_ch2_t10014894.bin
+10014.978 s  CH1  seq 200  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000220_ch1_t10014978.bin
+10014.979 s  CH2  seq  35  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000221_ch2_t10014979.bin
+10015.065 s  CH1  seq 201  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000222_ch1_t10015065.bin
+10015.066 s  CH2  seq  36  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000223_ch2_t10015066.bin
+10015.150 s  CH1  seq 202  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000224_ch1_t10015150.bin
+10015.152 s  CH2  seq  37  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000225_ch2_t10015152.bin
+10015.238 s  CH2  seq  38  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000226_ch2_t10015238.bin
+10015.323 s  CH1  seq 204  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000227_ch1_t10015323.bin
+10015.324 s  CH2  seq  39  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000228_ch2_t10015324.bin
+10015.408 s  CH1  seq 205  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000229_ch1_t10015408.bin
+10015.410 s  CH2  seq  40  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000230_ch2_t10015410.bin
+10015.495 s  CH1  seq 206  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000231_ch1_t10015495.bin
+10015.496 s  CH2  seq  41  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000232_ch2_t10015496.bin
+10015.581 s  CH1  seq 207  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000233_ch1_t10015581.bin
+10015.582 s  CH2  seq  42  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000234_ch2_t10015582.bin
+10015.667 s  CH1  seq 208  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000235_ch1_t10015667.bin
+10015.668 s  CH2  seq  43  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000236_ch2_t10015668.bin
+10015.753 s  CH1  seq 209  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000237_ch1_t10015753.bin
+10015.754 s  CH2  seq  44  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000238_ch2_t10015754.bin
+10015.838 s  CH1  seq 210  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000239_ch1_t10015838.bin
+10015.840 s  CH2  seq  45  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000240_ch2_t10015840.bin
+10015.924 s  CH1  seq 211  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000241_ch1_t10015924.bin
+10015.926 s  CH2  seq  46  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000242_ch2_t10015926.bin
+10016.011 s  CH1  seq 212  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000243_ch1_t10016011.bin
+10016.012 s  CH2  seq  47  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000244_ch2_t10016012.bin
+10016.097 s  CH1  seq 213  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000245_ch1_t10016097.bin
+10016.098 s  CH2  seq  48  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000246_ch2_t10016098.bin
+10016.183 s  CH1  seq 214  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000247_ch1_t10016183.bin
+10016.184 s  CH2  seq  49  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000248_ch2_t10016184.bin
+10016.268 s  CH1  seq 215  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000249_ch1_t10016268.bin
+10016.270 s  CH2  seq  50  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000250_ch2_t10016270.bin
+10016.354 s  CH1  seq 216  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000251_ch1_t10016354.bin
+10016.356 s  CH2  seq  51  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000252_ch2_t10016356.bin
+10016.439 s  CH1  seq 217  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000253_ch1_t10016439.bin
+10016.441 s  CH2  seq  52  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000254_ch2_t10016441.bin
+10016.526 s  CH1  seq 218  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000255_ch1_t10016526.bin
+10016.528 s  CH2  seq  53  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000256_ch2_t10016528.bin
+10016.612 s  CH1  seq 219  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000257_ch1_t10016612.bin
+10016.614 s  CH2  seq  54  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000258_ch2_t10016614.bin
+10016.697 s  CH1  seq 220  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000259_ch1_t10016697.bin
+10016.699 s  CH2  seq  55  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000260_ch2_t10016699.bin
+10016.784 s  CH1  seq 221  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000261_ch1_t10016784.bin
+10016.785 s  CH2  seq  56  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000262_ch2_t10016785.bin
+10016.869 s  CH1  seq 222  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000263_ch1_t10016869.bin
+10016.871 s  CH2  seq  57  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000264_ch2_t10016871.bin
+10016.955 s  CH1  seq 223  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000265_ch1_t10016955.bin
+10016.956 s  CH2  seq  58  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000266_ch2_t10016956.bin
+10017.041 s  CH1  seq 224  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000267_ch1_t10017041.bin
+10017.042 s  CH2  seq  59  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000268_ch2_t10017042.bin
+10017.127 s  CH1  seq 225  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000269_ch1_t10017127.bin
+10017.215 s  CH2  seq  61  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000270_ch2_t10017215.bin
+10017.299 s  CH1  seq 227  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000271_ch1_t10017299.bin
+10017.301 s  CH2  seq  62  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000272_ch2_t10017301.bin
+10017.385 s  CH1  seq 228  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000273_ch1_t10017385.bin
+10017.386 s  CH2  seq  63  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000274_ch2_t10017386.bin
+10017.471 s  CH1  seq 229  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000275_ch1_t10017471.bin
+10017.472 s  CH2  seq  64  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000276_ch2_t10017472.bin
+10017.557 s  CH1  seq 230  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000277_ch1_t10017557.bin
+10017.558 s  CH2  seq  65  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000278_ch2_t10017558.bin
+10017.643 s  CH1  seq 231  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000279_ch1_t10017643.bin
+10017.645 s  CH2  seq  66  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000280_ch2_t10017645.bin
+10017.728 s  CH1  seq 232  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000281_ch1_t10017728.bin
+10017.730 s  CH2  seq  67  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000282_ch2_t10017730.bin
+10017.815 s  CH1  seq 233  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000283_ch1_t10017815.bin
+10017.816 s  CH2  seq  68  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000284_ch2_t10017816.bin
+10017.900 s  CH1  seq 234  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000285_ch1_t10017900.bin
+10017.902 s  CH2  seq  69  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000286_ch2_t10017902.bin
+10017.987 s  CH1  seq 235  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000287_ch1_t10017987.bin
+10017.988 s  CH2  seq  70  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000288_ch2_t10017988.bin
+10018.073 s  CH1  seq 236  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000289_ch1_t10018073.bin
+10018.075 s  CH2  seq  71  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000290_ch2_t10018075.bin
+10018.159 s  CH1  seq 237  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000291_ch1_t10018159.bin
+10018.160 s  CH2  seq  72  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000292_ch2_t10018160.bin
+10018.245 s  CH1  seq 238  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000293_ch1_t10018245.bin
+10018.246 s  CH2  seq  73  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000294_ch2_t10018246.bin
+10018.330 s  CH1  seq 239  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000295_ch1_t10018330.bin
+10018.332 s  CH2  seq  74  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000296_ch2_t10018332.bin
+10018.417 s  CH1  seq 240  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000297_ch1_t10018417.bin
+10018.418 s  CH2  seq  75  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000298_ch2_t10018418.bin
+10018.503 s  CH1  seq 241  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000299_ch1_t10018503.bin
+10018.505 s  CH2  seq  76  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000300_ch2_t10018505.bin
+10018.588 s  CH1  seq 242  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000301_ch1_t10018588.bin
+10018.590 s  CH2  seq  77  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000302_ch2_t10018590.bin
+10018.675 s  CH1  seq 243  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000303_ch1_t10018675.bin
+10018.676 s  CH2  seq  78  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000304_ch2_t10018676.bin
+10018.760 s  CH1  seq 244  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000305_ch1_t10018760.bin
+10018.762 s  CH2  seq  79  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000306_ch2_t10018762.bin
+10018.847 s  CH1  seq 245  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000307_ch1_t10018847.bin
+10018.848 s  CH2  seq  80  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000308_ch2_t10018848.bin
+10018.933 s  CH1  seq 246  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000309_ch1_t10018933.bin
+10018.934 s  CH2  seq  81  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000310_ch2_t10018934.bin
+10019.019 s  CH1  seq 247  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000311_ch1_t10019019.bin
+10019.021 s  CH2  seq  82  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000312_ch2_t10019021.bin
+10019.105 s  CH1  seq 248  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000313_ch1_t10019105.bin
+10019.106 s  CH2  seq  83  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000314_ch2_t10019106.bin
+10019.191 s  CH1  seq 249  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000315_ch1_t10019191.bin
+10019.192 s  CH2  seq  84  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000316_ch2_t10019192.bin
+10019.277 s  CH1  seq 250  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000317_ch1_t10019277.bin
+10019.278 s  CH2  seq  85  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000318_ch2_t10019278.bin
+10019.363 s  CH1  seq 251  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000319_ch1_t10019363.bin
+10019.364 s  CH2  seq  86  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000320_ch2_t10019364.bin
+10019.448 s  CH1  seq 252  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000321_ch1_t10019448.bin
+10019.449 s  CH2  seq  87  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000322_ch2_t10019449.bin
+10019.535 s  CH1  seq 253  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000323_ch1_t10019535.bin
+10019.536 s  CH2  seq  88  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000324_ch2_t10019536.bin
+10019.620 s  CH1  seq 254  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000325_ch1_t10019620.bin
+10019.622 s  CH2  seq  89  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000326_ch2_t10019622.bin
+10019.707 s  CH1  seq 255  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000327_ch1_t10019707.bin
+10019.708 s  CH2  seq  90  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000328_ch2_t10019708.bin
+10019.793 s  CH1  seq   0  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000329_ch1_t10019793.bin
+10019.794 s  CH2  seq  91  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000330_ch2_t10019794.bin
+10019.878 s  CH1  seq   1  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000331_ch1_t10019878.bin
+10019.880 s  CH2  seq  92  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000332_ch2_t10019880.bin
+10019.965 s  CH1  seq   2  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000333_ch1_t10019965.bin
+10019.966 s  CH2  seq  93  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000334_ch2_t10019966.bin
+10020.051 s  CH1  seq   3  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000335_ch1_t10020051.bin
+10020.052 s  CH2  seq  94  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000336_ch2_t10020052.bin
+10020.137 s  CH1  seq   4  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000337_ch1_t10020137.bin
+10020.138 s  CH2  seq  95  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000338_ch2_t10020138.bin
+10020.223 s  CH1  seq   5  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000339_ch1_t10020223.bin
+10020.224 s  CH2  seq  96  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000340_ch2_t10020224.bin
+10020.308 s  CH1  seq   6  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000341_ch1_t10020308.bin
+10020.310 s  CH2  seq  97  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000342_ch2_t10020310.bin
+10020.394 s  CH1  seq   7  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000343_ch1_t10020394.bin
+10020.396 s  CH2  seq  98  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000344_ch2_t10020396.bin
+10020.479 s  CH1  seq   8  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000345_ch1_t10020479.bin
+10020.481 s  CH2  seq  99  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000346_ch2_t10020481.bin
+10020.566 s  CH1  seq   9  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000347_ch1_t10020566.bin
+10020.568 s  CH2  seq 100  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000348_ch2_t10020568.bin
+10020.653 s  CH1  seq  10  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000349_ch1_t10020653.bin
+10020.654 s  CH2  seq 101  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000350_ch2_t10020654.bin
+10020.738 s  CH1  seq  11  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000351_ch1_t10020738.bin
+10020.739 s  CH2  seq 102  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000352_ch2_t10020739.bin
+10020.824 s  CH1  seq  12  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000353_ch1_t10020824.bin
+10020.826 s  CH2  seq 103  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000354_ch2_t10020826.bin
+10020.909 s  CH1  seq  13  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000355_ch1_t10020909.bin
+10020.911 s  CH2  seq 104  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000356_ch2_t10020911.bin
+10020.996 s  CH1  seq  14  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000357_ch1_t10020996.bin
+10020.997 s  CH2  seq 105  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000358_ch2_t10020997.bin
+10021.083 s  CH1  seq  15  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000359_ch1_t10021083.bin
+10021.084 s  CH2  seq 106  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000360_ch2_t10021084.bin
+10021.169 s  CH2  seq 107  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000361_ch2_t10021169.bin
+10021.254 s  CH1  seq  17  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000362_ch1_t10021254.bin
+10021.256 s  CH2  seq 108  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000363_ch2_t10021256.bin
+10021.339 s  CH1  seq  18  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000364_ch1_t10021339.bin
+10021.341 s  CH2  seq 109  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000365_ch2_t10021341.bin
+10021.426 s  CH1  seq  19  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000366_ch1_t10021426.bin
+10021.427 s  CH2  seq 110  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000367_ch2_t10021427.bin
+10021.512 s  CH1  seq  20  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000368_ch1_t10021512.bin
+10021.513 s  CH2  seq 111  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000369_ch2_t10021513.bin
+10021.597 s  CH1  seq  21  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000370_ch1_t10021597.bin
+10021.599 s  CH2  seq 112  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000371_ch2_t10021599.bin
+10021.683 s  CH1  seq  22  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000372_ch1_t10021683.bin
+10021.685 s  CH2  seq 113  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000373_ch2_t10021685.bin
+10021.855 s  CH1  seq  24  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000374_ch1_t10021855.bin
+10021.856 s  CH2  seq 115  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000375_ch2_t10021856.bin
+10021.940 s  CH1  seq  25  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000376_ch1_t10021940.bin
+10021.942 s  CH2  seq 116  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000377_ch2_t10021942.bin
+10022.027 s  CH1  seq  26  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000378_ch1_t10022027.bin
+10022.028 s  CH2  seq 117  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000379_ch2_t10022028.bin
+10022.114 s  CH1  seq  27  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000380_ch1_t10022114.bin
+10022.115 s  CH2  seq 118  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000381_ch2_t10022115.bin
+10022.199 s  CH1  seq  28  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000382_ch1_t10022199.bin
+10022.201 s  CH2  seq 119  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000383_ch2_t10022201.bin
+10022.285 s  CH1  seq  29  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000384_ch1_t10022285.bin
+10022.286 s  CH2  seq 120  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000385_ch2_t10022286.bin
+10022.370 s  CH1  seq  30  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000386_ch1_t10022370.bin
+10022.372 s  CH2  seq 121  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000387_ch2_t10022372.bin
+10022.457 s  CH1  seq  31  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000388_ch1_t10022457.bin
+10022.458 s  CH2  seq 122  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000389_ch2_t10022458.bin
+10022.543 s  CH1  seq  32  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000390_ch1_t10022543.bin
+10022.544 s  CH2  seq 123  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000391_ch2_t10022544.bin
+10022.628 s  CH1  seq  33  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000392_ch1_t10022628.bin
+10022.630 s  CH2  seq 124  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000393_ch2_t10022630.bin
+10022.715 s  CH1  seq  34  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000394_ch1_t10022715.bin
+10022.716 s  CH2  seq 125  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000395_ch2_t10022716.bin
+10022.801 s  CH1  seq  35  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000396_ch1_t10022801.bin
+10022.802 s  CH2  seq 126  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000397_ch2_t10022802.bin
+10022.887 s  CH1  seq  36  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000398_ch1_t10022887.bin
+10022.888 s  CH2  seq 127  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000399_ch2_t10022888.bin
+10022.973 s  CH1  seq  37  min  79  max 158  1V/div X1  2ms/div  Vpp 3.16V  5kHz  -> scope_000400_ch1_t10022973.bin
+10022.975 s  CH2  seq 128  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000401_ch2_t10022975.bin
+10023.059 s  CH1  seq  38  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000402_ch1_t10023059.bin
+10023.061 s  CH2  seq 129  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000403_ch2_t10023061.bin
+10023.146 s  CH1  seq  39  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000404_ch1_t10023146.bin
+10023.147 s  CH2  seq 130  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000405_ch2_t10023147.bin
+10023.232 s  CH1  seq  40  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000406_ch1_t10023232.bin
+10023.233 s  CH2  seq 131  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000407_ch2_t10023233.bin
+10023.317 s  CH1  seq  41  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000408_ch1_t10023317.bin
+10023.319 s  CH2  seq 132  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000409_ch2_t10023319.bin
+10023.404 s  CH1  seq  42  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000410_ch1_t10023404.bin
+10023.405 s  CH2  seq 133  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000411_ch2_t10023405.bin
+10023.489 s  CH1  seq  43  min  79  max 157  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000412_ch1_t10023489.bin
+10023.491 s  CH2  seq 134  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000413_ch2_t10023491.bin
+10023.576 s  CH1  seq  44  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000414_ch1_t10023576.bin
+10023.578 s  CH2  seq 135  min 141  max 145  1V/div X1  2ms/div  Vpp 160mV  -> scope_000415_ch2_t10023578.bin
+10023.663 s  CH1  seq  45  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000416_ch1_t10023663.bin
+10023.664 s  CH2  seq 136  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000417_ch2_t10023664.bin
+10023.748 s  CH1  seq  46  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000418_ch1_t10023748.bin
+10023.750 s  CH2  seq 137  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000419_ch2_t10023750.bin
+10023.835 s  CH1  seq  47  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000420_ch1_t10023835.bin
+10023.836 s  CH2  seq 138  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000421_ch2_t10023836.bin
+10023.921 s  CH1  seq  48  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000422_ch1_t10023921.bin
+10023.922 s  CH2  seq 139  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000423_ch2_t10023922.bin
+10024.008 s  CH1  seq  49  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000424_ch1_t10024008.bin
+10024.009 s  CH2  seq 140  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000425_ch2_t10024009.bin
+10024.094 s  CH1  seq  50  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000426_ch1_t10024094.bin
+10024.096 s  CH2  seq 141  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000427_ch2_t10024096.bin
+10024.180 s  CH1  seq  51  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000428_ch1_t10024180.bin
+10024.182 s  CH2  seq 142  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000429_ch2_t10024182.bin
+10024.267 s  CH1  seq  52  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000430_ch1_t10024267.bin
+10024.268 s  CH2  seq 143  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000431_ch2_t10024268.bin
+10024.353 s  CH1  seq  53  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000432_ch1_t10024353.bin
+10024.355 s  CH2  seq 144  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000433_ch2_t10024355.bin
+10024.439 s  CH1  seq  54  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000434_ch1_t10024439.bin
+10024.441 s  CH2  seq 145  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000435_ch2_t10024441.bin
+10024.526 s  CH1  seq  55  min  80  max 159  1V/div X1  2ms/div  Vpp 3.16V  5kHz  -> scope_000436_ch1_t10024526.bin
+10024.528 s  CH2  seq 146  min 139  max 143  1V/div X1  2ms/div  Vpp 160mV  -> scope_000437_ch2_t10024528.bin
+10024.613 s  CH1  seq  56  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000438_ch1_t10024613.bin
+10024.614 s  CH2  seq 147  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000439_ch2_t10024614.bin
+10024.698 s  CH1  seq  57  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000440_ch1_t10024698.bin
+10024.700 s  CH2  seq 148  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000441_ch2_t10024700.bin
+10024.785 s  CH1  seq  58  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000442_ch1_t10024785.bin
+10024.786 s  CH2  seq 149  min 139  max 143  1V/div X1  2ms/div  Vpp 160mV  -> scope_000443_ch2_t10024786.bin
+10024.870 s  CH1  seq  59  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000444_ch1_t10024870.bin
+10024.872 s  CH2  seq 150  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000445_ch2_t10024872.bin
+10024.957 s  CH1  seq  60  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000446_ch1_t10024957.bin
+10024.958 s  CH2  seq 151  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000447_ch2_t10024958.bin
+10025.043 s  CH1  seq  61  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000448_ch1_t10025043.bin
+10025.045 s  CH2  seq 152  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000449_ch2_t10025045.bin
+10025.129 s  CH1  seq  62  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000450_ch1_t10025129.bin
+10025.131 s  CH2  seq 153  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000451_ch2_t10025131.bin
+10025.216 s  CH1  seq  63  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  4.99kHz  -> scope_000452_ch1_t10025216.bin
+10025.218 s  CH2  seq 154  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000453_ch2_t10025218.bin
+10025.303 s  CH1  seq  64  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000454_ch1_t10025303.bin
+10025.304 s  CH2  seq 155  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000455_ch2_t10025304.bin
+10025.388 s  CH1  seq  65  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000456_ch1_t10025388.bin
+10025.390 s  CH2  seq 156  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000457_ch2_t10025390.bin
+10025.475 s  CH1  seq  66  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000458_ch1_t10025475.bin
+10025.476 s  CH2  seq 157  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000459_ch2_t10025476.bin
+10025.561 s  CH1  seq  67  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000460_ch1_t10025561.bin
+10025.562 s  CH2  seq 158  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000461_ch2_t10025562.bin
+10025.734 s  CH1  seq  69  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000462_ch1_t10025734.bin
+10025.736 s  CH2  seq 160  min 141  max 144  1V/div X1  2ms/div  Vpp 120mV  -> scope_000463_ch2_t10025736.bin
+10025.820 s  CH1  seq  70  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000464_ch1_t10025820.bin
+10025.821 s  CH2  seq 161  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000465_ch2_t10025821.bin
+10025.907 s  CH1  seq  71  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000466_ch1_t10025907.bin
+10025.908 s  CH2  seq 162  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000467_ch2_t10025908.bin
+10025.993 s  CH1  seq  72  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000468_ch1_t10025993.bin
+10025.995 s  CH2  seq 163  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000469_ch2_t10025995.bin
+10026.079 s  CH1  seq  73  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000470_ch1_t10026079.bin
+10026.081 s  CH2  seq 164  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000471_ch2_t10026081.bin
+10026.167 s  CH1  seq  74  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000472_ch1_t10026167.bin
+10026.168 s  CH2  seq 165  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000473_ch2_t10026168.bin
+10026.255 s  CH2  seq 166  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000474_ch2_t10026255.bin
+10026.339 s  CH1  seq  76  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000475_ch1_t10026339.bin
+10026.341 s  CH2  seq 167  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000476_ch2_t10026341.bin
+10026.427 s  CH2  seq 168  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000477_ch2_t10026427.bin
+10026.513 s  CH1  seq  78  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000478_ch1_t10026513.bin
+10026.514 s  CH2  seq 169  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000479_ch2_t10026514.bin
+10026.598 s  CH1  seq  79  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000480_ch1_t10026598.bin
+10026.600 s  CH2  seq 170  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000481_ch2_t10026600.bin
+10026.686 s  CH2  seq 171  min 139  max 143  1V/div X1  2ms/div  Vpp 160mV  -> scope_000482_ch2_t10026686.bin
+10026.771 s  CH1  seq  81  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000483_ch1_t10026771.bin
+10026.772 s  CH2  seq 172  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000484_ch2_t10026772.bin
+10026.857 s  CH1  seq  82  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000485_ch1_t10026857.bin
+10026.859 s  CH2  seq 173  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000486_ch2_t10026859.bin
+10026.944 s  CH1  seq  83  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000487_ch1_t10026944.bin
+10026.945 s  CH2  seq 174  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000488_ch2_t10026945.bin
+10027.030 s  CH1  seq  84  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000489_ch1_t10027030.bin
+10027.031 s  CH2  seq 175  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000490_ch2_t10027031.bin
+10027.117 s  CH1  seq  85  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000491_ch1_t10027117.bin
+10027.118 s  CH2  seq 176  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000492_ch2_t10027118.bin
+10027.203 s  CH1  seq  86  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000493_ch1_t10027203.bin
+10027.205 s  CH2  seq 177  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000494_ch2_t10027205.bin
+10027.289 s  CH1  seq  87  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000495_ch1_t10027289.bin
+10027.291 s  CH2  seq 178  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000496_ch2_t10027291.bin
+10027.375 s  CH1  seq  88  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000497_ch1_t10027375.bin
+10027.376 s  CH2  seq 179  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000498_ch2_t10027376.bin
+10027.461 s  CH1  seq  89  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000499_ch1_t10027461.bin
+10027.462 s  CH2  seq 180  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000500_ch2_t10027462.bin
+10027.547 s  CH1  seq  90  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000501_ch1_t10027547.bin
+10027.548 s  CH2  seq 181  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000502_ch2_t10027548.bin
+10027.633 s  CH1  seq  91  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000503_ch1_t10027633.bin
+10027.634 s  CH2  seq 182  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000504_ch2_t10027634.bin
+10027.718 s  CH1  seq  92  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000505_ch1_t10027718.bin
+10027.720 s  CH2  seq 183  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000506_ch2_t10027720.bin
+10027.805 s  CH1  seq  93  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000507_ch1_t10027805.bin
+10027.806 s  CH2  seq 184  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000508_ch2_t10027806.bin
+10027.891 s  CH1  seq  94  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000509_ch1_t10027891.bin
+10027.892 s  CH2  seq 185  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000510_ch2_t10027892.bin
+10027.977 s  CH1  seq  95  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000511_ch1_t10027977.bin
+10027.979 s  CH2  seq 186  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000512_ch2_t10027979.bin
+10028.064 s  CH1  seq  96  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000513_ch1_t10028064.bin
+10028.066 s  CH2  seq 187  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000514_ch2_t10028066.bin
+10028.150 s  CH1  seq  97  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000515_ch1_t10028150.bin
+10028.151 s  CH2  seq 188  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000516_ch2_t10028151.bin
+10028.237 s  CH1  seq  98  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000517_ch1_t10028237.bin
+10028.238 s  CH2  seq 189  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000518_ch2_t10028238.bin
+10028.323 s  CH1  seq  99  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000519_ch1_t10028323.bin
+10028.324 s  CH2  seq 190  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000520_ch2_t10028324.bin
+10028.408 s  CH1  seq 100  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000521_ch1_t10028408.bin
+10028.410 s  CH2  seq 191  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000522_ch2_t10028410.bin
+10028.495 s  CH1  seq 101  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000523_ch1_t10028495.bin
+10028.496 s  CH2  seq 192  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000524_ch2_t10028496.bin
+10028.581 s  CH1  seq 102  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000525_ch1_t10028581.bin
+10028.582 s  CH2  seq 193  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000526_ch2_t10028582.bin
+10028.667 s  CH1  seq 103  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000527_ch1_t10028667.bin
+10028.668 s  CH2  seq 194  min 141  max 144  1V/div X1  2ms/div  Vpp 120mV  -> scope_000528_ch2_t10028668.bin
+10028.753 s  CH1  seq 104  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000529_ch1_t10028753.bin
+10028.755 s  CH2  seq 195  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000530_ch2_t10028755.bin
+10028.838 s  CH1  seq 105  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000531_ch1_t10028838.bin
+10028.840 s  CH2  seq 196  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000532_ch2_t10028840.bin
+10028.926 s  CH1  seq 106  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000533_ch1_t10028926.bin
+10028.927 s  CH2  seq 197  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000534_ch2_t10028927.bin
+10029.012 s  CH1  seq 107  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000535_ch1_t10029012.bin
+10029.014 s  CH2  seq 198  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000536_ch2_t10029014.bin
+10029.097 s  CH1  seq 108  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000537_ch1_t10029097.bin
+10029.099 s  CH2  seq 199  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000538_ch2_t10029099.bin
+10029.184 s  CH1  seq 109  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000539_ch1_t10029184.bin
+10029.185 s  CH2  seq 200  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000540_ch2_t10029185.bin
+10029.269 s  CH1  seq 110  min  79  max 158  1V/div X1  2ms/div  Vpp 3.16V  5kHz  -> scope_000541_ch1_t10029269.bin
+10029.271 s  CH2  seq 201  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000542_ch2_t10029271.bin
+10029.356 s  CH1  seq 111  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000543_ch1_t10029356.bin
+10029.357 s  CH2  seq 202  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000544_ch2_t10029357.bin
+10029.442 s  CH1  seq 112  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000545_ch1_t10029442.bin
+10029.443 s  CH2  seq 203  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000546_ch2_t10029443.bin
+10029.527 s  CH1  seq 113  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000547_ch1_t10029527.bin
+10029.529 s  CH2  seq 204  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000548_ch2_t10029529.bin
+10029.613 s  CH1  seq 114  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000549_ch1_t10029613.bin
+10029.615 s  CH2  seq 205  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000550_ch2_t10029615.bin
+10029.699 s  CH1  seq 115  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000551_ch1_t10029699.bin
+10029.701 s  CH2  seq 206  min 139  max 143  1V/div X1  2ms/div  Vpp 160mV  -> scope_000552_ch2_t10029701.bin
+10029.786 s  CH1  seq 116  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000553_ch1_t10029786.bin
+10029.787 s  CH2  seq 207  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000554_ch2_t10029787.bin
+10029.872 s  CH1  seq 117  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000555_ch1_t10029872.bin
+10029.873 s  CH2  seq 208  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000556_ch2_t10029873.bin
+10029.957 s  CH1  seq 118  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000557_ch1_t10029957.bin
+10029.959 s  CH2  seq 209  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000558_ch2_t10029959.bin
+10030.044 s  CH1  seq 119  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000559_ch1_t10030044.bin
+10030.045 s  CH2  seq 210  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000560_ch2_t10030045.bin
+10030.129 s  CH1  seq 120  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000561_ch1_t10030129.bin
+10030.131 s  CH2  seq 211  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000562_ch2_t10030131.bin
+10030.216 s  CH1  seq 121  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000563_ch1_t10030216.bin
+10030.217 s  CH2  seq 212  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000564_ch2_t10030217.bin
+10030.302 s  CH1  seq 122  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000565_ch1_t10030302.bin
+10030.304 s  CH2  seq 213  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000566_ch2_t10030304.bin
+10030.387 s  CH1  seq 123  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000567_ch1_t10030387.bin
+10030.389 s  CH2  seq 214  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000568_ch2_t10030389.bin
+10030.474 s  CH1  seq 124  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000569_ch1_t10030474.bin
+10030.475 s  CH2  seq 215  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000570_ch2_t10030475.bin
+10030.559 s  CH1  seq 125  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000571_ch1_t10030559.bin
+10030.561 s  CH2  seq 216  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000572_ch2_t10030561.bin
+10030.645 s  CH1  seq 126  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000573_ch1_t10030645.bin
+10030.646 s  CH2  seq 217  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000574_ch2_t10030646.bin
+10030.731 s  CH1  seq 127  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000575_ch1_t10030731.bin
+10030.732 s  CH2  seq 218  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000576_ch2_t10030732.bin
+10030.817 s  CH1  seq 128  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000577_ch1_t10030817.bin
+10030.818 s  CH2  seq 219  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000578_ch2_t10030818.bin
+10030.903 s  CH1  seq 129  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000579_ch1_t10030903.bin
+10030.905 s  CH2  seq 220  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000580_ch2_t10030905.bin
+10030.988 s  CH1  seq 130  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000581_ch1_t10030988.bin
+10030.990 s  CH2  seq 221  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000582_ch2_t10030990.bin
+10031.075 s  CH1  seq 131  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000583_ch1_t10031075.bin
+10031.076 s  CH2  seq 222  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000584_ch2_t10031076.bin
+10031.161 s  CH1  seq 132  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000585_ch1_t10031161.bin
+10031.162 s  CH2  seq 223  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000586_ch2_t10031162.bin
+10031.247 s  CH1  seq 133  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000587_ch1_t10031247.bin
+10031.248 s  CH2  seq 224  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000588_ch2_t10031248.bin
+10031.333 s  CH1  seq 134  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000589_ch1_t10031333.bin
+10031.334 s  CH2  seq 225  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000590_ch2_t10031334.bin
+10031.418 s  CH1  seq 135  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000591_ch1_t10031418.bin
+10031.419 s  CH2  seq 226  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000592_ch2_t10031419.bin
+10031.505 s  CH1  seq 136  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000593_ch1_t10031505.bin
+10031.506 s  CH2  seq 227  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000594_ch2_t10031506.bin
+10031.590 s  CH1  seq 137  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000595_ch1_t10031590.bin
+10031.592 s  CH2  seq 228  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000596_ch2_t10031592.bin
+10031.676 s  CH1  seq 138  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000597_ch1_t10031676.bin
+10031.678 s  CH2  seq 229  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000598_ch2_t10031678.bin
+10031.763 s  CH1  seq 139  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000599_ch1_t10031763.bin
+10031.764 s  CH2  seq 230  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000600_ch2_t10031764.bin
+10031.847 s  CH1  seq 140  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000601_ch1_t10031847.bin
+10031.849 s  CH2  seq 231  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000602_ch2_t10031849.bin
+10031.933 s  CH1  seq 141  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000603_ch1_t10031933.bin
+10031.935 s  CH2  seq 232  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000604_ch2_t10031935.bin
+10032.019 s  CH1  seq 142  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000605_ch1_t10032019.bin
+10032.021 s  CH2  seq 233  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000606_ch2_t10032021.bin
+10032.105 s  CH1  seq 143  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000607_ch1_t10032105.bin
+10032.106 s  CH2  seq 234  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000608_ch2_t10032106.bin
+10032.190 s  CH1  seq 144  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000609_ch1_t10032190.bin
+10032.192 s  CH2  seq 235  min 141  max 144  1V/div X1  2ms/div  Vpp 120mV  -> scope_000610_ch2_t10032192.bin
+10032.277 s  CH1  seq 145  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000611_ch1_t10032277.bin
+10032.278 s  CH2  seq 236  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000612_ch2_t10032278.bin
+10032.363 s  CH1  seq 146  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000613_ch1_t10032363.bin
+10032.365 s  CH2  seq 237  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000614_ch2_t10032365.bin
+10032.448 s  CH1  seq 147  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000615_ch1_t10032448.bin
+10032.449 s  CH2  seq 238  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000616_ch2_t10032449.bin
+10032.534 s  CH1  seq 148  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000617_ch1_t10032534.bin
+10032.536 s  CH2  seq 239  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000618_ch2_t10032536.bin
+10032.619 s  CH1  seq 149  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000619_ch1_t10032619.bin
+10032.621 s  CH2  seq 240  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000620_ch2_t10032621.bin
+10032.706 s  CH1  seq 150  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000621_ch1_t10032706.bin
+10032.708 s  CH2  seq 241  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000622_ch2_t10032708.bin
+10032.793 s  CH1  seq 151  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000623_ch1_t10032793.bin
+10032.794 s  CH2  seq 242  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000624_ch2_t10032794.bin
+10032.878 s  CH1  seq 152  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000625_ch1_t10032878.bin
+10032.879 s  CH2  seq 243  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000626_ch2_t10032879.bin
+10032.964 s  CH1  seq 153  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000627_ch1_t10032964.bin
+10032.965 s  CH2  seq 244  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000628_ch2_t10032965.bin
+10033.049 s  CH1  seq 154  min  79  max 157  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000629_ch1_t10033049.bin
+10033.051 s  CH2  seq 245  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000630_ch2_t10033051.bin
+10033.136 s  CH1  seq 155  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000631_ch1_t10033136.bin
+10033.137 s  CH2  seq 246  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000632_ch2_t10033137.bin
+10033.222 s  CH1  seq 156  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000633_ch1_t10033222.bin
+10033.224 s  CH2  seq 247  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000634_ch2_t10033224.bin
+10033.307 s  CH1  seq 157  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000635_ch1_t10033307.bin
+10033.309 s  CH2  seq 248  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000636_ch2_t10033309.bin
+10033.393 s  CH1  seq 158  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000637_ch1_t10033393.bin
+10033.395 s  CH2  seq 249  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000638_ch2_t10033395.bin
+10033.478 s  CH1  seq 159  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000639_ch1_t10033478.bin
+10033.480 s  CH2  seq 250  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000640_ch2_t10033480.bin
+10033.565 s  CH1  seq 160  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000641_ch1_t10033565.bin
+10033.566 s  CH2  seq 251  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000642_ch2_t10033566.bin
+10033.650 s  CH1  seq 161  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000643_ch1_t10033650.bin
+10033.652 s  CH2  seq 252  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000644_ch2_t10033652.bin
+10033.736 s  CH1  seq 162  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000645_ch1_t10033736.bin
+10033.738 s  CH2  seq 253  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000646_ch2_t10033738.bin
+10033.823 s  CH1  seq 163  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000647_ch1_t10033823.bin
+10033.824 s  CH2  seq 254  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000648_ch2_t10033824.bin
+10033.908 s  CH1  seq 164  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000649_ch1_t10033908.bin
+10033.910 s  CH2  seq 255  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000650_ch2_t10033910.bin
+10033.994 s  CH1  seq 165  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000651_ch1_t10033994.bin
+10033.996 s  CH2  seq   0  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000652_ch2_t10033996.bin
+10034.080 s  CH1  seq 166  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000653_ch1_t10034080.bin
+10034.082 s  CH2  seq   1  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000654_ch2_t10034082.bin
+10034.167 s  CH1  seq 167  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000655_ch1_t10034167.bin
+10034.168 s  CH2  seq   2  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000656_ch2_t10034168.bin
+10034.253 s  CH1  seq 168  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000657_ch1_t10034253.bin
+10034.254 s  CH2  seq   3  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000658_ch2_t10034254.bin
+10034.338 s  CH1  seq 169  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000659_ch1_t10034338.bin
+10034.340 s  CH2  seq   4  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000660_ch2_t10034340.bin
+10034.425 s  CH1  seq 170  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000661_ch1_t10034425.bin
+10034.426 s  CH2  seq   5  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000662_ch2_t10034426.bin
+10034.510 s  CH1  seq 171  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000663_ch1_t10034510.bin
+10034.512 s  CH2  seq   6  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000664_ch2_t10034512.bin
+10034.596 s  CH1  seq 172  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000665_ch1_t10034596.bin
+10034.598 s  CH2  seq   7  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000666_ch2_t10034598.bin
+10034.683 s  CH1  seq 173  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000667_ch1_t10034683.bin
+10034.684 s  CH2  seq   8  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000668_ch2_t10034684.bin
+10034.768 s  CH1  seq 174  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000669_ch1_t10034768.bin
+10034.769 s  CH2  seq   9  min 141  max 145  1V/div X1  2ms/div  Vpp 160mV  -> scope_000670_ch2_t10034769.bin
+10034.854 s  CH1  seq 175  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000671_ch1_t10034854.bin
+10034.856 s  CH2  seq  10  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000672_ch2_t10034856.bin
+10034.939 s  CH1  seq 176  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000673_ch1_t10034939.bin
+10034.941 s  CH2  seq  11  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000674_ch2_t10034941.bin
+10035.027 s  CH1  seq 177  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000675_ch1_t10035027.bin
+10035.028 s  CH2  seq  12  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000676_ch2_t10035028.bin
+10035.113 s  CH1  seq 178  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000677_ch1_t10035113.bin
+10035.114 s  CH2  seq  13  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000678_ch2_t10035114.bin
+10035.198 s  CH1  seq 179  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000679_ch1_t10035198.bin
+10035.199 s  CH2  seq  14  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000680_ch2_t10035199.bin
+10035.285 s  CH1  seq 180  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000681_ch1_t10035285.bin
+10035.286 s  CH2  seq  15  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000682_ch2_t10035286.bin
+10035.370 s  CH1  seq 181  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000683_ch1_t10035370.bin
+10035.372 s  CH2  seq  16  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000684_ch2_t10035372.bin
+10035.456 s  CH1  seq 182  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000685_ch1_t10035456.bin
+10035.458 s  CH2  seq  17  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000686_ch2_t10035458.bin
+10035.542 s  CH1  seq 183  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000687_ch1_t10035542.bin
+10035.544 s  CH2  seq  18  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000688_ch2_t10035544.bin
+10035.627 s  CH1  seq 184  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000689_ch1_t10035627.bin
+10035.629 s  CH2  seq  19  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000690_ch2_t10035629.bin
+10035.713 s  CH1  seq 185  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000691_ch1_t10035713.bin
+10035.715 s  CH2  seq  20  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000692_ch2_t10035715.bin
+10035.798 s  CH1  seq 186  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000693_ch1_t10035798.bin
+10035.799 s  CH2  seq  21  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000694_ch2_t10035799.bin
+10035.884 s  CH1  seq 187  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000695_ch1_t10035884.bin
+10035.886 s  CH2  seq  22  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000696_ch2_t10035886.bin
+10035.969 s  CH1  seq 188  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000697_ch1_t10035969.bin
+10035.971 s  CH2  seq  23  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000698_ch2_t10035971.bin
+10036.057 s  CH1  seq 189  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000699_ch1_t10036057.bin
+10036.058 s  CH2  seq  24  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000700_ch2_t10036058.bin
+10036.143 s  CH1  seq 190  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000701_ch1_t10036143.bin
+10036.144 s  CH2  seq  25  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000702_ch2_t10036144.bin
+10036.228 s  CH1  seq 191  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000703_ch1_t10036228.bin
+10036.230 s  CH2  seq  26  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000704_ch2_t10036230.bin
+10036.314 s  CH1  seq 192  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000705_ch1_t10036314.bin
+10036.316 s  CH2  seq  27  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000706_ch2_t10036316.bin
+10036.400 s  CH1  seq 193  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000707_ch1_t10036400.bin
+10036.401 s  CH2  seq  28  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000708_ch2_t10036401.bin
+10036.486 s  CH1  seq 194  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000709_ch1_t10036486.bin
+10036.488 s  CH2  seq  29  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000710_ch2_t10036488.bin
+10036.573 s  CH1  seq 195  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000711_ch1_t10036573.bin
+10036.574 s  CH2  seq  30  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000712_ch2_t10036574.bin
+10036.658 s  CH1  seq 196  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000713_ch1_t10036658.bin
+10036.659 s  CH2  seq  31  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000714_ch2_t10036659.bin
+10036.744 s  CH1  seq 197  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000715_ch1_t10036744.bin
+10036.746 s  CH2  seq  32  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000716_ch2_t10036746.bin
+10036.829 s  CH1  seq 198  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000717_ch1_t10036829.bin
+10036.831 s  CH2  seq  33  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000718_ch2_t10036831.bin
+10036.916 s  CH1  seq 199  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000719_ch1_t10036916.bin
+10036.918 s  CH2  seq  34  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000720_ch2_t10036918.bin
+10037.003 s  CH1  seq 200  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000721_ch1_t10037003.bin
+10037.004 s  CH2  seq  35  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000722_ch2_t10037004.bin
+10037.088 s  CH1  seq 201  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000723_ch1_t10037088.bin
+10037.089 s  CH2  seq  36  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000724_ch2_t10037089.bin
+10037.174 s  CH1  seq 202  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000725_ch1_t10037174.bin
+10037.175 s  CH2  seq  37  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000726_ch2_t10037175.bin
+10037.259 s  CH1  seq 203  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000727_ch1_t10037259.bin
+10037.261 s  CH2  seq  38  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000728_ch2_t10037261.bin
+10037.346 s  CH1  seq 204  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000729_ch1_t10037346.bin
+10037.347 s  CH2  seq  39  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000730_ch2_t10037347.bin
+10037.432 s  CH1  seq 205  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000731_ch1_t10037432.bin
+10037.434 s  CH2  seq  40  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000732_ch2_t10037434.bin
+10037.517 s  CH1  seq 206  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000733_ch1_t10037517.bin
+10037.519 s  CH2  seq  41  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000734_ch2_t10037519.bin
+10037.604 s  CH1  seq 207  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000735_ch1_t10037604.bin
+10037.605 s  CH2  seq  42  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000736_ch2_t10037605.bin
+10037.689 s  CH1  seq 208  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000737_ch1_t10037689.bin
+10037.691 s  CH2  seq  43  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000738_ch2_t10037691.bin
+10037.776 s  CH1  seq 209  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000739_ch1_t10037776.bin
+10037.777 s  CH2  seq  44  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000740_ch2_t10037777.bin
+10037.862 s  CH1  seq 210  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000741_ch1_t10037862.bin
+10037.863 s  CH2  seq  45  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000742_ch2_t10037863.bin
+10037.947 s  CH1  seq 211  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000743_ch1_t10037947.bin
+10037.949 s  CH2  seq  46  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000744_ch2_t10037949.bin
+10038.034 s  CH1  seq 212  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000745_ch1_t10038034.bin
+10038.035 s  CH2  seq  47  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000746_ch2_t10038035.bin
+10038.119 s  CH1  seq 213  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000747_ch1_t10038119.bin
+10038.121 s  CH2  seq  48  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000748_ch2_t10038121.bin
+10038.205 s  CH1  seq 214  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000749_ch1_t10038205.bin
+10038.206 s  CH2  seq  49  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000750_ch2_t10038206.bin
+10038.291 s  CH1  seq 215  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000751_ch1_t10038291.bin
+10038.292 s  CH2  seq  50  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000752_ch2_t10038292.bin
+10038.377 s  CH1  seq 216  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000753_ch1_t10038377.bin
+10038.378 s  CH2  seq  51  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000754_ch2_t10038378.bin
+10038.463 s  CH1  seq 217  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000755_ch1_t10038463.bin
+10038.464 s  CH2  seq  52  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000756_ch2_t10038464.bin
+10038.548 s  CH1  seq 218  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000757_ch1_t10038548.bin
+10038.550 s  CH2  seq  53  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000758_ch2_t10038550.bin
+10038.635 s  CH1  seq 219  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000759_ch1_t10038635.bin
+10038.636 s  CH2  seq  54  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000760_ch2_t10038636.bin
+10038.720 s  CH1  seq 220  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000761_ch1_t10038720.bin
+10038.722 s  CH2  seq  55  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000762_ch2_t10038722.bin
+10038.807 s  CH1  seq 221  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000763_ch1_t10038807.bin
+10038.808 s  CH2  seq  56  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000764_ch2_t10038808.bin
+10038.893 s  CH1  seq 222  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000765_ch1_t10038893.bin
+10038.894 s  CH2  seq  57  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000766_ch2_t10038894.bin
+10038.978 s  CH1  seq 223  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000767_ch1_t10038978.bin
+10038.980 s  CH2  seq  58  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000768_ch2_t10038980.bin
+10039.066 s  CH1  seq 224  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000769_ch1_t10039066.bin
+10039.067 s  CH2  seq  59  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000770_ch2_t10039067.bin
+10039.153 s  CH2  seq  60  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000771_ch2_t10039153.bin
+10039.237 s  CH1  seq 226  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000772_ch1_t10039237.bin
+10039.239 s  CH2  seq  61  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000773_ch2_t10039239.bin
+10039.323 s  CH1  seq 227  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000774_ch1_t10039323.bin
+10039.325 s  CH2  seq  62  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000775_ch2_t10039325.bin
+10039.409 s  CH1  seq 228  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000776_ch1_t10039409.bin
+10039.411 s  CH2  seq  63  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000777_ch2_t10039411.bin
+10039.495 s  CH1  seq 229  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000778_ch1_t10039495.bin
+10039.496 s  CH2  seq  64  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000779_ch2_t10039496.bin
+10039.581 s  CH1  seq 230  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000780_ch1_t10039581.bin
+10039.582 s  CH2  seq  65  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000781_ch2_t10039582.bin
+10039.667 s  CH1  seq 231  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000782_ch1_t10039667.bin
+10039.668 s  CH2  seq  66  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000783_ch2_t10039668.bin
+10039.753 s  CH1  seq 232  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000784_ch1_t10039753.bin
+10039.754 s  CH2  seq  67  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000785_ch2_t10039754.bin
+10039.838 s  CH1  seq 233  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000786_ch1_t10039838.bin
+10039.840 s  CH2  seq  68  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000787_ch2_t10039840.bin
+10039.925 s  CH1  seq 234  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000788_ch1_t10039925.bin
+10039.926 s  CH2  seq  69  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000789_ch2_t10039926.bin
+10040.011 s  CH1  seq 235  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000790_ch1_t10040011.bin
+10040.012 s  CH2  seq  70  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000791_ch2_t10040012.bin
+10040.097 s  CH1  seq 236  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000792_ch1_t10040097.bin
+10040.098 s  CH2  seq  71  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000793_ch2_t10040098.bin
+10040.183 s  CH1  seq 237  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000794_ch1_t10040183.bin
+10040.184 s  CH2  seq  72  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000795_ch2_t10040184.bin
+10040.268 s  CH1  seq 238  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000796_ch1_t10040268.bin
+10040.269 s  CH2  seq  73  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000797_ch2_t10040269.bin
+10040.355 s  CH1  seq 239  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000798_ch1_t10040355.bin
+10040.356 s  CH2  seq  74  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000799_ch2_t10040356.bin
+10040.440 s  CH1  seq 240  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000800_ch1_t10040440.bin
+10040.442 s  CH2  seq  75  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000801_ch2_t10040442.bin
+10040.527 s  CH1  seq 241  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000802_ch1_t10040527.bin
+10040.528 s  CH2  seq  76  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000803_ch2_t10040528.bin
+10040.613 s  CH1  seq 242  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000804_ch1_t10040613.bin
+10040.614 s  CH2  seq  77  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000805_ch2_t10040614.bin
+10040.698 s  CH1  seq 243  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000806_ch1_t10040698.bin
+10040.700 s  CH2  seq  78  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000807_ch2_t10040700.bin
+10040.785 s  CH1  seq 244  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000808_ch1_t10040785.bin
+10040.786 s  CH2  seq  79  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000809_ch2_t10040786.bin
+10040.871 s  CH1  seq 245  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000810_ch1_t10040871.bin
+10040.872 s  CH2  seq  80  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000811_ch2_t10040872.bin
+10040.957 s  CH1  seq 246  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000812_ch1_t10040957.bin
+10040.959 s  CH2  seq  81  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000813_ch2_t10040959.bin
+10041.044 s  CH1  seq 247  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000814_ch1_t10041044.bin
+10041.045 s  CH2  seq  82  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000815_ch2_t10041045.bin
+10041.129 s  CH1  seq 248  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000816_ch1_t10041129.bin
+10041.131 s  CH2  seq  83  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000817_ch2_t10041131.bin
+10041.217 s  CH1  seq 249  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000818_ch1_t10041217.bin
+10041.218 s  CH2  seq  84  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000819_ch2_t10041218.bin
+10041.303 s  CH1  seq 250  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000820_ch1_t10041303.bin
+10041.304 s  CH2  seq  85  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000821_ch2_t10041304.bin
+10041.388 s  CH1  seq 251  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000822_ch1_t10041388.bin
+10041.390 s  CH2  seq  86  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000823_ch2_t10041390.bin
+10041.476 s  CH1  seq 252  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000824_ch1_t10041476.bin
+10041.477 s  CH2  seq  87  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000825_ch2_t10041477.bin
+10041.562 s  CH1  seq 253  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000826_ch1_t10041562.bin
+10041.563 s  CH2  seq  88  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000827_ch2_t10041563.bin
+10041.647 s  CH1  seq 254  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000828_ch1_t10041647.bin
+10041.649 s  CH2  seq  89  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000829_ch2_t10041649.bin
+10041.734 s  CH1  seq 255  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000830_ch1_t10041734.bin
+10041.735 s  CH2  seq  90  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000831_ch2_t10041735.bin
+10041.819 s  CH1  seq   0  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000832_ch1_t10041819.bin
+10041.821 s  CH2  seq  91  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000833_ch2_t10041821.bin
+10041.906 s  CH1  seq   1  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000834_ch1_t10041906.bin
+10041.908 s  CH2  seq  92  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000835_ch2_t10041908.bin
+10041.993 s  CH1  seq   2  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000836_ch1_t10041993.bin
+10041.994 s  CH2  seq  93  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000837_ch2_t10041994.bin
+10042.079 s  CH1  seq   3  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000838_ch1_t10042079.bin
+10042.081 s  CH2  seq  94  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000839_ch2_t10042081.bin
+10042.166 s  CH1  seq   4  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000840_ch1_t10042166.bin
+10042.167 s  CH2  seq  95  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000841_ch2_t10042167.bin
+10042.253 s  CH1  seq   5  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000842_ch1_t10042253.bin
+10042.254 s  CH2  seq  96  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000843_ch2_t10042254.bin
+10042.338 s  CH1  seq   6  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000844_ch1_t10042338.bin
+10042.339 s  CH2  seq  97  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000845_ch2_t10042339.bin
+10042.425 s  CH1  seq   7  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000846_ch1_t10042425.bin
+10042.426 s  CH2  seq  98  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000847_ch2_t10042426.bin
+10042.511 s  CH1  seq   8  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000848_ch1_t10042511.bin
+10042.512 s  CH2  seq  99  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000849_ch2_t10042512.bin
+10042.597 s  CH1  seq   9  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000850_ch1_t10042597.bin
+10042.599 s  CH2  seq 100  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000851_ch2_t10042599.bin
+10042.684 s  CH1  seq  10  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000852_ch1_t10042684.bin
+10042.685 s  CH2  seq 101  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000853_ch2_t10042685.bin
+10042.770 s  CH1  seq  11  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000854_ch1_t10042770.bin
+10042.771 s  CH2  seq 102  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000855_ch2_t10042771.bin
+10042.857 s  CH1  seq  12  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000856_ch1_t10042857.bin
+10042.858 s  CH2  seq 103  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000857_ch2_t10042858.bin
+10042.944 s  CH1  seq  13  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000858_ch1_t10042944.bin
+10042.945 s  CH2  seq 104  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000859_ch2_t10042945.bin
+10043.030 s  CH1  seq  14  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000860_ch1_t10043030.bin
+10043.031 s  CH2  seq 105  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000861_ch2_t10043031.bin
+10043.117 s  CH1  seq  15  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000862_ch1_t10043117.bin
+10043.118 s  CH2  seq 106  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000863_ch2_t10043118.bin
+10043.203 s  CH1  seq  16  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000864_ch1_t10043203.bin
+10043.205 s  CH2  seq 107  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000865_ch2_t10043205.bin
+10043.289 s  CH1  seq  17  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000866_ch1_t10043289.bin
+10043.291 s  CH2  seq 108  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000867_ch2_t10043291.bin
+10043.376 s  CH1  seq  18  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000868_ch1_t10043376.bin
+10043.377 s  CH2  seq 109  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000869_ch2_t10043377.bin
+10043.462 s  CH1  seq  19  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000870_ch1_t10043462.bin
+10043.464 s  CH2  seq 110  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000871_ch2_t10043464.bin
+10043.548 s  CH1  seq  20  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000872_ch1_t10043548.bin
+10043.549 s  CH2  seq 111  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000873_ch2_t10043549.bin
+10043.634 s  CH1  seq  21  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000874_ch1_t10043634.bin
+10043.636 s  CH2  seq 112  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000875_ch2_t10043636.bin
+10043.720 s  CH1  seq  22  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000876_ch1_t10043720.bin
+10043.722 s  CH2  seq 113  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000877_ch2_t10043722.bin
+10043.807 s  CH1  seq  23  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000878_ch1_t10043807.bin
+10043.808 s  CH2  seq 114  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000879_ch2_t10043808.bin
+10043.893 s  CH1  seq  24  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000880_ch1_t10043893.bin
+10043.895 s  CH2  seq 115  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000881_ch2_t10043895.bin
+10043.979 s  CH1  seq  25  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000882_ch1_t10043979.bin
+10043.981 s  CH2  seq 116  min 141  max 144  1V/div X1  2ms/div  Vpp 120mV  -> scope_000883_ch2_t10043981.bin
+10044.067 s  CH1  seq  26  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000884_ch1_t10044067.bin
+10044.068 s  CH2  seq 117  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000885_ch2_t10044068.bin
+10044.153 s  CH1  seq  27  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000886_ch1_t10044153.bin
+10044.155 s  CH2  seq 118  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000887_ch2_t10044155.bin
+10044.239 s  CH1  seq  28  min  79  max 158  1V/div X1  2ms/div  Vpp 3.16V  5kHz  -> scope_000888_ch1_t10044239.bin
+10044.241 s  CH2  seq 119  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000889_ch2_t10044241.bin
+10044.326 s  CH1  seq  29  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000890_ch1_t10044326.bin
+10044.327 s  CH2  seq 120  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000891_ch2_t10044327.bin
+10044.412 s  CH1  seq  30  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000892_ch1_t10044412.bin
+10044.413 s  CH2  seq 121  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000893_ch2_t10044413.bin
+10044.498 s  CH1  seq  31  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000894_ch1_t10044498.bin
+10044.499 s  CH2  seq 122  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000895_ch2_t10044499.bin
+10044.584 s  CH1  seq  32  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000896_ch1_t10044584.bin
+10044.586 s  CH2  seq 123  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000897_ch2_t10044586.bin
+10044.670 s  CH1  seq  33  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000898_ch1_t10044670.bin
+10044.671 s  CH2  seq 124  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000899_ch2_t10044671.bin
+10044.757 s  CH1  seq  34  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000900_ch1_t10044757.bin
+10044.758 s  CH2  seq 125  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000901_ch2_t10044758.bin
+10044.843 s  CH1  seq  35  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000902_ch1_t10044843.bin
+10044.845 s  CH2  seq 126  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000903_ch2_t10044845.bin
+10044.929 s  CH1  seq  36  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000904_ch1_t10044929.bin
+10044.931 s  CH2  seq 127  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000905_ch2_t10044931.bin
+10045.017 s  CH1  seq  37  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000906_ch1_t10045017.bin
+10045.018 s  CH2  seq 128  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000907_ch2_t10045018.bin
+10045.103 s  CH1  seq  38  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000908_ch1_t10045103.bin
+10045.105 s  CH2  seq 129  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000909_ch2_t10045105.bin
+10045.189 s  CH1  seq  39  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000910_ch1_t10045189.bin
+10045.191 s  CH2  seq 130  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000911_ch2_t10045191.bin
+10045.276 s  CH1  seq  40  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000912_ch1_t10045276.bin
+10045.277 s  CH2  seq 131  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000913_ch2_t10045277.bin
+10045.362 s  CH1  seq  41  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000914_ch1_t10045362.bin
+10045.364 s  CH2  seq 132  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000915_ch2_t10045364.bin
+10045.448 s  CH1  seq  42  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000916_ch1_t10045448.bin
+10045.449 s  CH2  seq 133  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000917_ch2_t10045449.bin
+10045.535 s  CH1  seq  43  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000918_ch1_t10045535.bin
+10045.536 s  CH2  seq 134  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000919_ch2_t10045536.bin
+10045.621 s  CH1  seq  44  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000920_ch1_t10045621.bin
+10045.622 s  CH2  seq 135  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000921_ch2_t10045622.bin
+10045.707 s  CH1  seq  45  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000922_ch1_t10045707.bin
+10045.709 s  CH2  seq 136  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000923_ch2_t10045709.bin
+10045.794 s  CH1  seq  46  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000924_ch1_t10045794.bin
+10045.796 s  CH2  seq 137  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000925_ch2_t10045796.bin
+10045.880 s  CH1  seq  47  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000926_ch1_t10045880.bin
+10045.882 s  CH2  seq 138  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000927_ch2_t10045882.bin
+10045.967 s  CH1  seq  48  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  4.99kHz  -> scope_000928_ch1_t10045967.bin
+10045.969 s  CH2  seq 139  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000929_ch2_t10045969.bin
+10046.055 s  CH1  seq  49  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000930_ch1_t10046055.bin
+10046.056 s  CH2  seq 140  min 140  max 146  1V/div X1  2ms/div  Vpp 240mV  -> scope_000931_ch2_t10046056.bin
+10046.140 s  CH1  seq  50  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000932_ch1_t10046140.bin
+10046.142 s  CH2  seq 141  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000933_ch2_t10046142.bin
+10046.227 s  CH1  seq  51  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000934_ch1_t10046227.bin
+10046.228 s  CH2  seq 142  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000935_ch2_t10046228.bin
+10046.313 s  CH1  seq  52  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000936_ch1_t10046313.bin
+10046.315 s  CH2  seq 143  min 139  max 146  1V/div X1  2ms/div  Vpp 280mV  -> scope_000937_ch2_t10046315.bin
+10046.398 s  CH1  seq  53  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000938_ch1_t10046398.bin
+10046.400 s  CH2  seq 144  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000939_ch2_t10046400.bin
+10046.485 s  CH1  seq  54  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000940_ch1_t10046485.bin
+10046.486 s  CH2  seq 145  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000941_ch2_t10046486.bin
+10046.571 s  CH1  seq  55  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000942_ch1_t10046571.bin
+10046.572 s  CH2  seq 146  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000943_ch2_t10046572.bin
+10046.657 s  CH1  seq  56  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000944_ch1_t10046657.bin
+10046.659 s  CH2  seq 147  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000945_ch2_t10046659.bin
+10046.744 s  CH1  seq  57  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000946_ch1_t10046744.bin
+10046.746 s  CH2  seq 148  min 139  max 143  1V/div X1  2ms/div  Vpp 160mV  -> scope_000947_ch2_t10046746.bin
+10046.831 s  CH1  seq  58  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000948_ch1_t10046831.bin
+10046.832 s  CH2  seq 149  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000949_ch2_t10046832.bin
+10046.917 s  CH1  seq  59  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000950_ch1_t10046917.bin
+10046.919 s  CH2  seq 150  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000951_ch2_t10046919.bin
+10047.004 s  CH1  seq  60  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000952_ch1_t10047004.bin
+10047.006 s  CH2  seq 151  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000953_ch2_t10047006.bin
+10047.090 s  CH1  seq  61  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000954_ch1_t10047090.bin
+10047.092 s  CH2  seq 152  min 139  max 145  1V/div X1  2ms/div  Vpp 240mV  -> scope_000955_ch2_t10047092.bin
+10047.177 s  CH1  seq  62  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000956_ch1_t10047177.bin
+10047.178 s  CH2  seq 153  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000957_ch2_t10047178.bin
+10047.263 s  CH1  seq  63  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000958_ch1_t10047263.bin
+10047.264 s  CH2  seq 154  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000959_ch2_t10047264.bin
+10047.348 s  CH1  seq  64  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000960_ch1_t10047348.bin
+10047.350 s  CH2  seq 155  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000961_ch2_t10047350.bin
+10047.435 s  CH1  seq  65  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000962_ch1_t10047435.bin
+10047.436 s  CH2  seq 156  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000963_ch2_t10047436.bin
+10047.520 s  CH1  seq  66  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000964_ch1_t10047520.bin
+10047.522 s  CH2  seq 157  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000965_ch2_t10047522.bin
+10047.607 s  CH1  seq  67  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000966_ch1_t10047607.bin
+10047.608 s  CH2  seq 158  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000967_ch2_t10047608.bin
+10047.693 s  CH1  seq  68  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000968_ch1_t10047693.bin
+10047.694 s  CH2  seq 159  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000969_ch2_t10047694.bin
+10047.777 s  CH1  seq  69  min  80  max 157  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000970_ch1_t10047777.bin
+10047.779 s  CH2  seq 160  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000971_ch2_t10047779.bin
+10047.863 s  CH1  seq  70  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000972_ch1_t10047863.bin
+10047.864 s  CH2  seq 161  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000973_ch2_t10047864.bin
+10047.948 s  CH1  seq  71  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000974_ch1_t10047948.bin
+10047.949 s  CH2  seq 162  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000975_ch2_t10047949.bin
+10048.034 s  CH1  seq  72  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000976_ch1_t10048034.bin
+10048.035 s  CH2  seq 163  min 139  max 143  1V/div X1  2ms/div  Vpp 160mV  -> scope_000977_ch2_t10048035.bin
+10048.119 s  CH1  seq  73  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000978_ch1_t10048119.bin
+10048.121 s  CH2  seq 164  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000979_ch2_t10048121.bin
+10048.207 s  CH1  seq  74  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000980_ch1_t10048207.bin
+10048.208 s  CH2  seq 165  min 140  max 143  1V/div X1  2ms/div  Vpp 120mV  -> scope_000981_ch2_t10048208.bin
+10048.293 s  CH1  seq  75  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000982_ch1_t10048293.bin
+10048.295 s  CH2  seq 166  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000983_ch2_t10048295.bin
+10048.380 s  CH1  seq  76  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000984_ch1_t10048380.bin
+10048.381 s  CH2  seq 167  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000985_ch2_t10048381.bin
+10048.467 s  CH1  seq  77  min  80  max 158  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000986_ch1_t10048467.bin
+10048.468 s  CH2  seq 168  min 141  max 143  1V/div X1  2ms/div  Vpp 80mV  -> scope_000987_ch2_t10048468.bin
+10048.554 s  CH1  seq  78  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000988_ch1_t10048554.bin
+10048.555 s  CH2  seq 169  min 139  max 144  1V/div X1  2ms/div  Vpp 200mV  -> scope_000989_ch2_t10048555.bin
+10048.639 s  CH1  seq  79  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000990_ch1_t10048639.bin
+10048.641 s  CH2  seq 170  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000991_ch2_t10048641.bin
+10048.726 s  CH1  seq  80  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000992_ch1_t10048726.bin
+10048.727 s  CH2  seq 171  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000993_ch2_t10048727.bin
+10048.812 s  CH1  seq  81  min  78  max 156  1V/div X1  2ms/div  Vpp 3.12V  5kHz  -> scope_000994_ch1_t10048812.bin
+10048.813 s  CH2  seq 172  min 140  max 144  1V/div X1  2ms/div  Vpp 160mV  -> scope_000995_ch2_t10048813.bin
+10048.897 s  CH1  seq  82  min  79  max 156  1V/div X1  2ms/div  Vpp 3.08V  5kHz  -> scope_000996_ch1_t10048897.bin
+10048.899 s  CH2  seq 173  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000997_ch2_t10048899.bin
+10048.983 s  CH1  seq  83  min  80  max 156  1V/div X1  2ms/div  Vpp 3.04V  5kHz  -> scope_000998_ch1_t10048983.bin
+10048.985 s  CH2  seq 174  min 140  max 145  1V/div X1  2ms/div  Vpp 200mV  -> scope_000999_ch2_t10048985.bin
+saved        1000 records: 497 of CH1, 503 of CH2
+link         1012 copied and 0 skipped while this ran (2049 and 223 in the link's count); it can copy one or two after the last saved
+lost         CH1 203: its header and 968 of its 1024 bytes arrived; the report at byte 336 did not
+lost         CH1 226: 632 of its 1024 bytes arrived, from byte 392 on, without its header
+lost         CH1 16: 632 of its 1024 bytes arrived, from byte 392 on, without its header
+lost         CH1 23: none of its reports arrived
+lost         CH1 68: none of its reports arrived
+lost         CH1 75: 632 of its 1024 bytes arrived, from byte 392 on, without its header
+lost         CH1 77: 464 of its 1024 bytes arrived, from byte 560 on, without its header
+lost         CH1 80: 688 of its 1024 bytes arrived, from byte 336 on, without its header
+lost         CH1 225: 632 of its 1024 bytes arrived, from byte 392 on, without its header
+lost         CH2 60: its header and 280 of its 1024 bytes arrived
+lost         CH2 114: 72 of its 1024 bytes arrived, from byte 952 on, without its header
+lost         CH2 159: 16 of its 1024 bytes arrived, from byte 1008 on, without its header

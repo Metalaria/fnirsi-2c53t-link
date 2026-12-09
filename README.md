@@ -748,7 +748,8 @@ python fnlink.py press output                    # --key-panels, in the generato
 python fnlink.py press --code 14                 # a key by stock's code, with no help from the tool: to see the image refuse
 python fnlink.py sweep frequency --second-meter --out f.txt   # patch 7: one sine at 15 frequencies from 20 Hz to 10 kHz
 python fnlink.py sweep-read dc.txt --csv dc.csv  # what such a log says, again (no device)
-python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples; at its end, the link's count and any record that did not arrive
+python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples; at its end, the link's count and any record that did not arrive.
+                                                 # The reports are read in a thread of their own: hidapi keeps only 30 unread and a pair of records is 40
 python fnlink.py levels captures/                # how wide each level of the records is, from a slow smooth ramp on the channels (no device)
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
 python fnlink.py curve captures/ --ohms 995.9    # current against voltage of a part behind a resistor, from both channels (no device)
