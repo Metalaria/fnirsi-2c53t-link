@@ -1,0 +1,2 @@
+mode         1 (multimeter)
+AUTO held    kept back 1, let through 0 so far; none waiting for a second

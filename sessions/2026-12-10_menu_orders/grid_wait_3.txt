@@ -1,0 +1,149 @@
+order        number 86: PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has (code 7), in mode 2 (oscilloscope)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up), from 2
+panel        of the measurements (entry 2 of the menu), the cursor's byte 0x00
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+order        number 87: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the grid of the measurements, of CH1, the cursor on cell 0 of 12 (down is the next, right four on)
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+order        number 88: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the grid of the measurements, of CH1, the cursor on cell 0 of 12 (down is the next, right four on)
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+order        number 89: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the grid of the measurements, of CH1, the cursor on cell 0 of 12 (down is the next, right four on)
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+13:26:41
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:43
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:44
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:45
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:47
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:48
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:49
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:51
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:52
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:53
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:55
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:56
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:57
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:26:58
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:00
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:01
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:02
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:04
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:05
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:06
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:08
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:09
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:10
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:12
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:13
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:14
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:16
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:17
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:19
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:20
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:22
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:23
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:24
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:26
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:27
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:28
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:30
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:31
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:32
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+13:27:33
+20001060  09 02 02 00                                      ....
+20000144  35 0f                                            5.
+order        number 90: MENU (code 10), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 9
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   0Hz, period 0s, duty +0.22 % / -99.78 %, width +0s / -0s, Vmax 26.7mV, Vmin 0V, Vpp 26.7mV, Amp 0V, Vrms 0V, Avg 0V
+  CH2 shown   0Hz, period 0s, duty +0.22 % / -99.78 %, width +0s / -0s, Vmax 26.7mV, Vmin 0V, Vpp 26.7mV, Amp 0V, Vrms 0V, Avg 0V
+rc=0
+system mode  2 (oscilloscope)

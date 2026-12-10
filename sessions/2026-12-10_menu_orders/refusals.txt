@@ -1,0 +1,13 @@
+error: up is not a key the list has for mode 9 (oscilloscope with a panel or its menu up): there it has menu, down, ok. Nothing was sent
+rc=2
+order        number 18: by its number, whatever the tool's list says (code 11), in mode 9 (oscilloscope with a panel or its menu up)
+result       refused: not a key the image's list has for the mode the instrument is in
+rc=1
+order        number 19: MENU (code 10), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 9
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   0Hz, period 0s, duty +0.26 % / -99.73 %, width +0s / -0s, Vmax 32mV, Vmin 0V, Vpp 32mV, Amp 0V, Vrms 0V, Avg 0V
+  CH2 shown   0Hz, period 0s, duty +0.33 % / -99.67 %, width +0s / -0s, Vmax 40mV, Vmin 0V, Vpp 40mV, Amp 40mV, Vrms 0V, Avg 0V
+rc=0

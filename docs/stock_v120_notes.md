@@ -224,7 +224,11 @@ unit's RAM) On the unit, with 1.5064 V on the leads in DC volts, PRM put `ms[0xF
 the unit code `ms[0xF38]` from 1 to 0 and the screen to mV, reading between -0.1000 and
 -0.3000; PRM again put `ms[0xF3D]` back to 0 and the screen to 1.5064 V. (unit,
 2026-12-04) A screen at zero with `ms[0xF3D]` set says nothing of the voltage on the
-leads.
+leads. The handler does all that only while the screen has a number, `ms[0xF35]` at 0:
+with 1 or 2 there it leaves `ms[0xF3D]` as it was (emulation, `test/test_link_emu.py`).
+On the unit, PRM ordered right after the function was set to DC volts, the line before
+it reading `ms[0xF35]` at 1, left `ms[0xF3D]` at 0; ordered 3 s after, it set it, and
+again cleared it. (unit, 2026-12-10)
 
 The task's stack is the tightest of stock's, and with the reference on stock goes under
 it. What the task has on its stack at its deepest is three things. It starts 8 bytes under

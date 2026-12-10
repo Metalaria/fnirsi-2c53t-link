@@ -1,0 +1,42 @@
+order        number 76: MOVE held: to the multimeter (code 17), in mode 2 (oscilloscope)
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 2
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 1, screen byte 1, unit code 255, HOLD off
+rc=0
+function     entry 0 of the menu (Automatic), measuring 0 (nothing yet), to be dcv
+keys         1 of the instrument's own: right
+busy         4 orders refused while the instrument was in the middle of something, and given again
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 1, unit code 0, HOLD off
+rc=0
+order        number 82: PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has (code 7), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 0, HOLD off, REF on (PRM: the number is the reading less its reference)
+rc=0
+order        number 83: the right arrow (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC counts for 2.5 s more, AC not made; now in DC volts, under 1 V for 0.00 s with 0 frames
+look         no look can be made (the reference of PRM is on: the screen is the reading less another, not what is on the leads): nothing was sent
+rc=1
+order        number 84: PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has (code 7), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0000 V
+rc=0
+mode         1 (multimeter)
+keys         auto, move, left, right, ok, scope, generator, prm
+  auto       AUTO
+  move       MOVE
+  left       the left arrow
+  right      the right arrow
+  ok         the blue key
+  scope      SELECT held: to the oscilloscope
+  generator  TRIGGER held: to the signal generator
+  prm        PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has
+looks        DC counts for 0.8 s more, AC not made; now in DC volts, under 1 V for 1.40 s with 8 frames
+last order   number 84, code 7: sent by the instrument's key scan
+sent         72 so far
+AUTO held    kept back 2, let through 0 so far; none waiting for a second
+boxes        emptied 0 so far
+rc=0

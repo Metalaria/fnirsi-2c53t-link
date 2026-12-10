@@ -1,0 +1,12 @@
+13:43:10
+system mode  2 (oscilloscope)
+uptime       1166.8 s
+20001058  05 64 0a 00 01 00 04 64 02 00 00 00 00 00 00 2b  .d.....d.......+
+       2.0 ms  0000  = 0
+watch     0x20002D56:2
+reads     296819 in 600.00 s (2.02 ms each: no change shorter than that is seen)
+changes   0
+rc=0
+13:53:11
+system mode  2 (oscilloscope)
+uptime       1775.3 s

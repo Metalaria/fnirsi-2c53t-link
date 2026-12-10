@@ -1,0 +1,23 @@
+order        number 14: PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has (code 7), in mode 2 (oscilloscope)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up), from 2
+panel        of the measurements (entry 2 of the menu), the cursor's byte 0x00
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+order        number 15: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the grid of the measurements, of CH1, the cursor on cell 0 of 12 (down is the next, right four on)
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+20000144  35 0f                                            5.
+order        number 16: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the grid of the measurements, of CH1, the cursor on cell 0 of 12 (down is the next, right four on)
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+20000144  34 0f                                            4.
+order        number 17: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        the grid of the measurements, of CH1, the cursor on cell 0 of 12 (down is the next, right four on)
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+20000144  35 0f                                            5.

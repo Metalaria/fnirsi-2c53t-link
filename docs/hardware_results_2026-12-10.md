@@ -144,13 +144,14 @@ list still up, and the next log starts in mode 2; CH1's range, `ms[2]`, is 6 in 
 header of the first two logs and 4 from the third on, and `fnlink.py status` after the
 last says 200 mV per division. Nothing was logging in between.
 
-## A third list of keys, and what a restart forgets (code, not on the unit)
+## A third list of keys, and what a restart forgets (the code)
 
 From those logs and the ones of 2026-12-04, `--key-menu` adds to the image's list the
 keys that were pressed, where they were pressed (README, "A third list of keys"), and the
 tool has `probe`, `coupling` and `fft`, which order a channel's key, down to the row, the
-blue key and MENU, reading stock's bytes after each. The image on the unit was built
-before the option: none of this has been ordered on it.
+blue key and MENU, reading stock's bytes after each. The image the unit had that morning
+was built before the option; the orders on the unit, with an image that has it, are in
+the next section.
 
 In the emulated test stock's own handler is run for every key the image takes: on the
 list at each of its eight entries, in each panel on each row, on each of the grid's
@@ -168,3 +169,62 @@ and in resistance, where it was pressed on 2026-12-04, and in no other function.
 The same commit ends at a restart what the key scan keeps, an order still waiting and
 the multimeter's two looks: [results of 2026-12-09](hardware_results_2026-12-09.md#the-links-state-after-a-restart-gone-through),
 where it was left open.
+
+## The third list as orders, on the unit
+
+The same day the unit was flashed with an image that has `--key-menu` besides what the
+one before had (`5904cb71...9f74`, 759100 bytes; `fnlink.py verify` read it back and it
+matched), from the tool at the commit that added the option. `INFO` has the line of the
+third list after the flash and not before. The logs are in
+[`sessions/2026-12-10_menu_orders`](../sessions/2026-12-10_menu_orders), and
+`test/test_sweep.py` holds what follows against them. Nothing was connected to the
+inputs; for the multimeter the leads were joined together.
+
+| What was ordered | What the logs have |
+|---|---|
+| `press menu`, `down` six times, `ok`, `down`, `ok`, `ok`, `menu`, `menu` | Thirteen orders, all sent. The tool named the entry the cursor was on after each down, the persistence at the sixth; inside its panel `ms[0x3C]` read 1 after the blue key on row 1 and 0 after the next; the first MENU went back to the list and the second to the oscilloscope |
+| `press prm`, `ok`, `ok`, `ok` | The panel of the measurements, its grid on cell 0 of CH1, and CH1's word `35 0f`, `34 0f`, `35 0f` after the three blue keys |
+| `press up` and `press --code 11` with that panel up | The tool refused the first with nothing sent, the image the second. (What the tool listed there is the last paragraph of this section.) |
+| `probe ch1 x10`, `probe ch1 x1`, `coupling ch2 ac`, `coupling ch2 dc`, `fft ch1 on`, `fft ch1 off` | Six orders, 30 keys, the keys the tool's table gives (the channel's key, down to the row, the blue key, MENU), and after each the setting asked for. With the probe at X10 the tool read CH1 at 10 V per division |
+| `press prm` in the multimeter, right after `function dcv` | Sent, and no reference came on: the screen's byte `ms[0xF35]` read 1 on the line before the order |
+| `press prm` 3 s after `function dcv`, `press right`, `press prm` | The reference came on (`REF on`); the right arrow was refused, with the reason that no look can be made while the reference is on; the second PRM took the reference off |
+| `press prm` in continuity and in AC volts, `press --code 7` in AC volts | The tool refused the first two with nothing sent, the image the third |
+| The grid left up, three times: `press prm`, `ok` (and `ok` twice more the third time), then 40 reads a little over a second apart | `ms[0xF68..0xF6B]` read `09 02 02 00` in every one of the 120 reads, over 45 s, 46 s and 52 s: the grid does not close by itself in that time. `press menu` closed it each time |
+
+So stock's handler for PRM in the multimeter does what the emulator had it do: nothing
+unless the screen has a number (`ms[0xF35]` 0), which right after a change of function it
+does not have yet. `fnlink.py press prm` now reads the flag of the reference before and
+after, and when it has not changed says so, with the screen's byte it read, and returns 1.
+
+### Restarts and AUTO held
+
+The unit was switched off and on twice with its Power key. Both times the link's state
+came through, as on 2026-12-09: the orders' numbers ran on (62 before the first and 64
+after it, with one key of `function` between them; 84 before the second and 86 after
+it, with a `press scope` between them) and so did the counts of AUTO held. After the
+first, `press ok` twice and `press scope` were sent as usual. The unit started in the multimeter
+both times; the link answered 7.4 s after the second (pasted from the terminal, the file
+was written over by the next run).
+
+The count of AUTO held that the image kept back read 0 before the owner held AUTO once,
+1 after it, 2 after the first restart, 2 thirteen minutes later and at 7.4 s after the
+second restart, and 3 at 36.8 s after it; none was let through and none was waiting at
+any of those reads. Two of those three were not asked for by the steps of the session;
+each came within a minute of a restart. Whether the key was held by hand then is not
+known, and neither is anything else that could have produced them.
+Afterwards the key scan's word (`0x20002D56`, two bytes) was read every 2 ms for ten
+minutes with the unit left alone in the oscilloscope: 296819 reads, no bit set, the mode
+2 before and after and the up time running on. That watch did not include a restart.
+
+The check for which the restart was made cannot be read from these counts: the image
+reports a first AUTO held as waiting only for the 5 s of its window, and a restart takes
+longer. That a restart forgets the first one is in the emulated test only.
+
+Two more things of the session are not explained. With the grid up after the three
+blue keys of the second row of the table, the tool's `press up` listed the keys of the
+panel one level down (menu, down, ok), which it does when `ms[0xF69]` reads 1; the four
+bytes were not logged at that moment, and the three waits above, one of them after the
+same three blue keys, did not repeat it. And twice the unit was found in the multimeter
+when the last order had left it in the oscilloscope and the owner had not touched it;
+no restart had been asked for, and the up time was not read at either. Those two are
+from the terminal: the logs that were kept do not have them.

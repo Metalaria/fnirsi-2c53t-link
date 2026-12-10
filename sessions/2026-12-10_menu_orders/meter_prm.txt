@@ -1,0 +1,60 @@
+order        number 50: MOVE held: to the multimeter (code 17), in mode 2 (oscilloscope)
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 2
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 1, screen byte 1, unit code 255, HOLD off
+rc=0
+function     entry 0 of the menu (Automatic), measuring 0 (nothing yet), to be dcv
+keys         1 of the instrument's own: right
+busy         4 orders refused while the instrument was in the middle of something, and given again
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 1, unit code 0, HOLD off
+rc=0
+mode         1 (multimeter)
+keys         auto, move, left, right, ok, scope, generator, prm
+  auto       AUTO
+  move       MOVE
+  left       the left arrow
+  right      the right arrow
+  ok         the blue key
+  scope      SELECT held: to the oscilloscope
+  generator  TRIGGER held: to the signal generator
+  prm        PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has
+looks        DC not made, AC not made; now in DC volts, under 1 V for 0.00 s with 0 frames
+last order   number 55, code 14: sent by the instrument's key scan
+sent         50 so far
+AUTO held    kept back 0, let through 0 so far; none waiting for a second
+boxes        emptied 0 so far
+rc=0
+order        number 56: PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has (code 7), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0000 V
+rc=0
+order        number 57: the right arrow (code 14), in mode 1 (multimeter)
+result       refused: this key would put the instrument's own source on the leads, or hand them to Automatic, and the multimeter has not shown under 1 V both in DC and in AC volts in the last 4 seconds
+look         DC not made, AC not made; now in DC volts, under 1 V for 0.51 s with 3 frames
+look         DC volts: under 1 V
+look         AC volts: under 1 V
+order        number 59: the right arrow (code 14), again
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 2 (continuity and diode), measuring 3 (Continuity), variant 2, screen byte 2, unit code 2, HOLD off, state value OL Ohm
+rc=0
+error: prm is not a key the list has for mode 1 (multimeter): there it has auto, move, left, right, ok, scope, generator. Nothing was sent
+rc=2
+function     entry 2 of the menu (continuity and diode), measuring 3 (Continuity), to be acv
+keys         2 of the instrument's own: left move
+function     entry 1 of the menu (voltage), measuring 2 (AC Voltage)
+meter        menu 1 (voltage), measuring 2 (AC Voltage), variant 2, screen byte 2, unit code 0, HOLD off
+rc=0
+error: prm is not a key the list has for mode 1 (multimeter): there it has auto, move, left, right, ok, scope, generator. Nothing was sent
+rc=2
+order        number 62: by its number, whatever the tool's list says (code 7), in mode 1 (multimeter)
+result       refused: not a key the image's list has for the mode the instrument is in
+looks        DC not made, AC not made; now in AC volts, under 1 V for 0.00 s with 0 frames
+rc=1
+function     entry 1 of the menu (voltage), measuring 2 (AC Voltage), to be dcv
+keys         1 of the instrument's own: move
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 3, unit code 1, HOLD off
+rc=0
