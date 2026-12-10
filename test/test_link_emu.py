@@ -18,6 +18,7 @@ import argparse
 import json
 import struct
 import sys
+import threading
 import zlib
 from pathlib import Path
 
@@ -1080,23 +1081,31 @@ def main() -> int:
 
     class EmuTransport:
         """fnlink transport backed by the emulated device. `script` is called once per
-        millisecond of bus time and may feed the instrument (meter bytes, acquisitions)."""
+        millisecond of bus time and may feed the instrument (meter bytes, acquisitions).
+
+        One thread at a time is in the emulator. `fnlink scope` reads the reports in a thread of
+        its own while its main loop writes the requests, which a HID device takes and an
+        emulator does not: without the lock the two ran the same unicorn at once, and the
+        run ended in an unmapped read or a segmentation fault."""
 
         def __init__(self, emu, script=None):
             self.emu = emu
             self.script = script
+            self.lock = threading.RLock()
 
         def write(self, report):
-            self.emu.host_out(1, report)
+            with self.lock:
+                self.emu.host_out(1, report)
 
         def read(self, timeout_ms):
-            for _ in range(timeout_ms):
-                if self.script:
-                    self.script(self.emu)
-                rs = poll_in(self.emu)
-                if rs is not None:
-                    return rs
-            return None
+            with self.lock:
+                for _ in range(timeout_ms):
+                    if self.script:
+                        self.script(self.emu)
+                    rs = poll_in(self.emu)
+                    if rs is not None:
+                        return rs
+                return None
 
     e.w8(SYSTEM_MODE, 2)
     stock_disconnect(e)
@@ -1247,8 +1256,10 @@ def main() -> int:
                 if todo and emu.r8(LINK_RAM + 32) & STREAM_SCOPE and saved == 2 * (2 - len(todo)):
                     run_task(emu, todo.pop(0), 37 + len(todo))
 
+            # the time-out is of the host's clock since the reports are read in a thread: long enough for
+            # the emulated task to get through an acquisition on a busy machine
             with contextlib.redirect_stdout(io.StringIO()):
-                rc = fnlink.main(["scope", str(outdir), "--count", "4", "--timeout", "50"], transport=EmuTransport(e, acquire))
+                rc = fnlink.main(["scope", str(outdir), "--count", "4", "--timeout", "20000"], transport=EmuTransport(e, acquire))
             files = sorted(outdir.glob("*.bin"))
             check("fnlink scope: saves four records of 56 + 1024 bytes",
                   rc == 0 and len(files) == 4 and all(f.stat().st_size == 1080 for f in files))

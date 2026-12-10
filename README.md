@@ -650,6 +650,10 @@ at; with the code elsewhere it made it send from a wrong address, which is how i
 found. The harness now clears that state at its hooks (`drop_stale_it` in
 `test/usbemu.py`), and its first check after the image's RAM shows the emulator with and
 without it on eight instructions.
+Its transport lets one thread at a time into the emulator: `fnlink scope` reads the
+reports in a thread of its own while its main loop writes, and from the commit that
+gave it that thread to the one that gave the transport its lock the run ended there, in
+a segmentation fault or an unmapped read.
 
 `test/test_key_mutants.py` tests the tests of the key orders. It builds the image 79 times,
 each time with one thing wrong in the code of the key orders (a condition an order has to
