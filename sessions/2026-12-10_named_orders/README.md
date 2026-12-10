@@ -8,4 +8,6 @@ asked to join them with a crocodile lead.
 [`unit.txt`](unit.txt) is the log, as pasted by the owner, with the commands shortened
 and one stray character, typed into the terminal, taken out of the start of a line.
 
-What it shows is in [`docs/hardware_results_2026-12-10.md`](../../docs/hardware_results_2026-12-10.md).
+What it shows is in [`docs/hardware_results_2026-12-10.md`](../../docs/hardware_results_2026-12-10.md),
+with what the owner's video of the screen in AC volts showed afterwards; the video is not
+in the repository.

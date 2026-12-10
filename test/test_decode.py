@@ -701,7 +701,7 @@ class _Memory:
         self.script, self.rounds, self.queue, self.requests = script, 0, [], []
         self.mem = {fnlink.GENERATOR_ADDR: bytearray(bytes.fromhex("01010000e8030000321e")),
                     fnlink.METER_STATE_ADDR: bytearray(56), fnlink.UI_ADDR: bytearray(bytes.fromhex("05640a00010004640300000000000000")),
-                    fnlink.ARROWS_ADDR: bytearray(1), fnlink.SCOPE_STATE_ADDR: bytearray(56),
+                    fnlink.ARROWS_ADDR: bytearray(1), fnlink.SCOPE_STATE_ADDR: bytearray(0x50),
                     fnlink.CURSORS_ADDR: bytearray(fnlink.CURSORS_LEN)}
 
     def write(self, rq):
@@ -734,7 +734,8 @@ script = {1: [(fnlink.GENERATOR_ADDR + 1, 0)],                                  
           2: [(fnlink.METER_STATE_ADDR + 8, 0x7F), (fnlink.METER_STATE_ADDR + 5, 1)],     # a reading moves, and the menu entry
           3: [(fnlink.UI_ADDR + 8, 1), (fnlink.UI_ADDR + 9, 1), (fnlink.ARROWS_ADDR, 2)],
           4: [(fnlink.CURSORS_ADDR + 1, 4),                                                  # the counter at its head: left out
-              (fnlink.CURSORS_ADDR + 2, 0xFF), (fnlink.CURSORS_ADDR + 3, 0xFF)]}             # a cursor one step to one side
+              (fnlink.CURSORS_ADDR + 2, 0xFF), (fnlink.CURSORS_ADDR + 3, 0xFF),              # a cursor one step to one side
+              (fnlink.SCOPE_STATE_ADDR + 0x4C, 4), (fnlink.SCOPE_STATE_ADDR + 0x3D, 9)]}     # a measurement chosen; a byte that moves by itself
 mem = _Memory(script)
 with tempfile.TemporaryDirectory() as tmp:
     log = Path(tmp) / "keys.txt"
@@ -743,8 +744,12 @@ with tempfile.TemporaryDirectory() as tmp:
         rc = fnlink.main(["keys", "--polls", "4", "--interval", "0", "--label", "test", "--out", str(log)], transport=mem)
     printed, saved = buf.getvalue().splitlines(), log.read_text().splitlines()
 changes = [x.split(" s  ", 1)[1] for x in printed if " s  " in x]
-check("keys: reads the six blocks each round, and nothing but reads", rc == 0 and mem.rounds == 5
-      and {r[0] for r in mem.requests} == {2} and len(mem.requests) == 6 * 5, str(mem.requests[:7]))
+check("keys: reads the seven blocks each round, and nothing but reads", rc == 0 and mem.rounds == 5
+      and {r[0] for r in mem.requests} == {2} and len(mem.requests) == 7 * 5, str(mem.requests[:8]))
+check("keys: past the 56 bytes of the scope's state, the bytes its menu sets are given as offsets of stock's state too, and the two "
+      "that move by themselves are left out",
+      [x for x in changes if x.startswith("scope+")] == ["scope+    [76] 00>04"] and fnlink.KEYS_BLOCKS[5][1:3] == (fnlink.SCOPE_STATE_ADDR + 0x38, 24)
+      and len(fnlink.KEYS_SCOPE_MORE_BYTES) == 22, str(changes))
 check("keys: the scope's cursors are given as offsets of stock's state",
       [x for x in changes if x.startswith("cursors")] == ["cursors   [0x232] 00>ff [0x233] 00>ff"], str(changes))
 check("keys: the arrows' byte at 3 is the cursors, and bit 7 the second of each pair",
@@ -762,7 +767,7 @@ check("keys: the menus' cursors are given as offsets of stock's state, with the 
       and any(x.startswith("arrows    [0] 00>02") and "move:" in x for x in changes), str(changes))
 check("keys: the log saved is what was printed, the starting blocks first",
       saved[:len(printed) - 1] == printed[:-1] and printed[1].startswith("20000F50   10  01010000e8030000321e")
-      and printed[0].startswith("keys      ") and printed[0].endswith("test") and len(changes) == 5, str(printed[:8]))
+      and printed[0].startswith("keys      ") and printed[0].endswith("test") and len(changes) == 6, str(printed[:9]))
 mem = _Memory({1: [(fnlink.UI_ADDR + 15, 0x2E)], 2: [(fnlink.UI_ADDR + 9, 1)]})
 with tempfile.TemporaryDirectory() as tmp:
     log = Path(tmp) / "guided.txt"
