@@ -2071,11 +2071,19 @@ KEYS_UI_BYTES = tuple(range(12))        # ms[0xF6F] moves about once a second wi
 # ms[0x231], count round with no key pressed (every log of 2026-11-30), so they are read and left out.
 CURSORS_ADDR, CURSORS_LEN = 0x20000328, 48      # ms[0x230..0x25F]
 KEYS_CURSOR_BYTES = tuple(range(2, CURSORS_LEN))
+# Past the 56 bytes of a record's header, ms[0x38..0x4F]: where stock's handlers for the oscilloscope's menu,
+# run in emulation, keep the persistence (0x3C) and the measurements chosen for each channel (0x4C to 0x4F),
+# and where PRM's byte is (0x48, unit). Of the eleven RAM dumps there are of the unit, ms[0x3D] has a
+# different value in each and ms[0x45] ten different ones, and the bytes from ms[0x50] on differ too:
+# those are left out, as the reading is in the meter's block.
+KEYS_SCOPE_MORE = (0x38, 0x50)
+KEYS_SCOPE_MORE_BYTES = tuple(o - KEYS_SCOPE_MORE[0] for o in range(*KEYS_SCOPE_MORE) if o not in (0x3D, 0x45))
 KEYS_BLOCKS = (("generator", GENERATOR_ADDR, GENERATOR_LEN, None, 0),
                ("meter", METER_STATE_ADDR, METER_STATE_LEN, KEYS_METER_BYTES, 0),
                ("ui", UI_ADDR, UI_LEN, KEYS_UI_BYTES, 0xF60),
                ("arrows", ARROWS_ADDR, 1, None, 0),
                ("scope", SCOPE_STATE_ADDR, 56, None, 0),
+               ("scope+", SCOPE_STATE_ADDR + KEYS_SCOPE_MORE[0], KEYS_SCOPE_MORE[1] - KEYS_SCOPE_MORE[0], KEYS_SCOPE_MORE_BYTES, KEYS_SCOPE_MORE[0]),
                ("cursors", CURSORS_ADDR, CURSORS_LEN, KEYS_CURSOR_BYTES, 0x230))
 
 
@@ -2115,7 +2123,8 @@ def _typed_line():
 
 def cmd_keys(link: Link, args) -> int:
     """Log every change of the generator's settings, the meter's menu bytes, the menus' cursors,
-    the arrows' mode, the scope state and the scope's cursors while the instrument is worked by hand."""
+    the arrows' mode, the scope state, the bytes after it that its menu sets and the scope's cursors
+    while the instrument is worked by hand."""
     out = []
 
     def say(line: str) -> None:

@@ -71,7 +71,12 @@ Right from Automatic went with no look asked for, which is the image's rule ther
 looks. The one in DC volts was made. In AC volts, where the tool's looks go with MOVE,
 the multimeter did not stay under 1 V for 1.5 s: no left was sent, the command ended
 with the tool's error, and the instrument was left in AC volts, as the tool said. What
-the screen showed in AC volts with the leads in the air was not noted.
+the screen showed in AC volts with the leads in the air was not noted then. Asked for it
+after the session, the owner sent ten seconds of video of the screen in AC volts: the
+reading went between 0.8827 and 0.8889 V, with "? Hz" for its frequency and 1.0663 V,
+533.15 mV and 0.0000 mV in the boxes of the highest, the mean and the lowest; and wrote
+that it read 0.5271 V when he sent it. The highest of those is over the 1 V of the rule
+and the others under it.
 
 The owner was then asked to join the two leads with a crocodile lead; resistance read
 0.0000 kOhm in what follows. From there:
