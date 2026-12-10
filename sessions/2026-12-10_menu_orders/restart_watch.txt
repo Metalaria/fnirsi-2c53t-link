@@ -1,0 +1,13 @@
+15:06:52
+system mode  1 (multimeter)
+uptime       7.9 s
+AUTO held    kept back 3, let through 0 so far; none waiting for a second
+       2.0 ms  0000  = 0
+watch     0x20002D56:2
+reads     44600 in 90.00 s (2.02 ms each: no change shorter than that is seen)
+changes   0
+rc=0
+15:08:22
+system mode  1 (multimeter)
+uptime       98.4 s
+AUTO held    kept back 3, let through 0 so far; none waiting for a second

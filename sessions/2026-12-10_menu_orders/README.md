@@ -41,3 +41,10 @@ were renamed. The table is in
   `read 0x20000144 2` at each of the forty.
 - [`watch_keys.txt`](watch_keys.txt): `info`, `read 0x20001058 16`,
   `watch 0x20002D56:2 --seconds 600` with the unit left alone, and `info` again.
+- [`prm_note.txt`](prm_note.txt), that afternoon with the tool one commit on: `press meter`,
+  `function dcv`, `press prm`, 3 s, `press prm`, `press prm`, `press scope`. Orders 101 to
+  110; an earlier run of the same step wrote the same file.
+- [`restart_before.txt`](restart_before.txt), [`restart_watch.txt`](restart_watch.txt): the
+  time of day, `info` and the count of AUTO held; then, the unit switched off and on and
+  not touched again, the same three, `watch 0x20002D56:2 --seconds 90`, and the three
+  once more.

@@ -789,6 +789,21 @@ check("... AUTO held: the five counts kept are 0, 1, 2, 2 and 3 kept back, none 
       kept == [0, 1, 2, 2, 3] and sent["after_restart"] == [15, 15, 18]
       and "reads     296819 in 600.00 s" in watch and "changes   0" in watch and watch.count("system mode  2 (oscilloscope)") == 2
       and len(up) == 2 and 600 < up[1] - up[0] < 620, "%s %s" % (kept, up))
+note = ORDER_LOGS["prm_note"]
+rcs = [line for line in note if line.startswith("rc=")]
+again = [(float(up), int(kept)) for name in ("restart_before", "restart_watch")
+         for up, kept in re.findall(r"uptime\s+([0-9.]+) s\nAUTO held    kept back (\d+), let through 0 so far; none waiting", "\n".join(ORDER_LOGS[name]))]
+check("... the tool's line for a PRM that stock did not take, on the unit: right after the function was set the order was sent, "
+      "the line says the reference is still off and that the screen's byte read 1, and the tool returned 1; 3 s later the "
+      "reference came on and a third PRM took it off, each returning 0. And a restart with the unit not touched: 3 kept "
+      "back with the unit up 6157.6 s, 3 at 7.9 s and at 98.4 s of the new boot, and no change in the 44600 reads of the "
+      "key scan's word between those two",
+      prm_orders("prm_note") == [(1, False), (0, True), (0, False)] and rcs == ["rc=0", "rc=0", "rc=1", "rc=0", "rc=0"]
+      and sum("reference    not changed, still off" in line and "its byte read 1 before the order" in line for line in note) == 1
+      and "mode         2 (oscilloscope), from 1" in note
+      and again == [(6157.6, 3), (7.9, 3), (98.4, 3)]
+      and "reads     44600 in 90.00 s" in "\n".join(ORDER_LOGS["restart_watch"]) and "changes   0" in ORDER_LOGS["restart_watch"],
+      "%s %s %s" % (prm_orders("prm_note"), rcs, again))
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
