@@ -18,6 +18,7 @@ import argparse
 import json
 import struct
 import sys
+import threading
 import zlib
 from pathlib import Path
 
@@ -1080,23 +1081,31 @@ def main() -> int:
 
     class EmuTransport:
         """fnlink transport backed by the emulated device. `script` is called once per
-        millisecond of bus time and may feed the instrument (meter bytes, acquisitions)."""
+        millisecond of bus time and may feed the instrument (meter bytes, acquisitions).
+
+        One thread at a time is in the emulator. `fnlink scope` reads the reports in a thread of
+        its own while its main loop writes the requests, which a HID device takes and an
+        emulator does not: without the lock the two ran the same unicorn at once, and the
+        run ended in an unmapped read or a segmentation fault."""
 
         def __init__(self, emu, script=None):
             self.emu = emu
             self.script = script
+            self.lock = threading.RLock()
 
         def write(self, report):
-            self.emu.host_out(1, report)
+            with self.lock:
+                self.emu.host_out(1, report)
 
         def read(self, timeout_ms):
-            for _ in range(timeout_ms):
-                if self.script:
-                    self.script(self.emu)
-                rs = poll_in(self.emu)
-                if rs is not None:
-                    return rs
-            return None
+            with self.lock:
+                for _ in range(timeout_ms):
+                    if self.script:
+                        self.script(self.emu)
+                    rs = poll_in(self.emu)
+                    if rs is not None:
+                        return rs
+                return None
 
     e.w8(SYSTEM_MODE, 2)
     stock_disconnect(e)
@@ -1247,8 +1256,10 @@ def main() -> int:
                 if todo and emu.r8(LINK_RAM + 32) & STREAM_SCOPE and saved == 2 * (2 - len(todo)):
                     run_task(emu, todo.pop(0), 37 + len(todo))
 
+            # the time-out is of the host's clock since the reports are read in a thread: long enough for
+            # the emulated task to get through an acquisition on a busy machine
             with contextlib.redirect_stdout(io.StringIO()):
-                rc = fnlink.main(["scope", str(outdir), "--count", "4", "--timeout", "50"], transport=EmuTransport(e, acquire))
+                rc = fnlink.main(["scope", str(outdir), "--count", "4", "--timeout", "20000"], transport=EmuTransport(e, acquire))
             files = sorted(outdir.glob("*.bin"))
             check("fnlink scope: saves four records of 56 + 1024 bytes",
                   rc == 0 and len(files) == 4 and all(f.stat().st_size == 1080 for f in files))
@@ -2451,7 +2462,83 @@ def main() -> int:
             kb = Keyboard(image, 2)
             kb.e.w32(X_TICK_COUNT, 0xFFFFFF00)                    # the tick count about to wrap
             wrap = (hold(kb, AUTO_KEY), hold(kb, AUTO_KEY), kb.e.r32(X_TICK_COUNT) < 0x1000)
-            check("gate: across the wrap of the tick count the second is still a second", wrap == ([], [16], True), str(wrap))
+            check("gate: the two ticks are compared modulo 2^32: with the scans alone run across the wrap of the tick count, "
+                  "the second is still a second", wrap == ([], [16], True), str(wrap))
+
+            # ---- a restart. The link's state is set up when its magic is missing and not at every boot: on the
+            # unit the RAM kept it through a power-off while the tick count started again (2026-12-09). A first
+            # long press remembered from before would then let one press alone through at the same time after
+            # power-on. link_tick() forgets it while the tick count is under BOOT_HOLDOFF.
+            def ticking(kb, scans):
+                """Scans with the ticks between them run for real, as on the unit: the SysTick handler ten
+                times, then stock's scan."""
+                for _ in range(scans):
+                    kb.scans += 1
+                    kb.e.tick(10)
+                    kb.e.call(SCAN)
+
+            def hold_ticking(kb, index, scans=80, rest=5):
+                before = len(kb.sent)
+                kb.press(index)
+                ticking(kb, scans)
+                kb.release()
+                ticking(kb, rest)
+                return [c for _, c, _, _ in kb.sent[before:]]
+
+            def restarted(ticks):
+                """A first long press; a restart that keeps the state, the tick count at 0 and `ticks` of the new
+                boot run; then one long press alone, its code 800 ticks after the tick of the one before."""
+                kb = Keyboard(image, 2)
+                hold(kb, AUTO_KEY)
+                t1, kept = kb.e.r32(CAL_TICK), kb.e.r8(CAL_MODE)
+                kb.e.w32(X_TICK_COUNT, 0)
+                kb.e.tick(ticks)
+                waiting = kb.e.r8(CAL_MODE)
+                before = len(kb.sent)
+                kb.press(AUTO_KEY)
+                kb.scan(69)
+                kb.e.w32(X_TICK_COUNT, t1 + 800 - 10)             # the scan adds its 10
+                kb.scan(1)
+                return kept, waiting, [c for _, c, _, _ in kb.sent[before:]], kb.e.r8(CAL_MODE), kb.e.r8(N_CAL_LET)
+
+            again = {n: restarted(n) for n in (0, 1, 500)}
+            check("gate, a restart with the state kept: after one tick of the new boot the long press from before is "
+                  "forgotten, and one alone at the same time after power-on is a first and sends nothing (with no tick "
+                  "run, the control, it would go)",
+                  again[0] == (2, 2, [16], 0, 1) and again[1] == again[500] == (2, 0, [], 2, 0), str(again))
+
+            def tick_at(count, mode=None):
+                """What is waiting after the SysTick handler has run once with the tick count at `count`."""
+                kb = Keyboard(image, 2)
+                hold(kb, AUTO_KEY)
+                if mode is not None:
+                    kb.e.w8(SYSTEM_MODE, mode)
+                kb.e.w32(X_TICK_COUNT, (count - 1) & 0xFFFFFFFF)
+                kb.e.tick(1)
+                return kb.e.r8(CAL_MODE)
+
+            edge = {c: tick_at(c) for c in (0, 1, BOOT_HOLDOFF - 1, BOOT_HOLDOFF, BOOT_HOLDOFF + 1, 10000, 0xFFFFFFFF)}
+            check("gate: it is forgotten at every tick under %d and at none from there on" % BOOT_HOLDOFF,
+                  edge == {0: 0, 1: 0, BOOT_HOLDOFF - 1: 0, BOOT_HOLDOFF: 2, BOOT_HOLDOFF + 1: 2, 10000: 2, 0xFFFFFFFF: 2}, str(edge))
+            modes = {m: (tick_at(1, m), tick_at(BOOT_HOLDOFF, m)) for m in (0, 1, 3, 4, 5, 7, 9)}
+            check("gate: and in every mode, the ones where the link lets go of the bus too", all(v == (0, 2) for v in modes.values()), str(modes))
+
+            kb = Keyboard(image, 2)
+            kb.e.w32(X_TICK_COUNT, 0)
+            early = [hold_ticking(kb, AUTO_KEY), hold_ticking(kb, AUTO_KEY)]
+            mid = (kb.e.r32(X_TICK_COUNT) < BOOT_HOLDOFF, kb.e.r8(CAL_MODE), kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET))
+            ticking(kb, 150)
+            late = [kb.e.r32(X_TICK_COUNT) >= BOOT_HOLDOFF, hold_ticking(kb, AUTO_KEY), kb.e.r8(CAL_MODE), hold_ticking(kb, AUTO_KEY)]
+            check("gate, with the ticks run between the scans: two long presses in the first %d ticks after boot send nothing, "
+                  "each a first that is forgotten; after them it takes two, as always" % BOOT_HOLDOFF,
+                  early == [[], []] and mid == (True, 0, 2, 0) and late == [True, [], 2, [16]]
+                  and (kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET)) == (3, 1), "%s %s %s" % (early, mid, late))
+
+            kb = Keyboard(image, 2)
+            kb.e.w32(X_TICK_COUNT, 0x100000000 - 760)             # the first's code 60 ticks before the wrap
+            wrap_ticking = (hold_ticking(kb, AUTO_KEY), kb.e.r32(X_TICK_COUNT) < 0x1000, kb.e.r8(CAL_MODE), hold_ticking(kb, AUTO_KEY))
+            check("gate, with the ticks run: after the wrap of the tick count, every 49.7 days, the count is under %d again "
+                  "and a first from before it is forgotten" % BOOT_HOLDOFF, wrap_ticking == ([], True, 0, []), str(wrap_ticking))
 
             kb = Keyboard(image, 2)
             mixed = [hold(kb, AUTO_KEY)]
@@ -2534,11 +2621,11 @@ def main() -> int:
               rc_info == 0 and rc_press == 0
               and ("AUTO held starts the oscilloscope's calibration only when held a second time" in said_info) == cal_twice
               and ("SAVE in the multimeter empties its MAX, MEAN and MIN boxes" in said_info) == boxes_reset
-              and ("AUTO held    kept back 0, let through 0 since power-on; none waiting for a second" in said_press) == cal_twice
-              and ("boxes        emptied 1 since power-on" in said_press) == boxes_reset, said_press[-200:])
+              and ("AUTO held    kept back 0, let through 0 so far; none waiting for a second" in said_press) == cal_twice
+              and ("boxes        emptied 1 so far" in said_press) == boxes_reset, said_press[-200:])
         if boxes_reset:
             check("gate, fnlink: `boxes` empties them in the multimeter and says so; in the oscilloscope it does nothing and says that",
-                  rc_boxes == 0 and "MAX, MEAN and MIN emptied (1 since power-on)" in said_boxes and left == (EMPTY,) * 3
+                  rc_boxes == 0 and "MAX, MEAN and MIN emptied (1 so far)" in said_boxes and left == (EMPTY,) * 3
                   and rc_scope == 1 and "nothing was done" in said_scope and boxes(kb) == FULL, said_boxes + said_scope)
         else:
             check("gate, fnlink: `boxes` on an image without --boxes-reset is refused and nothing is touched",
@@ -3673,7 +3760,7 @@ def main() -> int:
               "reported with the generator's line; `press auto` in the generator is refused by the tool with nothing sent, and "
               "`press --code 2` by the image; `press meter` is sent, the link comes back in the multimeter and the tool says so; and "
               "so it does when the change of mode takes the link away before the order itself has been answered",
-              rc_list == 0 and "keys         menu, up, down, left, right, ok, meter, scope" in said_list and "none since power-on" in said_list
+              rc_list == 0 and "keys         menu, up, down, left, right, ok, meter, scope" in said_list and "none so far" in said_list
               and rc_up == 0 and "result       sent by the instrument's key scan" in said_up and "generator  " in said_up
               and rc_bad == 2 and rc_raw == 1 and "refused: not a key the image's list has" in said_raw and kb.codes() == [11, 17, 19]
               and rc_mode == 0 and "mode         1 (multimeter), from 3" in said_mode
@@ -3882,6 +3969,392 @@ def main() -> int:
               and "look  " not in raw[0][0][1].replace("looks ", "") and raw[1:] == ([4, 15], 1, 2)
               and ref[0][0][0] == 1 and "no look can be made (the reference of PRM is on" in ref[0][0][1] and "nothing was sent" in ref[0][0][1] and ref[1:] == ([], 1, 1),
               "%s %s %s %s %s" % (nothing[1:], mains[1:], battery[1:], raw[1:], ref[1:]))
+
+        # ---- the named orders: timebase, volts, waveform, duty, function. The tool on the emulated device,
+        # with stock's own handler run for every key the scan sends, as for `amplitude` above.
+        def io_all(fn):
+            """(what fn returned, what it printed and what it said of an error)."""
+            import contextlib
+            import io
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                rc = fn()
+            return rc, buf.getvalue()
+
+        def stock_handlers():
+            """A second emulator for stock's handlers, with what they cannot have here stubbed and the places
+            no key of the list may reach watched."""
+            h = make(image, ram)
+            for routine in (KEY_SEND, 0x080423A8, 0x080421D8, 0x08041C38, 0x0804178C, 0x08041610):
+                h.stub(routine, lambda emu: 1)
+            h.mu.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))
+            reached = []
+            for place in (0x080293BC, 0x08035AFC, 0x08009C78, 0x08033F7C, 0x08020E98):
+                h.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: reached.append(addr), begin=place, end=place)
+            return h, reached
+
+        def stock_key(h, code):
+            h.call(struct.unpack_from("<I", stock, KEY_TABLE - 0x08007000 + 4 * (code - 1))[0] & ~1, limit=3000000)
+
+        class ScopeKeysTransport(KeyTransport):
+            """KeyTransport in the oscilloscope with stock's own handler run for every key the scan sends, in
+            a second emulator that keeps its RAM from one key to the next; stock's state is copied back to
+            the device's after each. `deaf` are the codes whose handler is not run. With `busy_ms`, the flag
+            of stock's AUTO sequence is up, for which the image refuses an order as busy, until that many
+            milliseconds of bus time have gone by; for good with -1."""
+
+            def __init__(self, kb, timebase=16, volts=(6, 6), on=3, arrows=0, probes=(0, 0), cursors=0, deaf=(), busy_ms=0):
+                KeyTransport.__init__(self, kb)
+                self.deaf, self.busy_ms = deaf, busy_ms
+                self.h, self.reached = stock_handlers()
+                self.h.w8(SYSTEM_MODE, 2)
+                for off, v in ((0x2D, timebase), (2, volts[0]), (3, volts[1]), (6, probes[0]), (7, probes[1]), (0x14, on),
+                               (0x15, {3: 2, 1: 1, 2: 0x12}[on]), (0x16, 1 if on == 2 else 0), (0x2E, 1), (0x354, arrows), (0x23A, cursors),
+                               (0x2F, 1 if busy_ms else 0)):
+                    self.h.w8(STATE_BASE + off, v)
+                self._copy()
+
+            def _ms(self, emu):
+                KeyTransport._ms(self, emu)
+                if self.busy_ms > 0 and self.ms >= self.busy_ms:
+                    self.busy_ms = 0
+                    self.h.w8(STATE_BASE + 0x2F, 0)
+                    self.kb.e.w8(STATE_BASE + 0x2F, 0)
+
+            def _copy(self):
+                self.kb.e.mu.mem_write(STATE_BASE, bytes(self.h.mu.mem_read(STATE_BASE, 0x1000)))
+
+            def _send(self, emu):
+                KeyTransport._send(self, emu)
+                if self.kb.sent[-1][1] not in self.deaf:
+                    stock_key(self.h, self.kb.sent[-1][1])
+                    self._copy()
+
+            def now(self):
+                """(time base, CH1's range, CH2's range, the arrows' byte) in stock's state."""
+                return tuple(self.h.r8(STATE_BASE + off) for off in (0x2D, 2, 3, 0x354))
+
+        def scoped(words, mode=2, **state):
+            kb = Keyboard(image, mode)
+            tr = ScopeKeysTransport(kb, **state) if mode == 2 else KeyTransport(kb)
+            kb.scan(40)
+            rc, said = io_all(lambda: fnlink.main(list(words), transport=tr))
+            return rc, said, kb.codes(), tr.now() if mode == 2 else (), tr
+
+        K_SELECT, K_MOVE, K_LEFT, K_RIGHT = 5, 4, 13, 14
+        real_sleep, fnlink.time.sleep = fnlink.time.sleep, lambda s: slept.append(s)
+        try:
+            tb_fast = scoped(["timebase", "50us"])
+            tb_slow = scoped(["timebase", "20 ms"], timebase=11, arrows=0x81)
+            tb_cursors = scoped(["timebase", "1ms"], arrows=0x03, cursors=3)
+            tb_show = scoped(["timebase"], timebase=19)
+            tb_same = scoped(["timebase", "2ms"])
+            tb_ends = (scoped(["timebase", "10ns"], timebase=2), scoped(["timebase", "20s"], timebase=27),
+                       scoped(["timebase", "50s"], timebase=27))
+            tb_bad = [scoped(["timebase", w]) for w in ("3ms", "2", "ms", "2 kV", "2ms/div")]
+            tb_mode = scoped(["timebase", "1ms"], mode=3)
+            tb_deaf = scoped(["timebase", "500us"], arrows=0x01, deaf=(K_RIGHT,))
+            tb_busy = (scoped(["timebase", "1ms"], busy_ms=30), scoped(["timebase", "1ms"], busy_ms=-1))
+            v_up = scoped(["volts", "ch1", "1V"], volts=(4, 6))
+            v_ch2 = scoped(["volts", "ch2", "100mV"])
+            v_trigger = scoped(["volts", "CH2", "5v"], arrows=0x82)
+            v_probe = (scoped(["volts", "1", "10V"], volts=(4, 6), probes=(1, 0)), scoped(["volts", "ch1", "200V"], probes=(1, 0)),
+                       scoped(["volts", "ch1", "10mV"], probes=(1, 0)))
+            v_show = (scoped(["volts", "ch2"], volts=(4, 8), probes=(0, 1)), scoped(["volts", "ch2"], on=1))
+            v_off = scoped(["volts", "ch2", "1V"], volts=(6, 4), on=1)
+            v_alone = (scoped(["volts", "ch2", "1V"], volts=(6, 4), on=2), scoped(["volts", "ch2", "1V"], volts=(6, 4), on=2, arrows=0x80),
+                       scoped(["volts", "ch1", "2V"], on=1, arrows=0x01))
+            v_ends = (scoped(["volts", "ch1", "10mV"], volts=(1, 6)), scoped(["volts", "ch1", "10V"], volts=(8, 6)),
+                      scoped(["volts", "ch1", "20V"]), scoped(["volts", "ch1", "3V"]))
+            v_deaf = scoped(["volts", "ch2", "2V"], deaf=(K_MOVE,))
+        finally:
+            fnlink.time.sleep = real_sleep
+        print(tb_slow[1] + v_ch2[1], end="")
+        every = [tb_fast, tb_slow, tb_cursors, tb_show, tb_same, tb_mode, tb_deaf, v_up, v_ch2, v_trigger, v_off, v_deaf,
+                 *tb_ends, *tb_bad, *v_probe, *v_show, *v_alone, *v_ends]
+        check("fnlink timebase, with stock's own handler run for every key ordered: from 2 ms `timebase 50us` orders right five times "
+              "and stock's index goes from 16 to 11; from 50 us with the arrows on the position and on CH2, `timebase 20ms` orders "
+              "SELECT twice to the scales, left eight times and SELECT once more, and the arrows' byte is 0x81 again; with the "
+              "cursors on and the arrows on them, SELECT once and three times; the two ranges are not touched",
+              tb_fast[:4] == (0, tb_fast[1], [K_RIGHT] * 5, (11, 6, 6, 0x00)) and "timebase     2ms per division, to be 50us" in tb_fast[1]
+              and "keys         5 of the instrument's own: right right right right right" in tb_fast[1]
+              and "timebase     50us per division\n" in tb_fast[1] and "scope        RUN, 50us/div" in tb_fast[1]
+              and tb_slow[0] == 0 and tb_slow[2] == [K_SELECT] * 2 + [K_LEFT] * 8 + [K_SELECT] and tb_slow[3] == (19, 6, 6, 0x81)
+              and "arrows     position" in tb_slow[1]
+              and tb_cursors[0] == 0 and tb_cursors[2] == [K_SELECT, K_RIGHT] + [K_SELECT] * 3 and tb_cursors[3] == (15, 6, 6, 0x03),
+              str((tb_fast[0], tb_fast[2:4], tb_slow[0], tb_slow[2:4], tb_cursors[0], tb_cursors[2:4])) + tb_fast[1])
+        check("fnlink timebase: alone it shows it and sends nothing; asked for what it is, nothing; down to 10 ns and up to 20 s, "
+              "stock's two ends, and 50 s is refused by the tool; a time that is not a step of 1, 2 and 5, one without its unit and "
+              "other nonsense are refused with nothing sent; so is any of it in the generator",
+              tb_show[0] == 0 and tb_show[2] == [] and "timebase     20ms per division (index 19)" in tb_show[1]
+              and tb_same[0] == 0 and tb_same[2] == [] and "none: it is that already" in tb_same[1]
+              and tb_ends[0][0] == 0 and tb_ends[0][2] == [K_RIGHT] * 2 and tb_ends[0][3][0] == 0
+              and tb_ends[1][0] == 0 and tb_ends[1][2] == [K_LEFT] and tb_ends[1][3][0] == 28
+              and tb_ends[2][0] == 2 and tb_ends[2][2] == [] and "10ns, 20ns, 50ns ... 20s per division" in tb_ends[2][1]
+              and all(r[0] == 2 and r[2] == [] and "Nothing was sent" in r[1] for r in tb_bad)
+              and tb_mode[0] == 2 and tb_mode[2] == [] and "the time base is the oscilloscope's" in tb_mode[1],
+              str([(r[0], r[2]) for r in (tb_show, tb_same, *tb_ends, *tb_bad, tb_mode)]))
+        check("fnlink timebase, a key that does not do what it does (its handler not run): after SELECT twice and one right the tool "
+              "finds the time base where it was, says so, and sends nothing more",
+              tb_deaf[0] == 2 and tb_deaf[2] == [K_SELECT, K_SELECT, K_RIGHT] and tb_deaf[3] == (16, 6, 6, 0x00)
+              and "after `right` (key 3 of this command) the instrument is not at 1ms per division" in tb_deaf[1]
+              and "nothing more was sent" in tb_deaf[1], str(tb_deaf[:4]))
+        check("fnlink timebase, the instrument in the middle of something (the flag of stock's AUTO sequence up): the order is refused "
+              "as busy and given again until it goes, and the tool says how many times; with the flag up for good it gives up after "
+              "two seconds with nothing sent",
+              tb_busy[0][0] == 0 and tb_busy[0][2] == [K_RIGHT] and tb_busy[0][3][0] == 15
+              and fnlink.re.search(r"busy         [0-9]+ orders? refused while the instrument was in the middle of something", tb_busy[0][1]) is not None
+              and tb_busy[1][0] == 2 and tb_busy[1][2] == [] and "`right` was not sent (refused: the instrument is in the middle of something" in tb_busy[1][1],
+              str([(r[0], r[2], r[3]) for r in tb_busy]) + tb_busy[0][1])
+        check("fnlink volts: `volts ch1 1V` from 200 mV orders up twice; `volts ch2 100mV` with the arrows on CH1 orders MOVE, down "
+              "three times and MOVE again, and CH1's range is not touched; with the arrows on the trigger level and on CH2, SELECT "
+              "once, up twice and SELECT twice; the time base is not touched",
+              v_up[0] == 0 and v_up[2] == [K_UP] * 2 and v_up[3] == (16, 6, 6, 0x00) and "volts        CH1 200mV per division, to be 1V" in v_up[1]
+              and v_ch2[0] == 0 and v_ch2[2] == [K_MOVE] + [K_DOWN] * 3 + [K_MOVE] and v_ch2[3] == (16, 6, 3, 0x00)
+              and "keys         5 of the instrument's own: move down down down move" in v_ch2[1] and "volts        CH2 100mV per division\n" in v_ch2[1]
+              and v_trigger[0] == 0 and v_trigger[2] == [K_SELECT] + [K_UP] * 2 + [K_SELECT] * 2 and v_trigger[3] == (16, 6, 8, 0x82),
+              str((v_up[0], v_up[2:4], v_ch2[0], v_ch2[2:4], v_trigger[0], v_trigger[2:4])) + v_ch2[1])
+        check("fnlink volts, the probe: with CH1's at X10 the volts asked for are the screen's, `volts ch1 10V` is stock's index 6 "
+              "and the ends are 100 mV and 100 V; alone it shows the range, the probe and whether the channel is off",
+              v_probe[0][0] == 0 and v_probe[0][2] == [K_UP] * 2 and v_probe[0][3][1] == 6
+              and v_probe[1][0] == 2 and v_probe[1][2] == [] and "100mV, 200mV, 500mV ... 100V per division" in v_probe[1][1]
+              and v_probe[2][0] == 2 and v_probe[2][2] == []
+              and v_show[0][0] == 0 and v_show[0][2] == [] and "volts        CH2 50V per division (index 8, probe X10)\n" in v_show[0][1]
+              and v_show[1][0] == 0 and "; the channel is off" in v_show[1][1], str([(r[0], r[2], r[3]) for r in v_probe + v_show]))
+        check("fnlink volts, one channel: a channel that is off is refused with nothing sent; CH2 alone with the arrows on CH1, "
+              "which stock's MOVE does not change there, is refused with nothing sent; CH2 alone with the arrows on it goes, and "
+              "CH1 alone with the arrows on its position; the ends are stock's, 10 mV and 10 V, and a range past them or not a step "
+              "is refused",
+              v_off[0] == 2 and v_off[2] == [] and "CH2 is off" in v_off[1]
+              and v_alone[0][0] == 2 and v_alone[0][2] == [] and "CH2 is the only channel on and up and down are acting on CH1" in v_alone[0][1]
+              and v_alone[1][0] == 0 and v_alone[1][2] == [K_UP] * 2 and v_alone[1][3] == (16, 6, 6, 0x80)
+              and v_alone[2][0] == 0 and v_alone[2][2] == [K_SELECT] * 2 + [K_UP] + [K_SELECT] and v_alone[2][3] == (16, 7, 6, 0x01)
+              and v_ends[0][0] == 0 and v_ends[0][2] == [K_DOWN] and v_ends[0][3][1] == 0
+              and v_ends[1][0] == 0 and v_ends[1][2] == [K_UP] and v_ends[1][3][1] == 9
+              and all(r[0] == 2 and r[2] == [] for r in v_ends[2:]),
+              str([(r[0], r[2], r[3]) for r in (v_off, *v_alone, *v_ends)]))
+        check("fnlink volts, MOVE not doing what it does: the tool stops after it, before any up or down, and says where the arrows are; "
+              "and in none of these runs does a handler reach the save, the flash routine, the power function, the option bytes or "
+              "the calibration",
+              v_deaf[0] == 2 and v_deaf[2] == [K_MOVE] and v_deaf[3] == (16, 6, 6, 0x00)
+              and "after `move` (key 1 of this command) the instrument is not with up and down acting on CH2" in v_deaf[1]
+              and not any(r[4].reached for r in every if r[3]), str(v_deaf[:4]))
+
+        # -- the generator: the waveform and the duty
+        def built(waveform, duty, tenths=30):
+            """The table stock's own builder makes for a waveform, a duty and an amplitude."""
+            h, _ = stock_handlers()
+            h.w8(SYSTEM_MODE, 3)
+            for off, v in ((0xE58, 1), (0xE59, waveform), (0xE60, duty), (0xE61, tenths)):
+                h.w8(STATE_BASE + off, v)
+            h.mu.mem_write(STATE_BASE + 0xE5C, struct.pack("<I", 1000))
+            h.call(0x08029E14, limit=3000000)
+            return struct.unpack("<100H", bytes(h.mu.mem_read(0x20000F5A, 200)))
+
+        def generated(words, duty=50, **state):
+            kb = Keyboard(image, 3)
+            tr = StockKeysTransport(kb, **state)
+            if duty != 50:
+                tr.h.w8(STATE_BASE + 0xE60, duty)
+                tr.h.call(0x08029E14, limit=3000000)
+                tr._copy()
+            kb.scan(40)
+            rc, said = io_all(lambda: fnlink.main(list(words), transport=tr))
+            now = tuple(tr.h.r8(STATE_BASE + off) for off in (0xE59, 0xE60, 0xF69, 0xF6B))     # waveform, duty, level, row and digit
+            return rc, said, kb.codes(), now, tr
+
+        last_wave = max([12] + [m["index"] for m in menu])
+        real_sleep, fnlink.time.sleep = fnlink.time.sleep, lambda s: slept.append(s)
+        try:
+            w_sine = generated(["waveform", "sine"])
+            w_list = generated(["waveform", "4"], level=0)
+            w_none = generated(["waveform", "half"], level=2, row=0x11)
+            w_row = generated(["waveform", "Sawtooth", "wave"], row=2)
+            w_show = generated(["waveform"], waveform=7)
+            w_same = generated(["waveform", "square"])
+            w_bad = [generated(["waveform", w]) for w in ("index", "nothing like it", str(last_wave + 1))]
+            w_last = generated(["waveform", str(last_wave)], level=0, waveform=last_wave - 2)
+            w_added = generated(["waveform", menu[1]["label"].split()[0]], waveform=12) if len(menu) > 1 else None
+            w_scope = scoped(["waveform", "sine"])
+            d_25 = generated(["duty", "25"])
+            d_top = generated(["duty", "100"], duty=93, level=0)
+            d_far = generated(["duty", "7"], duty=93, row=2, waveform=2)
+            d_edit = generated(["duty", "60"], level=2, row=0x11)
+            d_zero = generated(["duty", "0"], duty=5)
+            d_show = (generated(["duty"], duty=37), generated(["duty"], waveform=0))
+            d_same = generated(["duty", "50"])
+            d_bad = [generated(["duty", "101"]), generated(["duty", "-1"]), generated(["duty", "30"], waveform=0),
+                     generated(["duty", "30"], waveform=3, level=0)]
+            d_scope = scoped(["duty", "30"])
+            d_deaf = generated(["duty", "48"], deaf=True)
+        finally:
+            fnlink.time.sleep = real_sleep
+        print(w_none[1] + d_25[1], end="")
+        gens = [w_sine, w_list, w_none, w_row, w_show, w_same, w_last, d_25, d_top, d_far, d_edit, d_zero, d_same, d_deaf, *w_bad, *d_show, *d_bad]
+        check("fnlink waveform, with stock's own handler run for every key ordered: from a square with the cursor on the frequency, "
+              "`waveform sine` orders MENU, up and the blue key, and stock's table is its builder's for a sine; from the list, "
+              "`waveform 4` is three downs and nothing else; from the tens of the duty being changed, `waveform half` is MENU twice, "
+              "down twice and the blue key, and it says that the cursor is left on the frequency because that waveform has no duty; "
+              "from the amplitude's row to the sawtooth and back on the amplitude's row",
+              w_sine[0] == 0 and w_sine[2] == [K_MENU, K_UP, K_OK] and w_sine[3] == (0, 50, 1, 0) and w_sine[4].table() == built(0, 50)
+              and built(0, 50) != built(1, 50) and "waveform     1 (Square Wave), to be 0 (Sine Wave)" in w_sine[1]
+              and "generator    Sine Wave (index 0)" in w_sine[1]
+              and w_list[0] == 0 and w_list[2] == [K_DOWN] * 3 and w_list[3] == (4, 50, 0, 0) and w_list[4].table() == built(4, 50)
+              and w_none[0] == 0 and w_none[2] == [K_MENU, K_MENU, K_DOWN, K_DOWN, K_OK] and w_none[3] == (3, 50, 1, 0)
+              and "cursor       this waveform has no row for the duty: the cursor is left on the frequency's" in w_none[1]
+              and w_row[0] == 0 and w_row[2] == [K_MENU, K_DOWN, K_OK, K_DOWN, K_DOWN] and w_row[3] == (2, 50, 1, 2),
+              str([(r[0], r[2], r[3]) for r in (w_sine, w_list, w_none, w_row)]) + w_sine[1])
+        check("fnlink waveform: alone it shows the list and sends nothing; asked for the one it is on, nothing; a name two waveforms "
+              "start with, one that none has and a number past the list are refused with nothing sent; the last of the list is "
+              "reached%s; in the oscilloscope it is refused" % ("; and an entry the image added, by the start of its name" if w_added else ""),
+              w_show[0] == 0 and w_show[2] == [] and "waveform     7 (Index Up)" in w_show[1] and "  12  Lorentz waves" in w_show[1]
+              and w_same[0] == 0 and w_same[2] == [] and "none: it is that already" in w_same[1]
+              and all(r[0] == 2 and r[2] == [] and "Nothing was sent" in r[1] for r in w_bad)
+              and "is 7 (Index Up) and 8 (Index Decrease)" in w_bad[0][1] and "the list has waveforms 0 to %d" % last_wave in w_bad[2][1]
+              and w_last[0] == 0 and w_last[2] == [K_DOWN] * 2 and w_last[3][0] == last_wave
+              and (w_added is None or (w_added[0] == 0 and w_added[2] == [K_MENU, K_DOWN, K_DOWN, K_OK] and w_added[3][0] == 14))
+              and w_scope[0] == 2 and w_scope[2] == [] and "the waveform is the signal generator's" in w_scope[1],
+              str([(r[0], r[2], r[3]) for r in (w_show, w_same, *w_bad, w_last)]) + str(w_added and w_added[:4]))
+        check("fnlink duty, with stock's own handler run for every key ordered: from 50 % on a square with the cursor on the frequency, "
+              "`duty 25` orders down, the blue key, five downs, left, two downs, the blue key and up; stock's byte ends at 25, its "
+              "table is its builder's for 25 %, and the cursor is back on the frequency; from the list and 93 %, `duty 100` goes in "
+              "with the blue key, seven ups, and out with MENU; `duty 7` from 93 % of a sawtooth, on the amplitude's row, is six "
+              "downs, left and eight downs, and ends on the amplitude's row; from the tens of the duty being changed it comes out, "
+              "goes in on the units, and is left changing it; down to 0",
+              d_25[0] == 0 and d_25[2] == [K_DOWN, K_OK] + [K_DOWN] * 5 + [K_LEFT] + [K_DOWN] * 2 + [K_OK, K_UP] and d_25[3] == (1, 25, 1, 0)
+              and d_25[4].table() == built(1, 25) and built(1, 25) != built(1, 50) and "duty         50 %, to be 25 %" in d_25[1]
+              and "duty         25 %\n" in d_25[1] and "generator    Square Wave (index 1), 1kHz, duty 25 %" in d_25[1]
+              and d_top[0] == 0 and d_top[2] == [K_OK, K_DOWN, K_OK] + [K_UP] * 7 + [K_OK, K_MENU] and d_top[3] == (1, 100, 0, 0)
+              and d_top[4].table() == built(1, 100)
+              and d_far[0] == 0 and d_far[2] == [K_UP, K_OK] + [K_DOWN] * 6 + [K_LEFT] + [K_DOWN] * 8 + [K_OK, K_DOWN] and d_far[3] == (2, 7, 1, 2)
+              and d_far[4].table() == built(2, 7)
+              and d_edit[0] == 0 and d_edit[2] == [K_OK, K_OK, K_LEFT, K_UP, K_OK, K_OK] and d_edit[3] == (1, 60, 2, 1)
+              and d_zero[0] == 0 and d_zero[2] == [K_DOWN, K_OK] + [K_DOWN] * 5 + [K_OK, K_UP] and d_zero[3] == (1, 0, 1, 0),
+              str([(r[0], r[2], r[3]) for r in (d_25, d_top, d_far, d_edit, d_zero)]) + d_25[1])
+        check("fnlink duty: alone it shows it, and says so when the waveform does not use it; asked for what it is, nothing; over 100, "
+              "under 0, and on a waveform without the duty's row, from a row or from the list, it is refused with nothing sent; in "
+              "the oscilloscope too; with a key that does not do what it does it stops after the first and says where the screen "
+              "is; and in none of the generator's runs does a handler reach the save, the flash routine or the calibration",
+              d_show[0][0] == 0 and d_show[0][2] == [] and "duty         37 %\n" in d_show[0][1]
+              and d_show[1][0] == 0 and "which this waveform (0) does not use" in d_show[1][1]
+              and d_same[0] == 0 and d_same[2] == [] and "none: it is that already" in d_same[1]
+              and [r[0] for r in d_bad] == [2, 2, 2, 2] and all(r[2] == [] for r in d_bad)
+              and "the duty is the square's and the sawtooth's" in d_bad[2][1] and "Nothing was sent" in d_bad[3][1]
+              and d_scope[0] == 2 and d_scope[2] == []
+              and d_deaf[0] == 2 and d_deaf[2] == [K_DOWN] and "after `down` (key 1 of this command) the instrument is not on a row further down" in d_deaf[1]
+              and not any(r[4].reached for r in gens),
+              str([(r[0], r[2], r[3]) for r in (*d_show, d_same, *d_bad, d_deaf)]) + d_deaf[1])
+
+        # -- the multimeter: the function. The bench above, with stock's own handler in place of its model.
+        class StockBench(Bench):
+            """Bench with stock's own handler run for every key the scan sends: in a second emulator given
+            the device's state as it is at that moment, and the bytes it changed copied back."""
+
+            def __init__(self, **state):
+                Bench.__init__(self, **state)
+                self.h, self.reached = stock_handlers()
+                # the variant of the entry, which stock's MOVE goes by: 1 or 2, as the unit has it in each function
+                k.w8(STATE_BASE + 0xF36, {2: 2, 3: 2, 9: 2, 11: 2}.get(k.r8(METER_MEASURED), 1))
+
+            def run(self, scans):
+                """Bench's scans, with one thing more of the meter's task, which is not run here: stock's keys
+                write the unit's byte and the task writes it again with the next reading, in volts here."""
+                for _ in range(scans):
+                    reading = self.period and self.since + 1 >= self.period
+                    Bench.run(self, 1)
+                    if reading and k.r8(METER_POSITION) == 1 and k.r8(METER_MEASURED) in (1, 2) and not k.r8(METER_HOLD):
+                        k.w8(METER_UNIT, 1)
+                        k.w8(METER_SHOWN, 0)
+                return self
+
+            def _send(self, emu):
+                code = emu.mu.mem_read(emu.mu.reg_read(A.UC_ARM_REG_R1), 1)[0]
+                self.kb.sent.append((self.kb.scans, code, 0, 0))
+                before = bytes(k.mu.mem_read(STATE_BASE, 0x1000))
+                self.h.mu.mem_write(STATE_BASE, before)
+                stock_key(self.h, code)
+                after = bytes(self.h.mu.mem_read(STATE_BASE, 0x1000))
+                for i in range(0x1000):
+                    if before[i] != after[i]:
+                        k.w8(STATE_BASE + i, after[i])
+                if code == 4 and before[0xF2D] == 1:
+                    self.since = -6              # the chip takes a while to answer in the new function
+
+        def functioned(volts, position, measured, *words):
+            """`fnlink function ...` on a multimeter in an entry, with leads that read volts[1] in DC and volts[2] in AC."""
+            b = StockBench(position=position, measured=measured, value=volts[1] if position == 1 else 0.0)
+            b.volts = dict(volts)
+            tr = BenchTransport(b)
+            real = fnlink.time.sleep, fnlink.time.monotonic
+            fnlink.time.sleep, fnlink.time.monotonic = tr.sleep, tr.clock
+            try:
+                tr.sleep(0.3)
+                out = [io_all(lambda: fnlink.main(["function"] + list(w), transport=tr)) for w in words]
+            finally:
+                fnlink.time.sleep, fnlink.time.monotonic = real
+            return out, b.kb.codes(), (k.r8(METER_POSITION), k.r8(METER_MEASURED)), b.reached
+
+        QUIET, BATTERY = {1: 0.0, 2: 0.004}, {1: 9.0, 2: 0.0}
+        f_volts = functioned(QUIET, 5, 7, ["dcv"])
+        f_ac = functioned(QUIET, 1, 1, ["acv"], ["acv"], ["dcv"])
+        f_ohm = functioned(QUIET, 1, 1, ["ohm"])
+        f_live = functioned(BATTERY, 1, 1, ["ohm"])
+        f_temp = functioned(QUIET, 1, 1, ["temp"])
+        f_cap = functioned(QUIET, 5, 7, ["cap"])
+        f_auto = (functioned(QUIET, 6, 9, ["auto"]), functioned(QUIET, 1, 1, ["auto"]), functioned(BATTERY, 1, 1, ["auto"]))
+        f_diode = functioned(QUIET, 3, 5, ["diode"], ["continuity"])
+        f_amps = functioned(QUIET, 6, 8, ["aca"], ["dcma"])
+        f_show = functioned(QUIET, 2, 4, [])
+        print(f_ohm[0][0][1] + f_cap[0][0][1], end="")
+        kb = Keyboard(image, 2)
+        f_scope = io_all(lambda: fnlink.main(["function", "dcv"], transport=KeyTransport(kb))) + (kb.codes(),)
+        routes = {(a, b): fnlink.meter_route(a, b) for a in range(8) for b in range(1, 8) if a != b}
+        K_AUTO = 2
+        check("fnlink function, the way round the menu: never left in the temperature entry; from the voltage entry to temperature "
+              "by the left, through Automatic and the two currents, and not through the three entries where the instrument's "
+              "source is on the leads; from temperature to capacitance by the right, seven keys; out of capacitance to the voltage "
+              "entry by the left, three; and otherwise the shorter way",
+              all(not (name == "left" and 5 in [(a - i) % 8 for i in range(n)]) for (a, b), (name, n) in routes.items())
+              and all((a + (n if name == "right" else -n)) % 8 == b and 1 <= n <= 7 for (a, b), (name, n) in routes.items())
+              and routes[1, 5] == ("left", 4) and routes[5, 4] == ("right", 7) and routes[4, 1] == ("left", 3)
+              and routes[6, 3] == ("right", 5) and routes[0, 2] == ("right", 2) and routes[7, 6] == ("left", 1)
+              and all((name, n) == (("right", (b - a) % 8) if 5 in [(a - i) % 8 for i in range((a - b) % 8)] or (b - a) % 8 <= (a - b) % 8
+                                    else ("left", (a - b) % 8)) for (a, b), (name, n) in routes.items() if (a, b) != (1, 5)),
+              str({key: v for key, v in routes.items() if v[1] > 4}))
+        check("fnlink function, with stock's own handler run for every key ordered and the multimeter's screen under 1 V: from "
+              "temperature, `function dcv` is four rights, which the image lets go; in the voltage entry `acv` is MOVE, again "
+              "nothing, and `dcv` MOVE; `function ohm` finds right refused for want of the looks, has the multimeter look in DC, "
+              "sends MOVE, has it look in AC, and then right twice; `function temp` is the looks and four lefts; from temperature, "
+              "`function cap` is four rights, the looks in the voltage entry, and three more",
+              f_volts[0][0][0] == 0 and f_volts[1:3] == ([K_RIGHT] * 4, (1, 1)) and "look  " not in f_volts[0][0][1]
+              and [rc for rc, _ in f_ac[0]] == [0, 0, 0] and f_ac[1:3] == ([K_MOVE, K_MOVE], (1, 1)) and "none: it is that already" in f_ac[0][1][1]
+              and f_ohm[0][0][0] == 0 and f_ohm[1:3] == ([K_MOVE, K_RIGHT, K_RIGHT], (3, 5))
+              and "look         `right` in the voltage entry" in f_ohm[0][0][1] and "look         AC volts: under 1 V" in f_ohm[0][0][1]
+              and "keys         2 of the instrument's own: right right" in f_ohm[0][0][1] and "function     entry 3 of the menu (resistance)" in f_ohm[0][0][1]
+              and f_temp[0][0][0] == 0 and f_temp[1:3] == ([K_MOVE] + [K_LEFT] * 4, (5, 7))
+              and f_cap[0][0][0] == 0 and f_cap[1:3] == ([K_RIGHT] * 4 + [K_MOVE] + [K_RIGHT] * 3, (4, 6)),
+              str([(r[0][0][0], r[1], r[2]) for r in (f_volts, f_ac, f_ohm, f_temp, f_cap)]) + f_ohm[0][0][1])
+        check("fnlink function, with 9 V on the leads: `function ohm` and `function auto` from the voltage entry send nothing at all "
+              "and say that the multimeter does not stay under 1 V; from the small current's AC, `function auto` is AUTO alone, and "
+              "from the voltage entry with quiet leads the looks and AUTO",
+              f_live[0][0][0] == 2 and f_live[1:3] == ([], (1, 1)) and "does not stay under 1 V" in f_live[0][0][1]
+              and "`right` was not sent" in f_live[0][0][1]
+              and f_auto[2][0][0][0] == 2 and f_auto[2][1:3] == ([], (1, 1))
+              and f_auto[0][0][0][0] == 0 and f_auto[0][1] == [K_AUTO] and f_auto[0][2][0] == 0
+              and f_auto[1][0][0][0] == 0 and f_auto[1][1] == [K_MOVE, K_AUTO] and f_auto[1][2][0] == 0,
+              str([(r[0][0][0], r[1], r[2]) for r in (f_live, *f_auto)]) + f_live[0][0][1])
+        check("fnlink function, the second function of an entry: from resistance, `function diode` is left and MOVE, and `continuity` "
+              "MOVE again; from the small current, `function aca` is right and MOVE, and `dcma` left; alone it shows the entry and "
+              "what is measured and sends nothing; in the oscilloscope it is refused; and in none of these runs does a handler "
+              "reach the save, the flash routine, the power function, the option bytes or the calibration",
+              [rc for rc, _ in f_diode[0]] == [0, 0] and f_diode[1:3] == ([K_LEFT, K_MOVE, K_MOVE], (2, 3))
+              and "function     entry 2 of the menu (continuity and diode), measuring 4 (Diode)" in f_diode[0][0][1]
+              and [rc for rc, _ in f_amps[0]] == [0, 0] and f_amps[1:3] == ([K_RIGHT, K_MOVE, K_LEFT], (6, 8))
+              and f_show[0][0][0] == 0 and f_show[1] == [] and "function     mode 1, entry 2 of the menu (continuity and diode), measuring 4 (Diode)" in f_show[0][0][1]
+              and "names        auto, dcv, acv, continuity, diode, ohm, cap, temp, dcma, acma, dca, aca" in f_show[0][0][1]
+              and f_scope[0] == 2 and f_scope[2] == [] and "the function is the multimeter's" in f_scope[1]
+              and not any(r[3] for r in (f_volts, f_ac, f_ohm, f_live, f_temp, f_cap, *f_auto, f_diode, f_amps)),
+              str([(r[0][0][0], r[1], r[2]) for r in (f_diode, f_amps)]) + f_show[0][0][1])
 
     failed = [r for r in results if not r[1]]
     print("\n%d checks, %d failed" % (len(results), len(failed)))

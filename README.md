@@ -30,6 +30,7 @@ that can stream what it measures.
 | SAVE in the multimeter empties its MAX, MEAN and MIN boxes (`--boxes-reset`, with `--key-orders`), and so does `fnlink.py boxes` | yes: in DC volts, with 1.9520 V in MAX and the signal taken off, SAVE left the three at the readings that followed (MAX 72.600 mV three seconds later); `fnlink.py boxes` left -0.0171 V in the three; in the generator it is refused |
 | A second list of key orders (`--key-panels`, with `--key-orders`): CH1, CH2 and TRIGGER in the oscilloscope, up, down and the blue key inside their panels, the blue key held in the generator | yes: 38 orders sent, through CH1's panel and the trigger's and to the generator's output, each doing what the key does by hand; the blue key on the probe's row and the keys that put a panel up while one is up refused; orders given by separate runs of the tool while a panel was up ([results](docs/hardware_results_2026-12-05.md)). Each key had been pressed by hand first, with the bytes it changes logged ([results](docs/hardware_results_2026-12-04.md)) |
 | The generator's amplitude set from the host (`fnlink.py amplitude VOLTS`; nothing new in the image, it needs `--key-orders`): the tool orders stock's own keys one by one and reads stock's bytes after each | yes: 3.0, 2.0, 0.1, 1.5 and 3.0 V asked for, 124 keys ordered in six runs, the amplitude stock shows right after each and a second meter on the output within 1.5 mV of what stock's table gives, but for one reading that did not repeat ([results](docs/hardware_results_2026-12-09.md#the-generators-amplitude-set-from-the-host)) |
+| A setting asked for by its value (`fnlink.py timebase`, `volts`, `waveform`, `duty` and `function`; nothing new in the image, they need `--key-orders`): the same way, for the oscilloscope's two scales, the generator's waveform and duty and the multimeter's function | not yet: in emulation, with stock's own handler run for every key the tool orders |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -216,6 +217,18 @@ have sent the first. It is so in every mode, and in the multimeter and the gener
 stock's handler does nothing with the key, which is where it can be tried. On the unit,
 in the multimeter, there was no click at the steps where the key was kept back and
 there was one at the step where a second went.
+The first long press does not wait across a restart. The link clears its state when it
+does not find its own mark in it, not at every boot, and on the unit the RAM kept that
+state through a power-off while the tick count started again
+([2026-12-09](docs/hardware_results_2026-12-09.md#the-links-state-after-a-restart-gone-through)).
+A first press remembered from before would then be waiting at the same time after
+power-on, and one press alone there, within the window, would go as a second. So
+while the tick count is under 3000, the first three seconds of every boot,
+`link_tick()` forgets it: a long press in those seconds is kept back and is no first
+either, and after them it takes two as always. (The count is under 3000 for three
+seconds more every 49.7 days, when it wraps.) The image on the unit was built before
+this and does not have it: in emulation its scan sends that one press. That was not
+tried on the unit, and no long press of AUTO has been made in its oscilloscope.
 The multimeter's three boxes keep the highest and lowest reading since the function was
 chosen, and stock has no key to start them again. With `--boxes-reset`, SAVE, which does
 nothing in the multimeter, stores in the three the empty value stock's own keys store
@@ -267,6 +280,51 @@ and a second meter in DC volts on the output: 1.5066 V of mean at 3.0 V, 1.0092 
 stock's table; one reading back at 3.0 V came out lower and unsteady, and did not when
 the step was done again.
 
+**A setting by its value (`fnlink.py timebase`, `volts`, `waveform`, `duty`, `function`;
+the tool alone, on an image with `--key-orders`).** The way of the amplitude, for five
+more settings: the tool reads stock's bytes, orders one key, reads them again, and orders
+the next only if they say what that key does; otherwise it stops and says where the
+instrument is. What changes the setting is stock's handler for the key. Each of them
+alone, with no value, shows the setting and sends nothing. None has been run on the unit
+yet: in emulation each was run with stock's own handler for every key the scan sent
+(`test/test_link_emu.py`), and what is said here of stock's ends and of one channel
+alone is from those handlers.
+
+- `timebase 50us`. SELECT until the arrows change the scales (the low bits of the arrows'
+  byte 0), right for a faster base or left for a slower one, a step at a time, and SELECT
+  until the arrows are in the mode they were found in. Stock's keys stop at 10 ns and at
+  20 s per division.
+- `volts ch2 500mV`. The volts are the screen's, the probe's factor in them. SELECT to
+  the scales, MOVE if up and down are acting on the other channel (bit 7 of the arrows'
+  byte), up or down a step at a time, and MOVE and SELECT back. A channel that is off is
+  refused. Stock's up and down go by that bit whichever channels are on, and its MOVE
+  changes the bit only with both on; so a channel that is on alone with the bit on the
+  other is refused too, with nothing sent and the way out said.
+- `waveform sine`, `waveform 4`. By its number in the list or by its name, or the start
+  or a part of the name when that is one waveform's alone; an image's added entries too.
+  MENU to the list, up or down an entry at a time, and the cursor back to the level and
+  the row it was on. If it was on the duty and the new waveform has none, it is left on
+  the frequency's row and the tool says so.
+- `duty 25`. The square's and the sawtooth's, 0 to 100, where stock's keys keep it. To
+  the duty's row, the blue key, up or down one percent at a time, left to the tens and up
+  or down ten at a time, the blue key, and the cursor back: twelve keys from 50 to 25
+  with the cursor on the frequency's row.
+- `function ohm`. The multimeter's function by one of twelve names: `auto`, `dcv`, `acv`,
+  `continuity`, `diode`, `ohm`, `cap`, `temp`, `dcma`, `acma`, `dca`, `aca`. AUTO for
+  Automatic; for the others left or right round the menu, and MOVE for the second
+  function of an entry. They are `press`'s keys under the image's rules: in the voltage
+  entry left, right and AUTO go only after the two looks, which the tool has the
+  multimeter make as `press` does (its MOVE is not in the count of keys the tool prints),
+  and with the screen not under 1 V nothing is sent. Of the two ways round the tool never
+  takes the one that presses left in the temperature entry, which the image always
+  refuses; between two entries outside continuity, resistance and capacitance it does not
+  go through those three, where the instrument's source is on the leads; otherwise it
+  takes the shorter. From temperature to capacitance that is seven keys, by the voltage
+  entry and its looks.
+
+An order the image refuses as busy is given again for two seconds; any other refusal
+ends the command where it is.
+
 **Meter.** No stock code is hooked. The class's start-of-frame callback (1 kHz while a host
 is attached) watches the receive index of stock's USART2 handler and copies the 12 bytes
 when a frame completes.
@@ -301,7 +359,7 @@ are. Five kinds of places do, and the builder changes each:
 An added entry's samples are constants in the cave, scaled like stock's own every time the
 table is built, so amplitude and frequency work as for any other waveform and the entry
 survives power-off. `--menu-usb-wave` adds a last entry that plays whatever `WAVE` received
-last, whole and in order; that copy is in the link's SRAM and lasts until power-off, and until
+last, whole and in order; that copy is in the link's SRAM and lasts until power-off at least (the link's state can outlive one: Known limits), and until
 one arrives the entry plays stock's sine. From patch 6, in an image with that entry, `WAVE`
 writes the table that is playing only while the entry is selected: sent under any other
 waveform, the samples are kept for the entry and the output does not change. The names are ASCII and the same in every language.
@@ -625,6 +683,10 @@ with every option.
 With `--key-panels`: `*_patch9_keys_panels.json` with `--key-orders` and it, and
 `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_window5_boxes_reset_panels.json`
 with every option and `--calibration-window 5`.
+The three with `--calibration-twice` are of the code as it is now, with the first long
+press forgotten at a restart (20 bytes more). The image on the unit is the last of them
+as the code was before that, `659a8978…5eab1`: its manifest is the one of that name at
+commit `bf62cce`.
 With `--meter-stack`, which does not change the patch number: `*_patch9_meter_stack.json`
 with it alone and `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack.json`
 with every option.
@@ -650,6 +712,10 @@ at; with the code elsewhere it made it send from a wrong address, which is how i
 found. The harness now clears that state at its hooks (`drop_stale_it` in
 `test/usbemu.py`), and its first check after the image's RAM shows the emulator with and
 without it on eight instructions.
+Its transport lets one thread at a time into the emulator: `fnlink scope` reads the
+reports in a thread of its own while its main loop writes, and from the commit that
+gave it that thread to the one that gave the transport its lock the run ended there, in
+a segmentation fault or an unmapped read.
 
 `test/test_key_mutants.py` tests the tests of the key orders. It builds the image 79 times,
 each time with one thing wrong in the code of the key orders (a condition an order has to
@@ -662,7 +728,9 @@ that 101 passed, a register the stub was not shown to restore, and a count of fr
 the long random run met), and each now has its check. After those it builds fifteen more
 with `--calibration-twice` and `--boxes-reset`, each with one thing wrong in their code
 (the first AUTO held let through, the mode or the 3 s not looked at, MOVE held kept back
-too, the boxes emptied in any mode, SAVE not sent...), against the same image built right.
+too, the boxes emptied in any mode, SAVE not sent...), against the same image built right;
+and five for the first long press at a restart (not forgotten, forgotten one tick short
+or one tick long, at every tick, or only in the link's modes).
 And sixteen with `--key-panels` and `--calibration-window 5` (the blue key on every row of
 a channel's panel, the level or the panel not looked at, PRM's panel taken for a channel's,
 CH1 in the multimeter or with the menu up, the window left at 3 s...), the same way.
@@ -739,6 +807,12 @@ python fnlink.py steps log.txt --csv steps.csv   # the levels a stepped source s
 python fnlink.py sweep dc --second-meter --out dc.txt   # patch 4: the generator steps its own output while both meters are logged
 python fnlink.py freq 1000                       # patch 7: the generator's frequency, 1 to 50000 Hz; alone, it shows it
 python fnlink.py amplitude 2.5                   # --key-orders: the generator's amplitude, 0.1 to 3.0 V, by stock's own keys; alone, it shows it
+python fnlink.py waveform sine                   # --key-orders: the generator's waveform by its name or its number, by stock's own keys; alone, the list
+python fnlink.py duty 25                         # --key-orders: the duty of its square or sawtooth, 0 to 100 %; alone, it shows it
+python fnlink.py timebase 50us                   # --key-orders: the oscilloscope's time base, 10ns to 20s per division; alone, it shows it
+python fnlink.py volts ch2 500mV                 # --key-orders: a channel's volts per division as the screen shows them; `volts ch2` shows them
+python fnlink.py function ohm                    # --key-orders: the multimeter's function (auto dcv acv continuity diode ohm cap temp dcma acma dca aca),
+                                                 # under `press`'s rules and with its looks; alone, it shows it
 python fnlink.py press                           # patch 9 with --key-orders: the keys the mode takes and how the last order ended
 python fnlink.py press right                     # one key, sent by the instrument's own scan; then what the mode shows.
                                                  # In the multimeter's voltage entry the tool first has it look at the leads
@@ -905,7 +979,8 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   empty the multimeter's boxes. Such an image answers KEY with twenty bytes: after the
   sixteen, the mode a long press of AUTO is waiting for its second in (0 for none), how
   many were kept back and how many let through, and how many times the boxes were
-  emptied, each since power-on and up to 255. With bit 1, a KEY request for no key
+  emptied, each up to 255 and counted from when the link's state was set up, which is
+  not every power-on (Known limits). With bit 1, a KEY request for no key
   (byte 2 = 0) with `0x42` in byte 3 empties the boxes if the mode is 1.
   Bit 2 = the image has the second list of keys (`--key-panels`). The high nibble is the
   window of bit 0 in seconds when it is not 3 (`--calibration-window`), and 0 when it is.
@@ -913,7 +988,7 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   is one of stock's key codes, or 0 to ask how the last order stands; bytes 4–7 have to be
   `0x3159454B` (`"KEY1"`), or the answer is status 2. The response carries sixteen bytes:
   the number of the order it is about, its result, its code, the system mode, how many
-  orders the scan has sent since power-on (32 bits), and the multimeter's looks: the scans
+  orders the scan has sent since the link's state was set up (32 bits), and the multimeter's looks: the scans
   (of 10 ms) the look in DC volts still counts for, and the one in AC volts (16 bits each,
   0 for none), the voltage function being watched (1 DC, 2 AC, 0 none), and of the run
   under 1 V it is in: its scans (up to 150), the frames of the meter chip in it and the
@@ -962,6 +1037,20 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   skipped whole.
 - `SET_REPORT` over the control endpoint is not implemented; hosts must use the interrupt
   OUT endpoint.
+- The link's state is cleared when its own mark is not in it, and at no other time. On
+  the unit it outlived a power-off (2026-12-09: the count of records and the records'
+  numbers went on where they were, and the tick count started again). So what the tool
+  prints as "so far" or "in the link's count" is not a count since power-on, and the last
+  order `press` reports can be one from before it. By the code the wave `WAVE` stored for
+  the `--menu-usb-wave` entry is kept in the same way; that was not looked at on the unit.
+  What has to end with a restart is ended by the code that owns it: a session's streams
+  and its report in flight when a host configures the link, an order by the scan that
+  finds the bus is not the link's, the multimeter's looks by the scan that comes more
+  than 100 ticks after the one before, and the first long press of AUTO in the first 3000
+  ticks of a boot (the last in the code as it is now, not in the image on the unit). The
+  order and the looks go by the tick count, which a restart puts back to 0: what that
+  leaves open is in the
+  [results of 2026-12-09](docs/hardware_results_2026-12-09.md#the-links-state-after-a-restart-gone-through).
 - The meter's MIN box, the generator's settings and the scope's own measurements are not in
   the meter and scope streams. A host reads them with `READ` (`fnlink.py status`) or, from
   patch 3, subscribes to the status stream. Part of their layout is still assumed, see

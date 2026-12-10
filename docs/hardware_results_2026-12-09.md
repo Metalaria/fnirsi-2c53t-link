@@ -207,8 +207,8 @@ lost         none between the first and the last record of each channel
   numbering of records went on from the morning's: 211 was CH1's last record then and 212
   its first here, and the count stood at 435 after the first thirteen records. The link clears its state only when it does not find its own mark in it
   (`state_check` in `link.c`), and the mark was still there. `scope` now says "in the link's
-  count". What else of the link's state outlives a restart like that one, and whether any of
-  it matters, has not been gone through.
+  count". What else of the link's state outlives a restart like that one is gone through
+  [at the end](#the-links-state-after-a-restart-gone-through).
 
 ## Where the lost records go: the host's queue of 30 reports
 
@@ -261,3 +261,47 @@ and twelve lines of records lost, at nine moments of the 43.5 s:
 - At 50 µs per division nothing had been lost in 600: there the reports come one after
   another without a pause and the reader is never idle when a burst starts. That fits,
   and is not more than that.
+
+## The link's state after a restart, gone through
+
+Nothing in this section was run on the unit. It is `link.c` read with that power-off in
+mind, and the image on the unit run in emulation for the one case that mattered.
+
+- What is kept. The whole of the link's state, while its mark is in it (`state_check`):
+  the counts, the numbers of the records, the last key order and how it ended, the wave
+  `WAVE` stored for the menu's last entry, and with `--calibration-twice` the mode and
+  the tick of a first long press of AUTO.
+- What ends by the code that owns it. A session's streams, its report in flight and its
+  pending answer are reset when a host configures the link (`link_init`). An order still
+  waiting is dropped by the scan that finds the bus is not the link's, or the order older
+  than a second. The multimeter's two looks are cleared by the scan that comes more than
+  100 ticks after the one before. Both are looked at in every scan that comes to the
+  link's hook and compare ticks modulo 2^32, so the first of a new boot ends them, unless
+  it comes at a tick count from the one the session before ended at to 100 more (the
+  looks), or to 1000 more with the link already up again (the order): a boot that takes
+  longer to reach its first scan than the whole session before lasted. Nothing read here
+  says how long a boot can take to get there, so by the ticks alone that is not shown to
+  be impossible. The looks have a second thing against it: the scan clears them outside
+  the voltage entry, and stock's start-up leaves the multimeter's entry at 0, Automatic
+  (its scatter-load, run in `test/usbemu.py`). Whether stock's settings put another
+  entry there before the first scan was not looked up.
+- What did not end: the first long press of AUTO. The gate compares the tick of a second
+  with the tick stored for the first and lets it through within the window, 5 s on the
+  unit; and it looks only when a long press comes, not in every scan, so nothing ends the
+  first before that. After a restart the tick count starts again, the stored tick is a
+  time of the boot before, and one long press alone whose 70th scan comes at that time
+  after power-on or up to 5 s later is taken for a second. In emulation the image on the
+  unit does it: a first press, the tick count put back to 0, and one press alone 800
+  ticks after the stored tick is sent. It needs a first press in the oscilloscope left
+  without its second, a restart with the RAM kept, and a single long press of AUTO in
+  the oscilloscope at that time of the new boot or in the 5 s after it. It was not tried
+  on the unit.
+- In the code now, not on the unit: while the tick count is under 3000, `link_tick()`
+  forgets a first press at every tick, in every mode. The SysTick handler has run long
+  before a key can have been held for its 70 scans, so nothing stored before a restart is
+  there when a long press comes; a long press in those first three seconds is kept back
+  and is no first either. The next image built with `--calibration-twice` has it
+  (`test/test_link_emu.py`, the checks of the gate with the ticks run; five mutants in
+  `test/test_key_mutants.py`).
+- The tool said "since power-on" of the counts of orders, of long presses and of emptied
+  boxes, as it had of the records. It says "so far" now, and the README says from when.
