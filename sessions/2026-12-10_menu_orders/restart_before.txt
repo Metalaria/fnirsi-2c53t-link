@@ -1,0 +1,4 @@
+15:06:21
+system mode  2 (oscilloscope)
+uptime       6157.6 s
+AUTO held    kept back 3, let through 0 so far; none waiting for a second

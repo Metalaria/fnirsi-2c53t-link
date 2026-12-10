@@ -195,6 +195,9 @@ So stock's handler for PRM in the multimeter does what the emulator had it do: n
 unless the screen has a number (`ms[0xF35]` 0), which right after a change of function it
 does not have yet. `fnlink.py press prm` now reads the flag of the reference before and
 after, and when it has not changed says so, with the screen's byte it read, and returns 1.
+That afternoon the same two orders were given with that tool: the first `press prm`,
+right after `function dcv`, printed the line with the byte at 1 and returned 1; the
+second, 3 s later, put the reference on, and a third took it off (`prm_note.txt`).
 
 ### Restarts and AUTO held
 
@@ -215,6 +218,13 @@ known, and neither is anything else that could have produced them.
 Afterwards the key scan's word (`0x20002D56`, two bytes) was read every 2 ms for ten
 minutes with the unit left alone in the oscilloscope: 296819 reads, no bit set, the mode
 2 before and after and the up time running on. That watch did not include a restart.
+
+One more did. With the unit up for 6157.6 s the count read 3; the unit was switched off
+and on and not touched again; the count read 3 at 7.9 s of the new boot and 3 at 98.4 s,
+and for the 90 s between the two the key scan's word was read every 2 ms, 44600 reads,
+with no bit set (`restart_before.txt`, `restart_watch.txt`). So a restart does not by
+itself add to the count, and in that hour and three quarters nothing else did. The two
+that no step asked for are still not explained.
 
 The check for which the restart was made cannot be read from these counts: the image
 reports a first AUTO held as waiting only for the 5 s of its window, and a restart takes

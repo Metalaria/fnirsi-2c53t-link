@@ -1,0 +1,34 @@
+order        number 101: MOVE held: to the multimeter (code 17), in mode 2 (oscilloscope)
+result       sent by the instrument's key scan
+mode         1 (multimeter), from 2
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 1, screen byte 1, unit code 255, HOLD off
+rc=0
+function     entry 0 of the menu (Automatic), measuring 0 (nothing yet), to be dcv
+keys         1 of the instrument's own: right
+busy         4 orders refused while the instrument was in the middle of something, and given again
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 1, unit code 1, HOLD off
+rc=0
+order        number 107: PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has (code 7), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0000 V
+reference    not changed, still off: stock takes PRM only while the screen has a number, and its byte read 1 before the order (0 is a number). Order it again once a reading is up
+rc=1
+order        number 108: PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has (code 7), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 0, HOLD off, REF on (PRM: the number is the reading less its reference)
+rc=0
+order        number 109: PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading relative to the one it has (code 7), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0043 V
+rc=0
+order        number 110: SELECT held: to the oscilloscope (code 18), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 1
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   0Hz, period 0s, duty +0.33 % / -99.67 %, width +0s / -0s, Vmax 40mV, Vmin 0V, Vpp 40mV, Amp 40mV, Vrms 0V, Avg 0V
+  CH2 shown   0Hz, period 0s, duty +0.44 % / -99.56 %, width +0s / -0s, Vmax 40mV, Vmin 0V, Vpp 40mV, Amp 40mV, Vrms 0V, Avg 0V
