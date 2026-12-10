@@ -3480,6 +3480,476 @@ def cmd_amplitude(link: Link, args) -> int:
     return 0 if at["tenths"] == tenths and (at["level"], at["row"]) == (start["level"], start["row"]) else 1
 
 
+# ---- named orders: a setting asked for by its value, reached with stock's own keys -------------
+# `timebase`, `volts`, `waveform`, `duty` and `function` do what `amplitude` does: read stock's
+# bytes, order one key (a KEY request, which the image's own rules take or refuse), read the bytes
+# again, and order the next only if they say what that key does. What changes the setting is stock's
+# handler for the key, as when a person presses it; the tool writes nothing. What each key does is
+# from the unit's guided logs (docs/stock_v120_notes.md, "What each key did on the unit") and, for
+# the ends of each scale and the cases nobody pressed, from stock's own handlers run in emulation
+# (test/test_link_emu.py).
+TIMEBASE_LAST = 28                      # where stock's keys stop: 20 s per division; index 0 is 10 ns
+VOLTS_LAST = 9                          # 10 V per division at X1; index 0 is 10 mV
+GEN_DUTY = (0, 100)                     # what stock's own keys keep the duty within, in percent
+GEN_DUTY_WAVEFORMS = (1, 2)             # the waveforms whose screen has the duty's row: square and sawtooth
+GEN_ROW_DUTY = 1
+METER_SOURCE_ENTRIES = (2, 3, 4)        # continuity and diode, resistance, capacitance: the instrument's own source on the leads
+METER_ENTRY_TEMPERATURE = 5             # where the image always refuses left (link.c, key_refusal)
+# The multimeter's functions by the name `function` takes: the entry of its menu and what stock's byte
+# of "what is being measured" says there (None in Automatic, where the meter chip decides).
+METER_NAMES = {"auto": (0, None), "dcv": (1, 1), "acv": (1, 2), "continuity": (2, 3), "diode": (2, 4), "ohm": (3, 5),
+               "cap": (4, 6), "temp": (5, 7), "dcma": (6, 8), "acma": (6, 9), "dca": (7, 10), "aca": (7, 11)}
+# What stock's byte says in each entry once its handler is through: the first is where left and right arrive.
+METER_ENTRY_MEASURES = {1: (1, 2), 2: (3, 4), 3: (5,), 4: (6,), 5: (7,), 6: (8, 9), 7: (10, 11)}
+KEY_BUSY_SECONDS = 2.0                  # how long an order refused as "busy" is given again for
+
+
+class Taps:
+    """Keys ordered one at a time for a named order, each checked against stock's own bytes afterwards.
+    `state()` reads those bytes into a dict and `where(state)` says them in words, for the message of
+    a key that did not do what it does."""
+
+    def __init__(self, link: Link, state, where, seconds: float = 0.5):
+        self.link, self.state, self.where, self.seconds = link, state, where, seconds
+        self.keys, self.busy = [], 0
+
+    def tap(self, name: str, want, meaning: str, looks: bool = False) -> dict:
+        code = KEYS[name][0]
+        order, lost = follow_order(self.link, self.link.key(code))
+        deadline = time.monotonic() + KEY_BUSY_SECONDS
+        while not lost and order["result"] == KEY_BUSY and time.monotonic() < deadline:
+            # the instrument was in the middle of something (the key before, as a rule): the order
+            # ended there and nothing was sent, so it is given again
+            self.busy += 1
+            time.sleep(0.2)
+            order, lost = follow_order(self.link, self.link.key(code))
+        if looks and not lost and order["result"] == KEY_LOOK and code in KEY_LOOK_KEYS:
+            # the image wants to have seen under 1 V in DC and in AC before this key. It watches the
+            # voltage entry from the first scan the multimeter is in it, 10 ms after the key that got
+            # there; an order given sooner is answered before that
+            deadline = time.monotonic() + 0.5
+            while order["watching"] not in VOLTS_FUNCTIONS and time.monotonic() < deadline:
+                time.sleep(0.05)
+                order = self.link.key(0)
+        if looks and not lost and order["result"] == KEY_LOOK and code in KEY_LOOK_KEYS and order["watching"] in VOLTS_FUNCTIONS:
+            print("look         `%s` in the voltage entry: %s" % (name, looks_line(order)))
+            if not make_looks(self.link):
+                raise LinkError("after %d keys, `%s` was not sent: the multimeter did not get its two looks. It is where "
+                                "those keys and the looks left it" % (len(self.keys), name))
+            order, lost = follow_order(self.link, self.link.key(code))
+        if lost or order["result"] != KEY_SENT:
+            raise LinkError("after %d keys, `%s` was not sent (%s). The instrument is where those keys left it"
+                            % (len(self.keys), name, "the link went away" if lost else KEY_RESULTS.get(order["result"], order["result"])))
+        self.keys.append(name)
+        deadline = time.monotonic() + self.seconds
+        while True:
+            now = self.state()
+            if want(now) or time.monotonic() > deadline:
+                break
+            time.sleep(0.03)
+        if not want(now):
+            raise LinkError("after `%s` (key %d of this command) the instrument is not %s: %s. Stopped there; nothing more was sent"
+                            % (name, len(self.keys), meaning, self.where(now)))
+        return now
+
+    def lines(self) -> list:
+        out = ["keys         %d of the instrument's own: %s" % (len(self.keys), " ".join(self.keys))]
+        if self.busy:
+            out.append("busy         %d order%s refused while the instrument was in the middle of something, and given again"
+                       % (self.busy, "" if self.busy == 1 else "s"))
+        return out
+
+
+def named_order(link: Link, mode: int, what: str, go: str) -> dict:
+    """INFO, for a named order that is about to send keys: the image has to take orders and the
+    instrument be in the mode the setting belongs to."""
+    info = link.info()
+    if not info["features"] & FEATURE_KEYS:
+        raise LinkError("this image takes no key orders (it needs --key-orders): set %s with the instrument's keys" % what)
+    if info["mode"] != mode:
+        raise LinkError("mode %d (%s): %s is the %s's (%s). Nothing was sent"
+                        % (info["mode"], MODES.get(info["mode"], "unknown"), what, MODES[mode], go))
+    return info
+
+
+def status_line(link: Link, info: dict, starts: tuple) -> list:
+    """The lines of `status` that start with one of `starts`, read now."""
+    lines = status_lines(link.info()["mode"], link.read(METER_STATE_ADDR, METER_STATE_LEN), link.read(SCOPE_STATE_ADDR, SCOPE_STATE_LEN),
+                         link.read(SCOPE_MEASURED_ADDR, 96), link.read(GENERATOR_ADDR, GENERATOR_LEN),
+                         link.read(ARROWS_ADDR, 1)[0], link.menu_names(info))
+    return [line for line in lines if line.lstrip().startswith(starts)]
+
+
+def parse_quantity(text: str, units: dict, what: str, example: str) -> float:
+    """`2ms`, `50 us`, `0.5V`: a number and one of `units` (lower case -> factor)."""
+    m = re.fullmatch(r"\s*([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*([a-zµμ]+)\s*", text.lower())
+    if m is None or m.group(2) not in units:
+        raise LinkError("%s is a number with its unit, like %s. Nothing was sent" % (what, example))
+    return float(m.group(1)) * units[m.group(2)]
+
+
+SECONDS_UNITS = {"ns": 1e-9, "us": 1e-6, "µs": 1e-6, "μs": 1e-6, "ms": 1e-3, "s": 1.0}      # both letters mu
+VOLTS_UNITS = {"mv": 1e-3, "v": 1.0}
+
+
+def scope_keys_state(link: Link) -> dict:
+    scope, ui = link.read(SCOPE_STATE_ADDR, SCOPE_STATE_LEN), link.read(UI_ADDR, UI_LEN)
+    return {"mode": ui[8], "timebase": scope[45], "volts": (scope[2], scope[3]), "probe": (10 if scope[6] == 1 else 1, 10 if scope[7] == 1 else 1),
+            "on": scope[20] & 3, "arrows": link.read(ARROWS_ADDR, 1)[0]}
+
+
+def scope_keys_where(s: dict) -> str:
+    return "mode %d, %s per division, CH1 at index %d and CH2 at index %d of the ranges, channels %s, arrows' byte 0x%02X" % (
+        s["mode"], _eng(seconds_per_div(s["timebase"]) or 0, "s"), s["volts"][0], s["volts"][1],
+        "+".join("CH%d" % (i + 1) for i in (0, 1) if s["on"] & (1 << i)) or "none", s["arrows"])
+
+
+def scope_arrows_to(taps: Taps, at: dict, mode: int) -> dict:
+    """SELECT until the arrows are in `mode` (0 the scales, 1 the position, 2 the trigger level, 3 the
+    cursors when they are on): each press is the next mode, or back to 0 after the last, and leaves
+    the channel's bit as it is."""
+    for _ in range(4):
+        if at["arrows"] & 0x0F == mode:
+            return at
+        before = at["arrows"]
+        at = taps.tap("select", lambda s: s["mode"] == 2 and s["arrows"] & 0x80 == before & 0x80
+                      and s["arrows"] & 0x0F in ((before & 0x0F) + 1, 0) and s["arrows"] != before, "with the arrows in their next mode")
+    if at["arrows"] & 0x0F != mode:
+        raise LinkError("four presses of SELECT did not bring the arrows to mode %d (byte 0x%02X). Stopped there" % (mode, at["arrows"]))
+    return at
+
+
+def scope_arrows_channel(taps: Taps, at: dict, channel: int) -> dict:
+    """MOVE if up and down are not acting on `channel` (0 or 1): bit 7 of the arrows' byte."""
+    if (at["arrows"] >> 7) == channel:
+        return at
+    before = at["arrows"]
+    return taps.tap("move", lambda s: s["mode"] == 2 and s["arrows"] == before ^ 0x80,
+                    "with up and down acting on CH%d" % (channel + 1))
+
+
+def scope_arrows_back(taps: Taps, at: dict, start: dict) -> dict:
+    """The arrows' byte as it was found: the channel's bit, then the mode."""
+    if at["on"] == 3 and (at["arrows"] ^ start["arrows"]) & 0x80:
+        at = scope_arrows_channel(taps, at, start["arrows"] >> 7)
+    return scope_arrows_to(taps, at, start["arrows"] & 0x0F)
+
+
+def cmd_timebase(link: Link, args) -> int:
+    """Set the oscilloscope's time base with the instrument's own keys: SELECT until the arrows change
+    the scales, right for a faster one or left for a slower one, a step at a time, and SELECT again
+    until the arrows are in the mode they were in."""
+    scales = [_eng(seconds_per_div(i), "s") for i in range(TIMEBASE_LAST + 1)]
+    if args.value is None:
+        index = link.read(SCOPE_STATE_ADDR, SCOPE_STATE_LEN)[45]
+        print("timebase     %s per division (index %d)" % (_eng(seconds_per_div(index) or 0, "s"), index))
+        return 0
+    seconds = parse_quantity(args.value, SECONDS_UNITS, "the time base", "2ms, 50us or 1s")
+    wanted = next((i for i in range(TIMEBASE_LAST + 1) if abs(seconds_per_div(i) - seconds) <= 1e-6 * seconds), None)
+    if wanted is None:
+        raise LinkError("the time base goes %s, %s, %s ... %s per division, in steps of 1, 2 and 5. Nothing was sent"
+                        % (scales[0], scales[1], scales[2], scales[-1]))
+    info = named_order(link, 2, "the time base", "`press scope` goes there; with a panel or the menu up, `press menu` closes it")
+    taps = Taps(link, lambda: scope_keys_state(link), scope_keys_where)
+    at = start = taps.state()
+    if start["timebase"] > TIMEBASE_LAST or start["arrows"] & 0x0F > 3:
+        raise LinkError("the oscilloscope is not in a state this command knows (%s). Nothing was sent" % scope_keys_where(start))
+    print("timebase     %s per division, to be %s" % (_eng(seconds_per_div(start["timebase"]), "s"), scales[wanted]))
+    if start["timebase"] == wanted:
+        print("keys         none: it is that already")
+        return 0
+    at = scope_arrows_to(taps, at, 0)
+    while at["timebase"] != wanted:
+        step = 1 if at["timebase"] < wanted else -1
+        expected, volts = at["timebase"] + step, at["volts"]
+        at = taps.tap("left" if step > 0 else "right", lambda s: s["mode"] == 2 and s["timebase"] == expected and s["volts"] == volts,
+                      "at %s per division" % scales[expected])
+    at = scope_arrows_back(taps, at, start)
+    print("\n".join(taps.lines()))
+    print("timebase     %s per division" % _eng(seconds_per_div(at["timebase"]), "s"))
+    print("\n".join(status_line(link, info, ("scope", "arrows"))))
+    return 0 if at["timebase"] == wanted and at["arrows"] == start["arrows"] else 1
+
+
+def cmd_volts(link: Link, args) -> int:
+    """Set a channel's volts per division with the instrument's own keys: SELECT until the arrows
+    change the scales, MOVE if up and down are acting on the other channel, up for a larger range or
+    down for a smaller one, a step at a time, and the arrows back as they were."""
+    ch = {"ch1": 0, "1": 0, "ch2": 1, "2": 1}[args.channel.lower()]
+    if args.value is None:
+        s = scope_keys_state(link)
+        print("volts        CH%d %s per division (index %d, probe X%d)%s" % (
+            ch + 1, _eng((volts_per_div(s["volts"][ch]) or 0) * s["probe"][ch], "V"), s["volts"][ch], s["probe"][ch],
+            "" if s["on"] & (1 << ch) else "; the channel is off"))
+        return 0
+    volts = parse_quantity(args.value, VOLTS_UNITS, "the volts per division", "500mV or 2V")
+    info = named_order(link, 2, "the volts per division", "`press scope` goes there; with a panel or the menu up, `press menu` closes it")
+    taps = Taps(link, lambda: scope_keys_state(link), scope_keys_where)
+    at = start = taps.state()
+    if max(start["volts"]) > VOLTS_LAST or start["arrows"] & 0x0F > 3 or start["timebase"] > TIMEBASE_LAST:
+        raise LinkError("the oscilloscope is not in a state this command knows (%s). Nothing was sent" % scope_keys_where(start))
+    probe = start["probe"][ch]
+    ranges = [_eng(volts_per_div(i) * probe, "V") for i in range(VOLTS_LAST + 1)]
+    wanted = next((i for i in range(VOLTS_LAST + 1) if abs(volts_per_div(i) * probe - volts) <= 1e-6 * volts), None)
+    if wanted is None:
+        raise LinkError("with its probe at X%d, CH%d goes %s, %s, %s ... %s per division, in steps of 1, 2 and 5. Nothing was sent"
+                        % (probe, ch + 1, ranges[0], ranges[1], ranges[2], ranges[-1]))
+    if not start["on"] & (1 << ch):
+        raise LinkError("CH%d is off: its panel switches it on (`press ch%d`, `press ok` on the first row, `press menu`). Nothing was sent"
+                        % (ch + 1, ch + 1))
+    print("volts        CH%d %s per division, to be %s" % (ch + 1, ranges[start["volts"][ch]], ranges[wanted]))
+    if start["volts"][ch] == wanted:
+        print("keys         none: it is that already")
+        return 0
+    if start["on"] != 3 and (start["arrows"] >> 7) != ch:
+        # stock's handlers go by the bit whatever is on (emulation), and its MOVE changes the bit only
+        # with both channels on (emulation; on the unit MOVE did nothing with CH1 alone)
+        raise LinkError("CH%d is the only channel on and up and down are acting on CH%d (the arrows' byte is 0x%02X), which MOVE "
+                        "only changes with both channels on. Switch the other on (`press ch%d`, `press ok` on the first row, "
+                        "`press menu`) and ask again. Nothing was sent" % (ch + 1, 2 - ch, start["arrows"], 2 - ch))
+    at = scope_arrows_to(taps, at, 0)
+    at = scope_arrows_channel(taps, at, ch)
+    while at["volts"][ch] != wanted:
+        step = 1 if at["volts"][ch] < wanted else -1
+        expected, other, timebase = at["volts"][ch] + step, at["volts"][1 - ch], at["timebase"]
+        at = taps.tap("up" if step > 0 else "down",
+                      lambda s: s["mode"] == 2 and s["volts"][ch] == expected and s["volts"][1 - ch] == other and s["timebase"] == timebase,
+                      "with CH%d at %s per division and the other channel as it was" % (ch + 1, ranges[expected]))
+    at = scope_arrows_back(taps, at, start)
+    print("\n".join(taps.lines()))
+    print("volts        CH%d %s per division" % (ch + 1, ranges[at["volts"][ch]]))
+    print("\n".join(status_line(link, info, ("scope", "arrows"))))
+    return 0 if at["volts"][ch] == wanted and at["arrows"] == start["arrows"] else 1
+
+
+def generator_keys_state(link: Link) -> dict:
+    ui, block = link.read(UI_ADDR, UI_LEN), link.read(GENERATOR_ADDR, GENERATOR_LEN)
+    return {"mode": ui[8], "level": ui[9], "row": ui[11] & 0x0F, "digit": ui[11] >> 4, "waveform": block[1], "duty": block[8]}
+
+
+def generator_keys_where(s: dict) -> str:
+    return "mode %d, level %d, row %d, digit %d, waveform %d, duty %d %%" % (s["mode"], s["level"], s["row"], s["digit"], s["waveform"], s["duty"])
+
+
+def generator_rows(waveform: int) -> tuple:
+    """The rows under a waveform: the frequency, the duty where it has one, the amplitude."""
+    return (0, 1, 2) if waveform in GEN_DUTY_WAVEFORMS else (0, 2)
+
+
+def generator_to_row(taps: Taps, at: dict, row: int) -> dict:
+    """From the list of waveforms, a row or a value being changed, to the cursor on `row`."""
+    if at["level"] != 1:                            # the blue key: in from the list, out of a value
+        at = taps.tap("ok", lambda s: s["mode"] == 3 and s["level"] == 1, "on a row")
+    for _ in range(3):
+        if at["row"] == row:
+            return at
+        before = at["row"]
+        if before < row:
+            at = taps.tap("down", lambda s: s["level"] == 1 and before < s["row"] <= row, "on a row further down")
+        else:
+            at = taps.tap("up", lambda s: s["level"] == 1 and row <= s["row"] < before, "on a row further up")
+    if at["row"] != row:
+        raise LinkError("the cursor did not reach %s's row (it is on row %d). Stopped there" % (GEN_ROWS[row], at["row"]))
+    return at
+
+
+def generator_back(taps: Taps, at: dict, start: dict) -> tuple:
+    """The cursor back on the level and the row it was found on, from a row; and what could not be put
+    back, when the waveform no longer has that row."""
+    note = ""
+    if start["level"] == 0:
+        return taps.tap("menu", lambda s: s["mode"] == 3 and s["level"] == 0, "on the list of waveforms"), note
+    row = start["row"]
+    if row not in generator_rows(at["waveform"]):
+        row, note = 0, "this waveform has no row for %s: the cursor is left on the frequency's" % GEN_ROWS[start["row"]]
+    at = generator_to_row(taps, at, row)
+    if start["level"] == 2 and not note:
+        at = taps.tap("ok", lambda s: s["mode"] == 3 and s["level"] == 2, "changing %s again" % GEN_ROWS[row])
+    return at, note
+
+
+def waveform_names(link: Link, info: dict) -> dict:
+    names = dict(GENERATOR_WAVEFORMS)
+    names.update(link.menu_names(info))
+    return names
+
+
+def waveform_index(text: str, names: dict) -> int:
+    """The index of a waveform asked for by its number in the list or by its name, or the start or a
+    part of its name when that is one waveform's alone."""
+    if text.strip().isdigit():
+        if int(text) not in names:
+            raise LinkError("the list has waveforms 0 to %d. Nothing was sent" % max(names))
+        return int(text)
+    asked = text.strip().lower()
+    for rule in (lambda n: n == asked, lambda n: n.startswith(asked), lambda n: asked in n):
+        found = [i for i, name in sorted(names.items()) if rule(name.lower())]
+        if len(found) == 1:
+            return found[0]
+        if found:
+            raise LinkError("\"%s\" is %s. Nothing was sent" % (text, " and ".join("%d (%s)" % (i, names[i]) for i in found)))
+    raise LinkError("no waveform of the list is called \"%s\": it has %s. Nothing was sent"
+                    % (text, ", ".join("%d %s" % (i, name) for i, name in sorted(names.items()))))
+
+
+def cmd_waveform(link: Link, args) -> int:
+    """Choose the signal generator's waveform with the instrument's own keys: MENU to the list of
+    waveforms, up or down an entry at a time, and the cursor back to the row and the level it was on."""
+    info = link.info()
+    names = waveform_names(link, info)
+    asked = " ".join(args.name) if args.name else None
+    if asked is None:
+        now = link.read(GENERATOR_ADDR, GENERATOR_LEN)[1]
+        print("waveform     %d (%s)" % (now, names.get(now, "not known")))
+        for i, name in sorted(names.items()):
+            print("  %2d  %s" % (i, name))
+        return 0
+    wanted = waveform_index(asked, names)
+    named_order(link, 3, "the waveform", "`press generator` goes there")
+    taps = Taps(link, lambda: generator_keys_state(link), generator_keys_where)
+    at = start = taps.state()
+    if start["level"] not in (0, 1, 2) or start["row"] not in GEN_ROWS or start["waveform"] not in names:
+        raise LinkError("the generator's screen is not in a state this command knows (%s). Nothing was sent" % generator_keys_where(start))
+    print("waveform     %d (%s), to be %d (%s)" % (start["waveform"], names[start["waveform"]], wanted, names[wanted]))
+    if start["waveform"] == wanted:
+        print("keys         none: it is that already")
+        return 0
+    if at["level"] == 2:
+        at = taps.tap("menu", lambda s: s["mode"] == 3 and s["level"] == 1, "on a row")
+    if at["level"] == 1:
+        at = taps.tap("menu", lambda s: s["mode"] == 3 and s["level"] == 0, "on the list of waveforms")
+    while at["waveform"] != wanted:
+        step = 1 if at["waveform"] < wanted else -1
+        expected = at["waveform"] + step
+        at = taps.tap("down" if step > 0 else "up", lambda s: s["mode"] == 3 and s["level"] == 0 and s["waveform"] == expected,
+                      "on waveform %d (%s)" % (expected, names[expected]))
+    note = ""
+    if start["level"] != 0:
+        at, note = generator_back(taps, at, start)
+    print("\n".join(taps.lines()))
+    print("waveform     %d (%s)" % (at["waveform"], names.get(at["waveform"], "not known")))
+    if note:
+        print("cursor       %s" % note)
+    print("\n".join(status_line(link, info, ("generator",))))
+    return 0 if at["waveform"] == wanted else 1
+
+
+def cmd_duty(link: Link, args) -> int:
+    """Set the duty of the generator's square or sawtooth with the instrument's own keys: to the
+    duty's row, into it, up or down one percent at a time, left to the tens and up or down ten at a
+    time, out again, and the cursor back to where it was."""
+    info = link.info()
+    if args.percent is None:
+        g = link.read(GENERATOR_ADDR, GENERATOR_LEN)
+        print("duty         %d %%%s" % (g[8], "" if g[1] in GEN_DUTY_WAVEFORMS else
+                                        ", which this waveform (%d) does not use: the square and the sawtooth do" % g[1]))
+        return 0
+    if not GEN_DUTY[0] <= args.percent <= GEN_DUTY[1]:
+        raise LinkError("the duty is %d to %d %%, in whole percent. Nothing was sent" % GEN_DUTY)
+    named_order(link, 3, "the duty", "`press generator` goes there")
+    names = waveform_names(link, info)
+    taps = Taps(link, lambda: generator_keys_state(link), generator_keys_where)
+    at = start = taps.state()
+    if start["level"] not in (0, 1, 2) or start["row"] not in GEN_ROWS or not GEN_DUTY[0] <= start["duty"] <= GEN_DUTY[1]:
+        raise LinkError("the generator's screen is not in a state this command knows (%s). Nothing was sent" % generator_keys_where(start))
+    if start["waveform"] not in GEN_DUTY_WAVEFORMS:
+        raise LinkError("the duty is the square's and the sawtooth's (`waveform 1`, `waveform 2`): the generator is on waveform %d (%s), "
+                        "whose screen has no row for it. Nothing was sent" % (start["waveform"], names.get(start["waveform"], "not known")))
+    print("duty         %d %%, to be %d %%" % (start["duty"], args.percent))
+    if start["duty"] == args.percent:
+        print("keys         none: it is that already")
+        return 0
+    at = generator_to_row(taps, at, GEN_ROW_DUTY)
+    at = taps.tap("ok", lambda s: s["level"] == 2 and s["row"] == GEN_ROW_DUTY, "changing the duty")
+    if at["digit"] != 0:                            # stock enters a row on its lowest digit
+        raise LinkError("the cursor is not on the digit of the units (digit %d). Stopped there, in the duty's row" % at["digit"])
+    # the units first, then the tens: every step is towards the duty asked for, so none meets stock's ends
+    tens = int((args.percent - at["duty"]) / 10)
+    units = args.percent - at["duty"] - 10 * tens
+    for digit, steps, size in ((0, units, 1), (1, tens, 10)):
+        if not steps:
+            continue
+        if at["digit"] != digit:
+            at = taps.tap("left", lambda s: s["level"] == 2 and s["row"] == GEN_ROW_DUTY and s["digit"] == digit, "on the digit of the tens")
+        for _ in range(abs(steps)):
+            expected = at["duty"] + (size if steps > 0 else -size)
+            at = taps.tap("up" if steps > 0 else "down", lambda s: s["level"] == 2 and s["duty"] == expected, "at %d %%" % expected)
+    at = taps.tap("ok", lambda s: s["level"] == 1 and s["row"] == GEN_ROW_DUTY, "back on the duty's row")
+    at, _ = generator_back(taps, at, start)         # the waveform is the one it was: its rows too
+    print("\n".join(taps.lines()))
+    print("duty         %d %%" % at["duty"])
+    print("\n".join(status_line(link, info, ("generator",))))
+    return 0 if at["duty"] == args.percent and at["level"] == start["level"] and (at["level"] == 0 or at["row"] == start["row"]) else 1
+
+
+def meter_route(entry: int, target: int) -> tuple:
+    """The key that goes from one entry of the multimeter's menu to another, and how many times: right
+    to the next entry or left to the one before, round the eight. Of the two ways, not the one that
+    presses left in the temperature entry, which the image always refuses; then not the one that goes
+    through the three entries where the instrument puts its own source on the leads on its way from
+    one outside them to another; then the shorter, and right when they are as long."""
+    ways = []
+    for name, step in (("right", 1), ("left", -1)):
+        pressed_in = [(entry + step * i) % 8 for i in range((step * (target - entry)) % 8)]
+        if name == "left" and METER_ENTRY_TEMPERATURE in pressed_in:
+            continue
+        crosses = (entry not in METER_SOURCE_ENTRIES and target not in METER_SOURCE_ENTRIES
+                   and any(e in METER_SOURCE_ENTRIES for e in pressed_in[1:]))
+        ways.append((1 if crosses else 0, len(pressed_in), step < 0, name))
+    crosses, presses, _, name = min(ways)
+    return name, presses
+
+
+def cmd_function(link: Link, args) -> int:
+    """Choose the multimeter's function with the instrument's own keys: AUTO for Automatic, left or
+    right round its menu for the others, and MOVE for the second function of an entry (AC, diode).
+    The image's rules for those keys are `press`'s: in the voltage entry, left, right and AUTO want
+    the multimeter to have shown under 1 V in DC and in AC, and the tool has it look."""
+    def state():
+        meter = link.read(METER_STATE_ADDR, 24)
+        return {"mode": link.read(UI_ADDR, UI_LEN)[8], "entry": meter[5], "measuring": meter[6]}
+
+    def where(s):
+        return "mode %d, entry %d of the menu (%s), measuring %d (%s)" % (
+            s["mode"], s["entry"], METER_MENU.get(s["entry"], "not known"), s["measuring"], METER_MEASURING.get(s["measuring"], "not known"))
+
+    if args.name is None:
+        s = state()
+        print("function     %s" % where(s))
+        print("names        %s" % ", ".join(sorted(METER_NAMES, key=lambda n: (METER_NAMES[n][0], METER_NAMES[n][1] or 0))))
+        return 0
+    entry, measuring = METER_NAMES[args.name]
+    info = named_order(link, 1, "the function", "`press meter` goes there")
+    taps = Taps(link, state, where, seconds=1.0)
+    at = start = taps.state()
+    if start["entry"] > 7:
+        raise LinkError("the multimeter is not in a state this command knows (%s). Nothing was sent" % where(start))
+    print("function     %s, to be %s" % (where(start).split(", ", 1)[1], args.name))
+    if start["entry"] == entry and measuring in (None, start["measuring"]):
+        print("keys         none: it is that already")
+        return 0
+    if at["entry"] != entry:
+        if entry == 0:
+            at = taps.tap("auto", lambda s: s["mode"] == 1 and s["entry"] == 0, "in Automatic", looks=True)
+        else:
+            name, presses = meter_route(at["entry"], entry)
+            for _ in range(presses):
+                expected = (at["entry"] + (1 if name == "right" else -1)) % 8
+                at = taps.tap(name, lambda s: s["mode"] == 1 and s["entry"] == expected
+                              and (expected == 0 or s["measuring"] in METER_ENTRY_MEASURES[expected]),
+                              "on entry %d of the menu (%s)" % (expected, METER_MENU[expected]), looks=True)
+    if measuring is not None:
+        time.sleep(0.1)                             # stock's handler through, whatever instant the last reading was of
+        at = taps.state()
+    if measuring is not None and at["measuring"] != measuring:
+        at = taps.tap("move", lambda s: s["mode"] == 1 and s["entry"] == entry and s["measuring"] == measuring,
+                      "measuring %s" % METER_MEASURING[measuring])
+    print("\n".join(taps.lines()))
+    print("function     %s" % where(at).split(", ", 1)[1])
+    print("\n".join(status_line(link, info, ("meter",))))
+    return 0 if at["entry"] == entry and measuring in (None, at["measuring"]) else 1
+
+
 def cmd_press(link: Link, args) -> int:
     """Have the instrument's own key scan send one key, or list what it would take."""
     info = link.info()
@@ -3800,6 +4270,27 @@ def main(argv=None, transport=None) -> int:
                                          "by one (an image built with --key-orders), or show it")
     p.add_argument("volts", nargs="?", type=float)
     p.set_defaults(fn=cmd_amplitude)
+    p = sub.add_parser("waveform", help="choose the signal generator's waveform by its number in the list or its name (sine, square, "
+                                        "sawtooth ...), with the instrument's own keys (--key-orders); alone, it shows the list")
+    p.add_argument("name", nargs="*", metavar="NAME")
+    p.set_defaults(fn=cmd_waveform)
+    p = sub.add_parser("duty", help="set the duty of the generator's square or sawtooth, 0 to 100 percent, with the instrument's own "
+                                    "keys (--key-orders), or show it")
+    p.add_argument("percent", nargs="?", type=int)
+    p.set_defaults(fn=cmd_duty)
+    p = sub.add_parser("timebase", help="set the oscilloscope's time base, 10ns to 20s per division (like 2ms or 50us), with the "
+                                        "instrument's own keys (--key-orders), or show it")
+    p.add_argument("value", nargs="?", metavar="TIME")
+    p.set_defaults(fn=cmd_timebase)
+    p = sub.add_parser("volts", help="set a channel's volts per division as the screen shows them (like 500mV or 2V), with the "
+                                     "instrument's own keys (--key-orders), or show them")
+    p.add_argument("channel", choices=("ch1", "ch2", "1", "2"), type=str.lower)
+    p.add_argument("value", nargs="?", metavar="VOLTS")
+    p.set_defaults(fn=cmd_volts)
+    p = sub.add_parser("function", help="choose the multimeter's function with the instrument's own keys (--key-orders), under the "
+                                        "rules of `press`; alone, it shows it")
+    p.add_argument("name", nargs="?", choices=sorted(METER_NAMES))
+    p.set_defaults(fn=cmd_function)
     p = sub.add_parser("freq", help="set the signal generator's frequency in whole hertz, 1 to 50000 (patch 7), or show it")
     p.add_argument("hertz", nargs="?", type=int)
     p.set_defaults(fn=cmd_freq)

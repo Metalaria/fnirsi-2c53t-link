@@ -736,6 +736,27 @@ on CH2 (range in mode 0, position in mode 1); the trigger level follows the rang
 position of the trigger's channel only, and in mode 2 it moves whatever that bit says
 (unit, both channels on: 2026-11-27 with the trigger on CH1, 2026-11-30 with it on CH2).
 
+The ends of each scale and the cases nobody pressed, from stock's own handlers run in
+emulation (2026-12-09, for `fnlink.py timebase`, `volts`, `waveform`, `duty` and
+`function`; none of this was pressed on the unit):
+
+- The oscilloscope. Right stops at index 0 of the time base, 10 ns, and left at 28, 20 s,
+  running or stopped. Up stops at index 9 of the range and down at 0. Up and down act on
+  CH2 when bit 7 of the arrows' byte is set and on CH1 when it is not, whichever channels
+  are on; MOVE changes that bit with both channels on and does nothing with one; SELECT
+  leaves it as it is.
+- The generator. At level 0 down goes to the next waveform and stops at the last of the
+  list (12, or the last entry an image added), up stops at 0, and left and right do
+  nothing. MENU from level 1 puts the row back to 0. Every waveform has rows 0 and 2, and
+  the square and the sawtooth row 1, the duty, between them. In the duty, up and down are
+  one unit of the digit that left and right choose (1, 10 or 100 percent), and the value
+  stays within 0 and 100.
+- The multimeter. Left and right leave "what is being measured" (`+6`) on the first
+  function of the entry they arrive in: DC in the voltage entry and in the two currents,
+  continuity in entry 2. MOVE goes between the two functions of entries 1, 2, 6 and 7 and
+  changes nothing in the others; from DC to AC volts it also wrote 0 to the unit's byte
+  (`+16`) and the empty value to the three boxes.
+
 Inside a panel (unit, 2026-11-30; the link is lost while it is up, so this is what had
 changed when it came back). The trigger's: down and blue changed the edge, down twice and
 blue the channel. CH1's: blue alone switched the channel off, and the trigger's channel
