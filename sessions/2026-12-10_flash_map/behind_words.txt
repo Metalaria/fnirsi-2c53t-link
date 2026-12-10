@@ -1,0 +1,2 @@
+leidos 16384 bytes desde 0x080C0800; ultimo byte con datos en 0x080C47FF
+palabras 0x0800xxxx-0x080Cxxxx: 0; palabras 0x2000xxxx-0x2003xxxx: 0

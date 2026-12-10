@@ -238,3 +238,42 @@ same three blue keys, did not repeat it. And twice the unit was found in the mul
 when the last order had left it in the oscilloscope and the owner had not touched it;
 no restart had been asked for, and the up time was not read at either. Those two are
 from the terminal: the logs that were kept do not have them.
+
+## The bootloader's code and the flash behind the image
+
+Asked before letting the image grow: what the factory bootloader takes, and what is in the
+flash after the image. Read-only, over the link, that afternoon;
+[`sessions/2026-12-10_flash_map`](../sessions/2026-12-10_flash_map) has what was printed.
+
+The bootloader's code on this unit is the one OpenScope-2C53T has archived from another
+unit (`archive/factory_iap_bootloader_2C53T.bin`): the twelve pages from `0x08000000` to
+`0x08005FFF` have the same SHA-256 page by page, by its first twelve digits. That dump's
+code ends at `0x08005873`; the two pages after it, to `0x08006FFF`, are the settings and
+the flag of an update, which are each unit's own and were not compared. So what has been
+read in that dump's code holds for this unit: an application of up to the flash's size
+less `0x7000`, 1019904 bytes with 1 MB, each page erased as it is programmed. The largest
+image flashed on the unit is the one it has, 759100 bytes.
+
+Stock's image is 751232 bytes and ends at `0x080BE680`; the link's code goes after it, at
+`0x080BE700`, and the 8192 bytes it is held to are the builder's own limit. Nothing in
+stock's image points past its end but the last entry of its start-up table, which is the
+SRAM to be zeroed and is not read from the flash.
+
+The flash after the image is not empty. From `0x080C0800` to `0x080C47FF`, the eight
+pages after the image's last one, 16162 of 16384 bytes are not `FF`; from there to
+`0x08100000` every byte is. Those eight pages are not firmware: no aligned word of them is
+an address of the application or of the SRAM, 90.7 % of their bytes are zero, and each
+page that is not all zeros starts with `2e 20 20 20 20 20 20 20 20 20 20 10`, the entry
+`.` of a FAT directory. The names in them are `.`, `..` and 8.3 short names of folders
+called after applications' packages, as Android makes on a volume it mounts.
+
+The owner's first update of this unit, more than a year before, was made from an Android
+tablet. The bootloader programs the data blocks it is sent in the order they come
+(OpenScope-2C53T, `factory_iap_bootloader_usb_update_path_2026-11-20.md`, 5.3), and the
+sizes fit that: 751232 bytes are 367 sectors of 2048, which end at `0x080BE800`, and from
+there to `0x080C47FF` there are twelve more. The images of the link, written with the
+directory entry first, have since rewritten the first four of the twelve. Which version
+was written in that first update is not known.
+
+Neither stock's image nor the bootloader's code reads those pages, and a longer image
+erases each as it is programmed.
