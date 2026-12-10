@@ -30,7 +30,7 @@ that can stream what it measures.
 | SAVE in the multimeter empties its MAX, MEAN and MIN boxes (`--boxes-reset`, with `--key-orders`), and so does `fnlink.py boxes` | yes: in DC volts, with 1.9520 V in MAX and the signal taken off, SAVE left the three at the readings that followed (MAX 72.600 mV three seconds later); `fnlink.py boxes` left -0.0171 V in the three; in the generator it is refused |
 | A second list of key orders (`--key-panels`, with `--key-orders`): CH1, CH2 and TRIGGER in the oscilloscope, up, down and the blue key inside their panels, the blue key held in the generator | yes: 38 orders sent, through CH1's panel and the trigger's and to the generator's output, each doing what the key does by hand; the blue key on the probe's row and the keys that put a panel up while one is up refused; orders given by separate runs of the tool while a panel was up ([results](docs/hardware_results_2026-12-05.md)). Each key had been pressed by hand first, with the bytes it changes logged ([results](docs/hardware_results_2026-12-04.md)) |
 | The generator's amplitude set from the host (`fnlink.py amplitude VOLTS`; nothing new in the image, it needs `--key-orders`): the tool orders stock's own keys one by one and reads stock's bytes after each | yes: 3.0, 2.0, 0.1, 1.5 and 3.0 V asked for, 124 keys ordered in six runs, the amplitude stock shows right after each and a second meter on the output within 1.5 mV of what stock's table gives, but for one reading that did not repeat ([results](docs/hardware_results_2026-12-09.md#the-generators-amplitude-set-from-the-host)) |
-| A setting asked for by its value (`fnlink.py timebase`, `volts`, `waveform`, `duty` and `function`; nothing new in the image, they need `--key-orders`): the same way, for the oscilloscope's two scales, the generator's waveform and duty and the multimeter's function | not yet: in emulation, with stock's own handler run for every key the tool orders |
+| A setting asked for by its value (`fnlink.py timebase`, `volts`, `waveform`, `duty` and `function`; nothing new in the image, they need `--key-orders`): the same way, for the oscilloscope's two scales, the generator's waveform and duty and the multimeter's function | yes (2026-12-10): the log has 21 orders with 77 keys, each key followed by stock's bytes saying what it does: the duty to 25 % and back, the sine and the square, the time base at 50 us, 20 ms and 2 ms, CH1 at 100 mV, 5 V and 1 V, CH2 at 500 mV and 1 V, and the multimeter to AC volts, temperature, resistance and the diode and back to DC volts. With the leads in the air the look in AC volts was not made and nothing was sent; with them joined it was. The ends of each scale, one channel alone, SELECT and an order given again only in emulation ([results](docs/hardware_results_2026-12-10.md)) |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
 through the factory IAP drive. The flash read back identical to the image, the settings and
@@ -285,10 +285,12 @@ the tool alone, on an image with `--key-orders`).** The way of the amplitude, fo
 more settings: the tool reads stock's bytes, orders one key, reads them again, and orders
 the next only if they say what that key does; otherwise it stops and says where the
 instrument is. What changes the setting is stock's handler for the key. Each of them
-alone, with no value, shows the setting and sends nothing. None has been run on the unit
-yet: in emulation each was run with stock's own handler for every key the scan sent
-(`test/test_link_emu.py`), and what is said here of stock's ends and of one channel
-alone is from those handlers.
+alone, with no value, shows the setting and sends nothing. The unit's log has 21 orders
+of the five with 77 keys, each key followed by what it does
+([2026-12-10](docs/hardware_results_2026-12-10.md)). In emulation each was run with
+stock's own handler for every key the scan sent (`test/test_link_emu.py`), and what is
+said here of stock's ends, of one channel alone and of SELECT is from those handlers:
+the unit was not taken there.
 
 - `timebase 50us`. SELECT until the arrows change the scales (the low bits of the arrows'
   byte 0), right for a faster base or left for a slower one, a step at a time, and SELECT
@@ -320,7 +322,9 @@ alone is from those handlers.
   refuses; between two entries outside continuity, resistance and capacitance it does not
   go through those three, where the instrument's source is on the leads; otherwise it
   takes the shorter. From temperature to capacitance that is seven keys, by the voltage
-  entry and its looks.
+  entry and its looks. On the unit, with the two leads in the air, the look in DC volts
+  was made and the one in AC volts was not, so no key went; with the leads joined both
+  were made.
 
 An order the image refuses as busy is given again for two seconds; any other refusal
 ends the command where it is.

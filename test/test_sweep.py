@@ -538,5 +538,100 @@ check("... every interval of either channel is 820 to 842 ms but the one from CH
       long == [(1677, 141, 143)] and min(gaps(r[1]) + gaps(r[2])) == 820 and max(gaps(r[2])) == 842
       and [g for g, a in zip(gaps(r[2]), r[2]) if a[1] in (141, 142)] == [839, 838], str(long))
 
+# ---- the named orders on the unit, 2026-12-10: the keys the log has are the ones the tool's own tables and
+# its way round the multimeter's menu give for each order
+NAMED = [line for line in (ROOT / "sessions" / "2026-12-10_named_orders" / "unit.txt").read_text().splitlines() if not line.startswith("#")]
+
+
+def named_orders(word: str) -> list:
+    """(the line "... to be ...", its keys or None when no key line follows it) for each order of a command."""
+    out = []
+    for i, line in enumerate(NAMED):
+        if line.startswith(word + " ") and ", to be " in line:
+            keys = None
+            for after in NAMED[i + 1:]:
+                if ", to be " in after or after.startswith("$"):
+                    break
+                if after.startswith("keys "):
+                    keys = [] if "none:" in after else after.split(": ", 1)[1].split()
+                    break
+            out.append((line, keys))
+    return out
+
+
+counted = [(int(line.split()[1]), len(line.split(": ", 1)[1].split())) for line in NAMED if line.startswith("keys ") and "none:" not in line]
+check("named orders on the unit: each of the 21 lines of keys has as many as it says, 77 in all",
+      len(counted) == 21 and all(a == b for a, b in counted) and sum(a for a, _ in counted) == 77, str(counted))
+
+scale = {fnlink._eng(fnlink.seconds_per_div(i), "s"): i for i in range(fnlink.TIMEBASE_LAST + 1)}
+moves = []
+for line, keys in named_orders("timebase"):
+    m = re.fullmatch(r"timebase     (\S+) per division, to be (\S+)", line)
+    a, b = scale[m.group(1)], scale[m.group(2)]
+    moves.append((m.group(1), m.group(2), keys == (["right"] * (a - b) if b < a else ["left"] * (b - a))))
+check("... the time base: 2 ms to 50 us, to 20 ms and back to 2 ms, right for each index down and left for each up: 5, 8 and 3 keys",
+      moves == [("2ms", "50us", True), ("50us", "20ms", True), ("20ms", "2ms", True)], str(moves))
+
+ranges = {fnlink._eng(fnlink.volts_per_div(i), "V"): i for i in range(fnlink.VOLTS_LAST + 1)}
+moves = []
+for line, keys in named_orders("volts"):
+    m = re.fullmatch(r"volts        CH([12]) (\S+) per division, to be (\S+)", line)
+    a, b = ranges[m.group(2)], ranges[m.group(3)]
+    steps = ["up"] * (b - a) if b > a else ["down"] * (a - b)
+    moves.append((m.group(1), m.group(2), m.group(3), keys == (steps if m.group(1) == "1" else ["move"] + steps + ["move"])))
+check("... the ranges: CH1 from 1 V to 100 mV, to 5 V and back, up for each index up and down for each down; CH2 to 500 mV and "
+      "back, the same between two MOVEs; and after every order the arrows' byte is 0x00 again",
+      moves == [("1", "1V", "100mV", True), ("1", "100mV", "5V", True), ("1", "5V", "1V", True), ("2", "1V", "500mV", True), ("2", "500mV", "1V", True)]
+      and [line.split("(byte ")[1][:4] for line in NAMED if line.startswith("  arrows ")] == ["0x00"] * 8, str(moves))
+
+moves = []
+for line, keys in named_orders("duty"):
+    m = re.fullmatch(r"duty         (\d+) %, to be (\d+) %", line)
+    a, b = int(m.group(1)), int(m.group(2))
+    tens = int((b - a) / 10)
+    units = b - a - 10 * tens
+    step = lambda n: ["up" if n > 0 else "down"] * abs(n)
+    moves.append((a, b, keys == ["ok", "down", "ok"] + step(units) + ["left"] + step(tens) + ["ok", "menu"]))
+shown = [(int(line.split("duty ")[1].split(" %")[0]), bytes.fromhex(line.split("raw ")[1])[8]) for line in NAMED if line.startswith("generator ")]
+check("... the duty, from the list of waveforms: in with the blue key, down to its row and in, the units, left, the tens, out and "
+      "MENU, 13 keys from 50 to 25 and 13 back; and stock's byte is the duty the tool says after each",
+      moves == [(50, 25, True), (25, 50, True)] and len(shown) == 6 and all(a == b for a, b in shown)
+      and [a for a, _ in shown[:2]] == [25, 50], "%s %s" % (moves, shown))
+
+moves = []
+for line, keys in named_orders("waveform"):
+    m = re.fullmatch(r"waveform     (\d+) \(.*\), to be (\d+) \(.*\)", line)
+    a, b = int(m.group(1)), int(m.group(2))
+    moves.append((a, b, keys == (["down"] * (b - a) if b > a else ["up"] * (a - b))))
+check("... the waveform, from the list: up to the sine and down to the square, a key each, three times; and asked for the one it "
+      "was on, none", moves == [(1, 1, True), (1, 0, True), (0, 1, True), (1, 0, True)], str(moves))
+
+moves = []
+for line, keys in named_orders("function"):
+    m = re.fullmatch(r"function     entry (\d) of the menu \(.*\), measuring (\d+) \(.*\), to be (\w+)", line)
+    entry, measuring, name = int(m.group(1)), int(m.group(2)), m.group(3)
+    to, wanted = fnlink.METER_NAMES[name]
+    expected = []
+    if entry != to:
+        key, presses = fnlink.meter_route(entry, to)
+        expected, measuring = [key] * presses, fnlink.METER_ENTRY_MEASURES[to][0]
+    if measuring != wanted:
+        expected.append("move")
+    moves.append((entry, name, keys == expected if keys is not None else None))
+check("... the function: right from Automatic to DC volts, MOVE to AC and back; with the leads in the air, to temperature, no "
+      "key at all; with them joined, four lefts to temperature and four rights back, two rights to resistance, left and MOVE "
+      "to the diode, left to DC volts: the way and the keys the tool's tables give",
+      moves == [(0, "dcv", True), (1, "acv", True), (1, "dcv", True), (1, "temp", None), (1, "temp", True), (5, "dcv", True),
+                (1, "ohm", True), (3, "diode", True), (2, "dcv", True)], str(moves))
+ends = [line for line in NAMED if line in ("PARADO",) or line.endswith("-OK")]
+check("... with the leads in the air the look in DC volts was made and the one in AC volts was not, and nothing was sent; the "
+      "duty asked of a sine was refused with nothing sent; every other block ran to its end",
+      ends == ["GEN-OK", "OSC-OK", "CH2-OK", "MUL-1-OK", "PARADO", "MUL-2-OK", "MUL-3-OK"]
+      and sum("does not stay under 1 V" in line for line in NAMED) == 1 and sum("after 0 keys, `left` was not sent" in line for line in NAMED) == 1
+      and sum(line.startswith("look         DC volts: under 1 V") for line in NAMED) == 3
+      and sum(line.startswith("look         AC volts: under 1 V") for line in NAMED) == 2
+      and sum(line.startswith("error: the duty is the square's and the sawtooth's") and line.endswith("Nothing was sent") for line in NAMED) == 1
+      and "rc=2" in NAMED and not any(line.startswith("busy ") for line in NAMED), str(ends))
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

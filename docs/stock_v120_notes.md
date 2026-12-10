@@ -738,7 +738,14 @@ position of the trigger's channel only, and in mode 2 it moves whatever that bit
 
 The ends of each scale and the cases nobody pressed, from stock's own handlers run in
 emulation (2026-12-09, for `fnlink.py timebase`, `volts`, `waveform`, `duty` and
-`function`; none of this was pressed on the unit):
+`function`). The unit was taken through the middle of it on 2026-12-10, by those
+commands
+([results](hardware_results_2026-12-10.md)): up and down on the list of waveforms, the
+duty by its units and its tens, the time base from 50 us to 20 ms, the ranges from 100 mV
+to 5 V, MOVE between the two channels, and left and right round the multimeter's menu
+from the voltage entry to temperature and to resistance, with MOVE in the entry of
+continuity and the diode. The ends, one channel on alone, and which function left and
+right arrive on in the two currents were not pressed there:
 
 - The oscilloscope. Right stops at index 0 of the time base, 10 ns, and left at 28, 20 s,
   running or stopped. Up stops at index 9 of the range and down at 0. Up and down act on

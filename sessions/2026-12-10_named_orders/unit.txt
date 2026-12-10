@@ -1,0 +1,154 @@
+# 2026-12-10, `fnlink.py waveform`, `duty`, `timebase`, `volts` and `function` on the unit.
+# Lines starting with "#" are notes. `fnlink.py` stands for the tool run with the Mac's Python.
+
+# ---- the generator. Nothing on its clips.
+$ { fnlink.py info | grep -q "^system mode  3 " || fnlink.py press generator | tail -1; }; fnlink.py info | grep "^system mode"
+  rows       level 0 (the list of waveforms), row 0, digit 0
+system mode  3 (signal generator)
+$ fnlink.py waveform square && fnlink.py duty 25 && fnlink.py duty 50 && fnlink.py waveform sine && fnlink.py duty && fnlink.py waveform square && echo GEN-OK || echo PARADO
+waveform     1 (Square Wave), to be 1 (Square Wave)
+keys         none: it is that already
+duty         50 %, to be 25 %
+keys         13 of the instrument's own: ok down ok down down down down down left down down ok menu
+duty         25 %
+generator    Square Wave (index 1), 5kHz, duty 25 %, 3.0 V, byte0 1   raw 0101000088130000191e
+duty         25 %, to be 50 %
+keys         13 of the instrument's own: ok down ok up up up up up left up up ok menu
+duty         50 %
+generator    Square Wave (index 1), 5kHz, duty 50 %, 3.0 V, byte0 1   raw 0101000088130000321e
+waveform     1 (Square Wave), to be 0 (Sine Wave)
+keys         1 of the instrument's own: up
+waveform     0 (Sine Wave)
+generator    Sine Wave (index 0), 5kHz, duty 50 %, 3.0 V, byte0 1   raw 0100000088130000321e
+duty         50 %, which this waveform (0) does not use: the square and the sawtooth do
+waveform     0 (Sine Wave), to be 1 (Square Wave)
+keys         1 of the instrument's own: down
+waveform     1 (Square Wave)
+generator    Square Wave (index 1), 5kHz, duty 50 %, 3.0 V, byte0 1   raw 0101000088130000321e
+GEN-OK
+$ fnlink.py waveform sine && fnlink.py duty 30; echo "rc=$?"; fnlink.py waveform square | tail -2
+waveform     1 (Square Wave), to be 0 (Sine Wave)
+keys         1 of the instrument's own: up
+waveform     0 (Sine Wave)
+generator    Sine Wave (index 0), 5kHz, duty 50 %, 3.0 V, byte0 1   raw 0100000088130000321e
+error: the duty is the square's and the sawtooth's (`waveform 1`, `waveform 2`): the generator is on waveform 0 (Sine Wave), whose screen has no row for it. Nothing was sent
+rc=2
+waveform     1 (Square Wave)
+generator    Square Wave (index 1), 5kHz, duty 50 %, 3.0 V, byte0 1   raw 0101000088130000321e
+
+# ---- the oscilloscope. The probes as they were; no signal was needed.
+$ { fnlink.py info | grep -q "^system mode  2 " || fnlink.py press scope | tail -1; }; fnlink.py info | grep "^system mode"
+  CH2 shown   0Hz, period 0s, duty +0.00 % / -0.00 %, width +0s / -0s, Vmax 0V, Vmin 0V, Vpp 0V, Amp 0V, Vrms 0V, Avg 0V
+system mode  2 (oscilloscope)
+$ T=$(fnlink.py timebase | awk '{print $2}') && V=$(fnlink.py volts ch1 | awk '{print $3}') && echo "estaba en $T y CH1 en $V" && fnlink.py timebase 50us && fnlink.py timebase 20ms && fnlink.py timebase "$T" && fnlink.py volts ch1 100mV && fnlink.py volts ch1 5V && fnlink.py volts ch1 "$V" && echo OSC-OK || echo PARADO
+estaba en 2ms y CH1 en 1V
+timebase     2ms per division, to be 50us
+keys         5 of the instrument's own: right right right right right
+timebase     50us per division
+scope        RUN, 50us/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a4ff0000000000000000000029010000000b01000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+timebase     50us per division, to be 20ms
+keys         8 of the instrument's own: left left left left left left left left
+timebase     20ms per division
+scope        RUN, 20ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a4ff0000000000000000000028010000001301000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+timebase     20ms per division, to be 2ms
+keys         3 of the instrument's own: right right right
+timebase     2ms per division
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a4ff000000000000000000002a010000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+volts        CH1 1V per division, to be 100mV
+keys         3 of the instrument's own: down down down
+volts        CH1 100mV per division
+scope        RUN, 2ms/div, CH1 100mV/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010103069c9c00000000000000000000000000000302000100000000ecff00000000000000000000cf000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+volts        CH1 100mV per division, to be 5V
+keys         5 of the instrument's own: up up up up up
+volts        CH1 5V per division
+scope        RUN, 2ms/div, CH1 5V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010108069c9c000000000000000000000000000003020001000000009dff000000000000000000003a000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+volts        CH1 5V per division, to be 1V
+keys         2 of the instrument's own: down down
+volts        CH1 1V per division
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+OSC-OK
+$ W=$(fnlink.py volts ch2 | awk '{print $3}') && echo "CH2 estaba en $W" && fnlink.py volts ch2 500mV && fnlink.py volts ch2 "$W" && echo CH2-OK || echo PARADO
+CH2 estaba en 1V
+volts        CH2 1V per division, to be 500mV
+keys         3 of the instrument's own: move down move
+volts        CH2 500mV per division
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 500mV/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106059c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+volts        CH2 500mV per division, to be 1V
+keys         3 of the instrument's own: move up move
+volts        CH2 1V per division
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+CH2-OK
+
+# ---- the multimeter. Its two leads in the air, touching nothing.
+$ { fnlink.py info | grep -q "^system mode  1 " || fnlink.py press meter | tail -1; }; fnlink.py info | grep "^system mode"
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 1, screen byte 1, unit code 255, HOLD off
+system mode  1 (multimeter)
+$ fnlink.py function && fnlink.py function dcv && fnlink.py function acv && fnlink.py function dcv && echo MUL-1-OK || echo PARADO
+function     mode 1, entry 0 of the menu (Automatic), measuring 0 (nothing yet)
+names        auto, dcv, acv, continuity, diode, ohm, cap, temp, dcma, acma, dca, aca
+function     entry 0 of the menu (Automatic), measuring 0 (nothing yet), to be dcv
+keys         1 of the instrument's own: right
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 1, unit code 0, HOLD off
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage), to be acv
+keys         1 of the instrument's own: move
+function     entry 1 of the menu (voltage), measuring 2 (AC Voltage)
+meter        menu 1 (voltage), measuring 2 (AC Voltage), variant 2, screen byte 3, unit code 1, HOLD off
+function     entry 1 of the menu (voltage), measuring 2 (AC Voltage), to be dcv
+keys         1 of the instrument's own: move
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 3, unit code 1, HOLD off
+MUL-1-OK
+$ fnlink.py function temp && fnlink.py function dcv && echo MUL-2-OK || echo PARADO
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage), to be temp
+look         `left` in the voltage entry: DC counts for 3.9 s more, AC not made; now in DC volts, under 1 V for 0.07 s with 0 frames
+look         DC volts: under 1 V
+look         in AC volts the multimeter does not stay under 1 V for 1.5 s: nothing more was sent, and it is left in AC volts
+error: after 0 keys, `left` was not sent: the multimeter did not get its two looks. It is where those keys and the looks left it
+PARADO
+
+# ---- the multimeter again. The owner was asked to join its two leads with a crocodile lead before this,
+# and to say what the screen showed in AC volts with them in the air; the answer was that it showed AC
+# voltage, with no figure.
+$ git rev-parse HEAD^{tree} && fnlink.py info | grep "^system mode" && fnlink.py function | head -1
+4176300db1f7ae6805b624f7e872105d63e2b89b
+system mode  1 (multimeter)
+function     mode 1, entry 1 of the menu (voltage), measuring 2 (AC Voltage)
+$ fnlink.py function temp && fnlink.py function dcv && echo MUL-2-OK || echo PARADO
+function     entry 1 of the menu (voltage), measuring 2 (AC Voltage), to be temp
+look         `left` in the voltage entry: DC not made, AC counts for 4.0 s more; now in AC volts, under 1 V for 1.50 s with 255 frames
+look         AC volts: under 1 V
+look         DC volts: under 1 V
+keys         4 of the instrument's own: left left left left
+function     entry 5 of the menu (temperature), measuring 7 (Temperature)
+meter        menu 5 (temperature), measuring 7 (Temperature), variant 1, screen byte 1, unit code 11, HOLD off
+function     entry 5 of the menu (temperature), measuring 7 (Temperature), to be dcv
+keys         4 of the instrument's own: right right right right
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 1, unit code 1, HOLD off
+MUL-2-OK
+$ fnlink.py function ohm && fnlink.py function diode && fnlink.py function dcv && echo MUL-3-OK || echo PARADO
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage), to be ohm
+look         `right` in the voltage entry: DC counts for 4.0 s more, AC not made; now in DC volts, under 1 V for 1.50 s with 126 frames
+look         DC volts: under 1 V
+look         AC volts: under 1 V
+keys         2 of the instrument's own: right right
+function     entry 3 of the menu (resistance), measuring 5 (Resistance)
+meter        menu 3 (resistance), measuring 5 (Resistance), variant 1, screen byte 0, unit code 3, HOLD off, state value 0.0000 kOhm
+function     entry 3 of the menu (resistance), measuring 5 (Resistance), to be diode
+keys         2 of the instrument's own: left move
+function     entry 2 of the menu (continuity and diode), measuring 4 (Diode)
+meter        menu 2 (continuity and diode), measuring 4 (Diode), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0000 V
+function     entry 2 of the menu (continuity and diode), measuring 4 (Diode), to be dcv
+keys         1 of the instrument's own: left
+function     entry 1 of the menu (voltage), measuring 1 (DC Voltage)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0000 V
+MUL-3-OK
