@@ -108,7 +108,7 @@ KEY_LIST = {                    # mode: the key codes an order may be
     9: (10,),
 }
 KEY_NAMES = {2: "auto", 4: "move", 5: "select", 10: "menu", 11: "up", 12: "down", 13: "left", 14: "right", 15: "ok",
-             17: "meter", 18: "scope", 19: "generator", 3: "ch1", 6: "trigger", 8: "ch2", 23: "output"}
+             17: "meter", 18: "scope", 19: "generator", 3: "ch1", 6: "trigger", 8: "ch2", 23: "output", 7: "prm"}
 # --key-panels: what link.c's key_list() adds with LINK_KEY_PANELS. By mode, and in mode 9 by the
 # panel that is up (state[0xF6A] with state[0xF69] at 1): the codes on any row, and the ones on
 # row 0 only (state[0xF6B]). Anything else in mode 9 keeps KEY_LIST[9].
@@ -118,9 +118,16 @@ KEY_PANELS = {3: {"any": (10, 11, 12), "row0": (15,)},
               5: {"any": (10, 11, 12, 15), "row0": ()}}
 
 
-def key_list(panels: bool) -> dict:
-    """The list by mode of an image, with or without --key-panels."""
-    return {mode: tuple(sorted(codes + (KEY_LIST_MORE.get(mode, ()) if panels else ()))) for mode, codes in KEY_LIST.items()}
+# --key-menu: what link.c's key_list() adds with LINK_KEY_MENU, by mode. What it takes in mode 9, by the
+# level, the panel and the row, and PRM in the multimeter, which goes by the function, are in link.c
+# alone; test/test_link_emu.py holds them to a model of its own.
+KEY_LIST_MENU = {2: (7, 10)}
+
+
+def key_list(panels: bool, menu: bool = False) -> dict:
+    """The list by mode of an image, with or without --key-panels and --key-menu."""
+    return {mode: tuple(sorted(codes + (KEY_LIST_MORE.get(mode, ()) if panels else ()) + (KEY_LIST_MENU.get(mode, ()) if menu else ())))
+            for mode, codes in KEY_LIST.items()}
 KEY_FACTS = (
     (0x0802CC80, bytes.fromhex("40f2b902c8f800000ff6b060c0f604020a2116f079f8"),
      "start-up: the timer \"Timer1\", every 10 ticks, calls 0x080400B9"),
@@ -912,6 +919,13 @@ def main() -> int:
                     help="with --key-orders: a second list of keys. In the oscilloscope CH1, CH2 and TRIGGER, which put a panel "
                          "up; inside those panels up, down and, on the row of the channel on or off and on the trigger's rows, "
                          "the blue key; in the generator the blue key held, which stops and starts the output")
+    ap.add_argument("--key-menu", action="store_true",
+                    help="with --key-panels and --meter-stack: a third list of keys, the rest of the oscilloscope's menu. MENU and "
+                         "PRM in the oscilloscope; on the menu's list up, down and the blue key; the blue key on every row of a "
+                         "channel's panel (the probe's factor, the coupling and the FFT too); down and the blue key in the panels "
+                         "of the display's mode, the cursors, the persistence, the mathematics (right as well) and the "
+                         "measurements, with their grid; and PRM in the multimeter, the relative reading, in DC volts and in "
+                         "resistance")
     ap.add_argument("--boxes-reset", action="store_true",
                     help="with --key-orders: SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so "
                          "does `fnlink.py boxes`")
@@ -965,11 +979,16 @@ def main() -> int:
             raise BuildError("--calibration-twice and --boxes-reset stand in the hook of --key-orders: give it too")
         if args.key_panels and not args.key_orders:
             raise BuildError("--key-panels is more of the list of --key-orders: give it too")
+        if args.key_menu and not args.key_panels:
+            raise BuildError("--key-menu is more of the list of --key-panels: give it too")
+        if args.key_menu and not args.meter_stack:
+            raise BuildError("--key-menu has PRM in the multimeter, with whose reference on stock's dvom_RX task runs out of its stack: "
+                             "give --meter-stack too")
         if args.calibration_window != 3 and not args.calibration_twice:
             raise BuildError("--calibration-window is the window of --calibration-twice: give it too")
         if not 3 <= args.calibration_window <= 9:
             raise BuildError("--calibration-window is 3 to 9 seconds")
-        more = (("LINK_KEY_PANELS",) if args.key_panels else ()) + (
+        more = (("LINK_KEY_PANELS",) if args.key_panels else ()) + (("LINK_KEY_MENU",) if args.key_menu else ()) + (
             ("LINK_CAL_WINDOW=%d" % args.calibration_window,) if args.calibration_window != 3 else ())
         if langmenu and args.languages:
             raise BuildError("--language-menu and --languages are two ways of choosing the language: give one")
@@ -1004,7 +1023,7 @@ def main() -> int:
         "meter_ac_note": bool(args.meter_ac_note),
         "key_orders": bool(args.key_orders),
         "key_site": "%#010x" % KEY_HOOK[0] if args.key_orders else "",
-        "key_list": {str(mode): list(codes) for mode, codes in key_list(args.key_panels).items()} if args.key_orders else {},
+        "key_list": {str(mode): list(codes) for mode, codes in key_list(args.key_panels, args.key_menu).items()} if args.key_orders else {},
         "menu": [dict({"index": e["index"], "label": e["label"], "icon": e["icon"], "source": e["source"]},
                       **({"names": e["names"]} if e.get("names") else {})) for e in menu],
         "menu_sites": (["%#010x" % MENU_BUILDER[0]] + ["%#010x" % c[0] for c in MENU_CALLS]
@@ -1025,6 +1044,8 @@ def main() -> int:
         manifest["calibration_window_s"] = args.calibration_window
     if args.key_panels:
         manifest["key_panels"] = {str(panel): {k: list(v) for k, v in rows.items()} for panel, rows in KEY_PANELS.items()}
+    if args.key_menu:                           # only then, so that an image without it has the manifest it had
+        manifest["key_menu"] = True
     if args.meter_stack:                        # only then, so that an image without it has the manifest it had
         manifest["meter_stack_words"] = METER_STACK[2]
         manifest["meter_stack_site"] = "%#010x" % METER_STACK[0]
@@ -1034,8 +1055,12 @@ def main() -> int:
     print("hooks   %s: %d stock bytes changed" % (", ".join("%#010x" % h[0] for h in hooks + calls), len(diff)))
     if args.key_orders:
         print("keys    %#010x in stock's key scan; the list: %s" % (KEY_HOOK[0], "; ".join(
-            "mode %d: %s" % (mode, " ".join(KEY_NAMES[c] for c in codes)) for mode, codes in sorted(key_list(args.key_panels).items()))))
-    if args.key_panels:
+            "mode %d: %s" % (mode, " ".join(KEY_NAMES[c] for c in codes)) for mode, codes in sorted(key_list(args.key_panels, args.key_menu).items()))))
+    if args.key_menu:
+        print("keys    on the list of the oscilloscope's menu: menu up down ok; inside its panels, on their rows: menu down ok, with "
+              "up in the channels' and the trigger's and right in the mathematics; on the grid of the measurements: menu down right ok")
+        print("keys    in the multimeter, prm in DC volts and in resistance")
+    elif args.key_panels:
         print("keys    inside the panels of CH1, CH2 and the trigger: menu up down, and ok on the channel's first row and on the trigger's rows")
     if args.calibration_twice:
         print("keys    AUTO held starts the calibration only when held a second time within %d s" % args.calibration_window)

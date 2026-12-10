@@ -303,5 +303,18 @@ mind, and the image on the unit run in emulation for the one case that mattered.
   and is no first either. The next image built with `--calibration-twice` has it
   (`test/test_link_emu.py`, the checks of the gate with the ticks run; five mutants in
   `test/test_key_mutants.py`).
+- In the code from 2026-12-10, not on the unit: the order and the looks too. In those same
+  3000 ticks `link_tick()` sets one byte of the link's state, which nothing else sets,
+  and the key scan, which is the only one that clears it, reads it at every scan: the
+  first scan to find it set drops an order still waiting as expired and forgets both
+  looks with the run they came from, whatever the two tick counts are. The scan does it
+  and not the tick because the looks are the scan's: it counts them down, and a store
+  from an interrupt in the middle of that could be lost. No order of the new boot can be
+  dropped by it, since the link does not take the bus in those ticks. In emulation: the
+  state as the scan left it, the tick count put back to 0, one tick or 500 run, and the
+  first scan 10 ticks past the stored tick ends both; with no tick run the scan sends
+  the key and keeps the looks, which is what the comparison of ticks alone could not
+  tell (`test/test_link_emu.py`, "a restart"; eight mutants in
+  `test/test_key_mutants.py`).
 - The tool said "since power-on" of the counts of orders, of long presses and of emptied
   boxes, as it had of the records. It says "so far" now, and the README says from when.

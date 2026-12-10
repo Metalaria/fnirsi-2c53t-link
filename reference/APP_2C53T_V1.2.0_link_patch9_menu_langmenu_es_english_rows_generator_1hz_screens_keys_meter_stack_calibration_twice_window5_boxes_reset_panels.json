@@ -1,10 +1,10 @@
 {
   "stock_sha256": "a17c5c35c97bb898f15672a1747bc1041d8ed507c16999ddba0d1e4e2ec0c760",
-  "image_sha256": "131ccea0f97a73bf63c391336a435ae8e218dcd66823777c86f64addd2d5dd45",
-  "image_len": 758880,
+  "image_sha256": "c74930ef63017aead75333b550bdaad317385e11a465fa5ffd76c45d55ffe819",
+  "image_len": 758916,
   "cave_addr": "0x080be700",
-  "cave_len": 7520,
-  "cave_sha256": "ba7de558ec845b9f6f9904f28a3451f204297f1093c5cfe7e15abee630180bab",
+  "cave_len": 7556,
+  "cave_sha256": "f574b9871f4cae62e20158d169605e4e66487276e55803d04769d82f471339a1",
   "hooks": [
     "0x0802a994",
     "0x0803e49a",
@@ -145,7 +145,7 @@
     {
       "slot": "0x0804c500",
       "was": "0x080bbf63",
-      "at": "0x080c02e0",
+      "at": "0x080c0304",
       "font": 28,
       "box": [
         216,
@@ -159,7 +159,7 @@
     {
       "slot": "0x0804c504",
       "was": "0x080bbed1",
-      "at": "0x080c02f2",
+      "at": "0x080c0316",
       "font": 28,
       "box": [
         216,
@@ -173,7 +173,7 @@
     {
       "slot": "0x0804c51c",
       "was": "0x080bbf99",
-      "at": "0x080c0303",
+      "at": "0x080c0327",
       "font": 28,
       "box": [
         216,
@@ -187,7 +187,7 @@
     {
       "slot": "0x0804c520",
       "was": "0x080bbf05",
-      "at": "0x080c0315",
+      "at": "0x080c0339",
       "font": 28,
       "box": [
         216,
@@ -201,7 +201,7 @@
     {
       "slot": "0x0804c524",
       "was": "0x080bbf81",
-      "at": "0x080c0327",
+      "at": "0x080c034b",
       "font": 28,
       "box": [
         216,
@@ -215,7 +215,7 @@
     {
       "slot": "0x0804c528",
       "was": "0x080bbeee",
-      "at": "0x080c0338",
+      "at": "0x080c035c",
       "font": 28,
       "box": [
         216,
@@ -229,7 +229,7 @@
     {
       "slot": "0x0804c5ec",
       "was": "0x080bbe46",
-      "at": "0x080c0349",
+      "at": "0x080c036d",
       "font": 18,
       "box": [
         54,
@@ -243,7 +243,7 @@
     {
       "slot": "0x0804c5f0",
       "was": "0x080bca28",
-      "at": "0x080c034f",
+      "at": "0x080c0373",
       "font": 18,
       "box": [
         54,
@@ -257,7 +257,7 @@
     {
       "slot": "0x0804c5f4",
       "was": "0x080bc085",
-      "at": "0x080c0355",
+      "at": "0x080c0379",
       "font": 18,
       "box": [
         54,
@@ -271,7 +271,7 @@
     {
       "slot": "0x0804c6f4",
       "was": "0x080bc29f",
-      "at": "0x080c035d",
+      "at": "0x080c0381",
       "font": 18,
       "box": [
         100,
@@ -285,7 +285,7 @@
     {
       "slot": "0x0804c700",
       "was": "0x080bca5f",
-      "at": "0x080c036e",
+      "at": "0x080c0392",
       "font": 18,
       "box": [
         100,
@@ -299,7 +299,7 @@
     {
       "slot": "0x0804c704",
       "was": "0x080bca6c",
-      "at": "0x080c0377",
+      "at": "0x080c039b",
       "font": 18,
       "box": [
         100,
@@ -313,7 +313,7 @@
     {
       "slot": "0x0804c708",
       "was": "0x080bbd34",
-      "at": "0x080c0388",
+      "at": "0x080c03ac",
       "font": 18,
       "box": [
         100,
@@ -328,7 +328,7 @@
     {
       "slot": "0x0804c70c",
       "was": "0x080bc6f2",
-      "at": "0x080c039b",
+      "at": "0x080c03bf",
       "font": 18,
       "box": [
         100,
@@ -343,7 +343,7 @@
     {
       "slot": "0x0804c718",
       "was": "0x080bc6c9",
-      "at": "0x080c03ae",
+      "at": "0x080c03d2",
       "font": 18,
       "box": [
         100,
@@ -357,7 +357,7 @@
     {
       "slot": "0x0804c890",
       "was": "0x080bb933",
-      "at": "0x080c03b9",
+      "at": "0x080c03dd",
       "font": 18,
       "box": [
         76,
@@ -372,7 +372,7 @@
     {
       "slot": "0x0804c894",
       "was": "0x080bb983",
-      "at": "0x080c03c8",
+      "at": "0x080c03ec",
       "font": 18,
       "box": [
         76,
@@ -387,7 +387,7 @@
     {
       "slot": "0x0804c898",
       "was": "0x080bca39",
-      "at": "0x080c03d7",
+      "at": "0x080c03fb",
       "font": 18,
       "box": [
         76,
@@ -402,7 +402,7 @@
     {
       "slot": "0x080141ac",
       "was": "0x080bba5a",
-      "at": "0x080c03ea",
+      "at": "0x080c040e",
       "font": 18,
       "box": [
         100,
@@ -416,7 +416,7 @@
     {
       "slot": "0x080141b0",
       "was": "0x080bba2a",
-      "at": "0x080c03f1",
+      "at": "0x080c0415",
       "font": 18,
       "box": [
         100,
@@ -430,7 +430,7 @@
     {
       "slot": "0x080141b4",
       "was": "0x080bba3d",
-      "at": "0x080c03f8",
+      "at": "0x080c041c",
       "font": 18,
       "box": [
         100,
@@ -444,7 +444,7 @@
     {
       "slot": "0x0804c7d8",
       "was": "0x080bba31",
-      "at": "0x080c0406",
+      "at": "0x080c042a",
       "font": 18,
       "box": [
         100,
@@ -458,7 +458,7 @@
     {
       "slot": "0x0804c7dc",
       "was": "0x080bba37",
-      "at": "0x080c040c",
+      "at": "0x080c0430",
       "font": 18,
       "box": [
         100,
@@ -472,7 +472,7 @@
     {
       "slot": "0x0804c7e0",
       "was": "0x080bba5a",
-      "at": "0x080c03ea",
+      "at": "0x080c040e",
       "font": 18,
       "box": [
         100,
@@ -486,7 +486,7 @@
     {
       "slot": "0x0804c7f8",
       "was": "0x080bc184",
-      "at": "0x080c0414",
+      "at": "0x080c0438",
       "font": 18,
       "box": [
         66,
@@ -500,7 +500,7 @@
     {
       "slot": "0x0804c3e8",
       "was": "0x080bbc4c",
-      "at": "0x080c041b",
+      "at": "0x080c043f",
       "font": 20,
       "box": [
         100,
@@ -514,7 +514,7 @@
     {
       "slot": "0x0804bf28",
       "was": "0x080bbaa0",
-      "at": "0x080c0421",
+      "at": "0x080c0445",
       "font": 15,
       "box": [
         36,
@@ -528,7 +528,7 @@
     {
       "slot": "0x0804bf2c",
       "was": "0x080bba4c",
-      "at": "0x080c0427",
+      "at": "0x080c044b",
       "font": 15,
       "box": [
         36,
@@ -542,7 +542,7 @@
     {
       "slot": "0x0804bf30",
       "was": "0x080bb9f8",
-      "at": "0x080c042c",
+      "at": "0x080c0450",
       "font": 15,
       "box": [
         36,
@@ -556,7 +556,7 @@
     {
       "slot": "0x0804bf34",
       "was": "0x080bba05",
-      "at": "0x080c0434",
+      "at": "0x080c0458",
       "font": 15,
       "box": [
         36,
@@ -570,7 +570,7 @@
     {
       "slot": "0x0804bf38",
       "was": "0x080bb9f2",
-      "at": "0x080c043c",
+      "at": "0x080c0460",
       "font": 15,
       "box": [
         36,
@@ -584,7 +584,7 @@
     {
       "slot": "0x0804bf3c",
       "was": "0x080bb9ff",
-      "at": "0x080c0442",
+      "at": "0x080c0466",
       "font": 15,
       "box": [
         36,
@@ -598,7 +598,7 @@
     {
       "slot": "0x0804bf40",
       "was": "0x080bbab7",
-      "at": "0x080c0448",
+      "at": "0x080c046c",
       "font": 15,
       "box": [
         36,
@@ -612,7 +612,7 @@
     {
       "slot": "0x0804bf44",
       "was": "0x080bba6b",
-      "at": "0x080c044f",
+      "at": "0x080c0473",
       "font": 15,
       "box": [
         36,
@@ -626,7 +626,7 @@
     {
       "slot": "0x0804bf50",
       "was": "0x080bbaa6",
-      "at": "0x080c0456",
+      "at": "0x080c047a",
       "font": 15,
       "box": [
         36,
@@ -640,7 +640,7 @@
     {
       "slot": "0x0804bf54",
       "was": "0x080bba47",
-      "at": "0x080c045b",
+      "at": "0x080c047f",
       "font": 15,
       "box": [
         36,
@@ -849,18 +849,18 @@
     "arm_rx": "0x080be994",
     "boxes_empty": "0x080bed7c",
     "clear_report": "0x080be93a",
-    "config_desc": "0x080bfe04",
+    "config_desc": "0x080bfe28",
     "copy_bytes": "0x080be928",
-    "counts_as_float.1": "0x080c0238",
+    "counts_as_float.1": "0x080c025c",
     "ctrl_send": "0x080be9d8",
     "ctrl_stall": "0x080bea10",
-    "d_config": "0x080bfdc8",
-    "d_device": "0x080bfdc0",
-    "d_lang": "0x080bfdd0",
-    "d_manufacturer": "0x080bfdd8",
-    "d_product": "0x080bfde0",
-    "device_desc": "0x080c02ac",
-    "fill_row": "0x080bfb84",
+    "d_config": "0x080bfdec",
+    "d_device": "0x080bfde4",
+    "d_lang": "0x080bfdf4",
+    "d_manufacturer": "0x080bfdfc",
+    "d_product": "0x080bfe04",
+    "device_desc": "0x080c02d0",
+    "fill_row": "0x080bfba8",
     "gen1hz_limit": "0x080be7a4",
     "generator_played_millihertz": "0x080bebc4",
     "get_config": "0x080be900",
@@ -870,19 +870,19 @@
     "get_none": "0x080be920",
     "get_product": "0x080be918",
     "key_refusal": "0x080bea68",
-    "lang_desc": "0x080c02a8",
-    "language_name": "0x080c02c0",
-    "link_class_table": "0x080bfe44",
+    "lang_desc": "0x080c02cc",
+    "language_name": "0x080c02e4",
+    "link_class_table": "0x080bfe68",
     "link_clear": "0x080bec4c",
-    "link_desc_table": "0x080c024c",
+    "link_desc_table": "0x080c0270",
     "link_ept0": "0x080bec64",
-    "link_fpga_tail": "0x080bf99c",
+    "link_fpga_tail": "0x080bf9b8",
     "link_gen_freq_text": "0x080be7b4",
     "link_in": "0x080bf034",
     "link_init": "0x080becb8",
     "link_key_gate": "0x080bf5e4",
     "link_key_scan": "0x080bf670",
-    "link_language_panel": "0x080bfbf8",
+    "link_language_panel": "0x080bfc1c",
     "link_meter_hz_draw": "0x080be860",
     "link_out": "0x080bf168",
     "link_setup": "0x080becf8",
@@ -899,23 +899,23 @@
     "link_stub_tick": "0x080be700",
     "link_stub_wave": "0x080be72c",
     "link_stub_wave_resume": "0x080be740",
-    "link_tick": "0x080bfa30",
-    "link_wave_build": "0x080bf888",
-    "link_wave_icon": "0x080bf97c",
-    "link_wave_name": "0x080bf918",
-    "manufacturer_desc": "0x080c0298",
-    "menu_wave_data": "0x080bfe6c",
-    "menu_wave_icon": "0x080c022c",
-    "menu_wave_name": "0x080bfe30",
-    "menu_wave_name_in": "0x080c018c",
-    "product_desc": "0x080c0274",
+    "link_tick": "0x080bfa4c",
+    "link_wave_build": "0x080bf8a4",
+    "link_wave_icon": "0x080bf998",
+    "link_wave_name": "0x080bf934",
+    "manufacturer_desc": "0x080c02bc",
+    "menu_wave_data": "0x080bfe90",
+    "menu_wave_icon": "0x080c0250",
+    "menu_wave_name": "0x080bfe54",
+    "menu_wave_name_in": "0x080c01b0",
+    "product_desc": "0x080c0298",
     "pump": "0x080bedb8",
     "put32": "0x080be924",
     "put_number": "0x080beb80",
-    "report_desc": "0x080bfde8",
+    "report_desc": "0x080bfe0c",
     "state_check": "0x080bec88",
     "stream_reset": "0x080be94c",
-    "unknown.0": "0x080c0231",
+    "unknown.0": "0x080c0255",
     "usb_connected": "0x080bec68"
   },
   "calibration_twice": true,

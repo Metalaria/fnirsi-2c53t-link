@@ -1,0 +1,43 @@
+keys      2026-12-10T10:21:04  mathematics
+            the link is asked to stay on the screen of the modes and under a menu or a panel (patch 9)
+20000F50   10  0101000088130000321e
+20001020   56  14000000000000ff0000000004000101010000000000000000000000000000000000c07f0000c07f0000c07f040204010000010000000000
+20001058   16  05640a00010004640200000000000028
+2000044C    1  00
+200000F8   56  010104069c9c00000000000000000000000000000302000100000000b0ff0000000000000000000000000000001001000000ff0000000000
+20000130   24  00000000005e0000000000000019000000000000350f2501
+20000328   48  0503b5ff4b003200ceff00000000c0c00000c040000040419a99993f0000c84300004844abaaa6420202020100000000
+            16 keys, one every 6 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     MENU
+    0.833 s  ui        [0xF68] 02>09   system mode 9 (oscilloscope with a panel or its menu up)
+    6.069 s  press     abajo
+    6.915 s  ui        [0xF6A] 00>01
+   12.011 s  press     abajo
+   12.582 s  ui        [0xF6A] 01>02
+   18.050 s  press     abajo
+   18.619 s  ui        [0xF6A] 02>03
+   24.054 s  press     abajo
+   24.755 s  ui        [0xF6A] 03>04
+   30.065 s  press     abajo
+   31.237 s  ui        [0xF6A] 04>05
+   36.041 s  press     abajo
+   37.020 s  ui        [0xF6A] 05>16
+   42.001 s  press     abajo
+   42.698 s  ui        [0xF6A] 16>27
+   48.041 s  press     azul
+   48.809 s  ui        [0xF69] 00>01
+   54.049 s  press     abajo
+   55.144 s  ui        [0xF6B] 00>01
+   60.019 s  press     azul
+   60.923 s  scope     [53] 00>01
+   66.049 s  press     azul
+   67.242 s  scope     [53] 01>00
+   72.033 s  press     derecha
+   73.362 s  ui        [0xF6B] 01>05
+   78.020 s  press     azul
+   79.257 s  scope     [53] 00>05
+   84.056 s  press     azul
+   84.982 s  scope     [53] 05>00
+   90.064 s  press     MENU
+   91.252 s  ui        [0xF69] 01>00 [0xF6B] 05>00
+end       96.1 s, 1395 reads of the 7 blocks

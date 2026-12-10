@@ -56,6 +56,7 @@ FEATURE_KEYS = 0x80                     # INFO feature bit: the KEY request (--k
 FEATURE2_CAL_TWICE = 0x01               # INFO, second byte of features: AUTO held calibrates at its second (--calibration-twice)
 FEATURE2_BOXES = 0x02                   # ... SAVE in the multimeter, and `boxes`, empty MAX, MEAN and MIN (--boxes-reset)
 FEATURE2_PANELS = 0x04                  # ... the second list of keys: the panels of CH1, CH2 and the trigger, the output (--key-panels)
+FEATURE2_MENU = 0x08                    # ... the third list: the oscilloscope's menu and all its panels, PRM (--key-menu)
 KEY_BOXES = 0x42                        # fourth byte of a KEY request for no key: empty the multimeter's boxes
 # The keys an order may be: the name `press` takes, stock's code, and what the key is on the instrument.
 KEYS = {"auto": (2, "AUTO"), "move": (4, "MOVE"), "select": (5, "SELECT"), "menu": (10, "MENU"),
@@ -65,7 +66,9 @@ KEYS = {"auto": (2, "AUTO"), "move": (4, "MOVE"), "select": (5, "SELECT"), "menu
         "generator": (19, "TRIGGER held: to the signal generator"),
         "ch1": (3, "CH1: the panel of channel 1"), "ch2": (8, "CH2: the panel of channel 2"),
         "trigger": (6, "TRIGGER: the trigger's panel"),
-        "output": (23, "the blue key held: the generator's output off, and on again")}
+        "output": (23, "the blue key held: the generator's output off, and on again"),
+        "prm": (7, "PRM: the panel of the measurements; in the multimeter, in DC volts and in resistance, the reading "
+                   "relative to the one it has")}
 # The list the image goes by (link.c, key_list): mode -> names. The image decides; this copy is so
 # that the tool can say what a mode takes without asking.
 KEY_LIST = {1: ("auto", "move", "left", "right", "ok", "scope", "generator"),
@@ -82,6 +85,57 @@ PANELS = {3: ("CH1's", ("the channel on or off", "the probe's factor", "the coup
           5: ("the trigger's", ("its mode", "its edge", "its channel"))}
 
 
+# What an image built with --key-menu adds (INFO's FEATURE2_MENU): by mode; and in mode 9 by the level
+# (ms[0xF69]: 0 the list of the menu's eight entries, 1 a panel, 2 the grid of the measurements), the
+# panel (the low four bits of ms[0xF6A]) and the row (ms[0xF6B]): menu_keys(). And PRM in the multimeter,
+# in the two functions it was pressed in on the unit: (entry of its menu, what is measured).
+KEY_LIST_MENU = {2: ("prm", "menu")}
+KEY_METER_PRM = ((1, 1), (3, 5))                                # DC volts, resistance
+KEY_MENU_OPENERS = ("menu", "prm")                              # in the oscilloscope: they put the menu and PRM's panel up
+MENU_ENTRIES = ("the display's mode", "the cursors", "the measurements", "CH1", "CH2", "the trigger", "the persistence",
+                "the mathematics")
+MENU_MEASURE = 2                                                # the entry whose panel has the grid under it
+
+
+def menu_keys(ui: bytes) -> tuple:
+    """The names an image with the third list takes in mode 9, from stock's bytes ms[0xF60..0xF6F]."""
+    if len(ui) < 12 or ui[8] != 9:
+        return ("menu",)
+    level, panel, row = ui[9], ui[10] & 0x0F, ui[11]
+    ok = ("ok",)
+    if level == 0 and panel <= 7:
+        return ("menu", "up", "down", "ok")
+    if level == 1 and panel in (3, 4):
+        return ("menu", "up", "down") + (ok if row <= 3 else ())
+    if level == 1 and panel == 5:
+        return ("menu", "up", "down", "ok")
+    if level == 1 and panel == 7 and row <= 8:                  # the mathematics: places 1 to 8, in two columns
+        return ("menu", "down", "right") + (ok if row else ())
+    if level == 1 and panel == 6 and row <= 3:                  # the persistence: rows 1 to 3 are its settings
+        return ("menu", "down") + (ok if row else ())
+    if level == 1 and panel in (0, 1, 2) and row <= 1:
+        return ("menu", "down", "ok")
+    if level == 2 and panel == MENU_MEASURE and row & 0x0F <= 1 and row >> 4 < 12:
+        return ("menu", "down", "right", "ok")
+    return ("menu",)
+
+
+def menu_line(ui: bytes) -> str:
+    """What is up in mode 9, for a line of `press`, with an image that has the third list."""
+    level, panel, row = ui[9], ui[10] & 0x0F, ui[11]
+    if level == 0 and panel < len(MENU_ENTRIES):
+        return "menu         the oscilloscope's list, the cursor on entry %d (%s): the blue key goes into it" % (panel, MENU_ENTRIES[panel])
+    if level == 1 and panel in PANELS:
+        name, rows = PANELS[panel]
+        return "panel        %s, the cursor on row %d (%s)" % (name, row, rows[row] if row < len(rows) else "not known")
+    if level == 1 and panel < len(MENU_ENTRIES):
+        return "panel        of %s (entry %d of the menu), the cursor's byte 0x%02X" % (MENU_ENTRIES[panel], panel, row)
+    if level == 2 and panel == MENU_MEASURE:
+        return "panel        the grid of the measurements, of CH%d, the cursor on cell %d of 12 (down is the next, right four on)" % (
+            (row & 0x0F) + 1, row >> 4)
+    return "panel        level %d, entry %d: not one this tool knows; MENU goes back or closes it" % (level, panel)
+
+
 def panel_of(ui: bytes):
     """(panel, row) from stock's bytes ms[0xF60..0xF6F] when one of the three panels the second list knows
     is up (ms[0xF69] 1 and ms[0xF6A] 3, 4 or 5), else None: the oscilloscope's menu and PRM's panel are
@@ -96,11 +150,18 @@ def panel_ok(panel: int, row: int) -> bool:
     return panel == 5 or row == 0
 
 
-def key_names(mode: int, features2: int, ui: bytes = b"") -> tuple:
-    """The names `press` takes in a mode: the image's list as this tool knows it."""
+def key_names(mode: int, features2: int, ui: bytes = b"", meter: bytes = b"") -> tuple:
+    """The names `press` takes in a mode: the image's list as this tool knows it. `ui` is stock's
+    ms[0xF60..0xF6F], for mode 9; `meter` the multimeter's state, for PRM in mode 1."""
     names = KEY_LIST.get(mode, ())
     if not features2 & FEATURE2_PANELS:
         return names
+    if features2 & FEATURE2_MENU:
+        if mode == 9:
+            return menu_keys(ui)
+        if mode == 1 and len(meter) > 6 and (meter[5], meter[6]) in KEY_METER_PRM:
+            names = names + ("prm",)
+        return names + KEY_LIST_MORE.get(mode, ()) + KEY_LIST_MENU.get(mode, ())
     if mode == 9:
         at = panel_of(ui)
         if at is not None:
@@ -1741,6 +1802,9 @@ def cmd_info(link: Link, args) -> int:
         print("keys         SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so does `boxes`")
     if i.get("features2", 0) & FEATURE2_PANELS:
         print("keys         a second list: CH1, CH2 and TRIGGER and the inside of their panels, the generator's output (press)")
+    if i.get("features2", 0) & FEATURE2_MENU:
+        print("keys         a third list: MENU and PRM in the oscilloscope, its menu and all its panels, PRM in the multimeter's "
+              "DC volts and resistance (press, probe, coupling, fft)")
     if i["features"] & FEATURE_AC_NOTE:
         print("screen       AC volts: the frequency in orange from 1000 Hz up, \"? Hz\" for stock's \"0 Hz\" beside a reading")
     for index, label in link.menu_names(i).items():
@@ -3959,6 +4023,77 @@ def cmd_function(link: Link, args) -> int:
     return 0 if at["entry"] == entry and measuring in (None, at["measuring"]) else 1
 
 
+# The rows of a channel's panel under its first: the row, the channel's byte in the oscilloscope's
+# settings (CH1's; CH2's is the next), what it is, and the words for its two values.
+CHANNEL_ROWS = {"probe": (1, 6, "the probe's factor", {"x1": 0, "x10": 1}),
+                "coupling": (2, 0, "the coupling", {"ac": 0, "dc": 1}),
+                "fft": (3, 10, "the FFT", {"off": 0, "on": 1})}
+
+
+def channel_rows_state(link: Link) -> dict:
+    scope, ui = link.read(SCOPE_STATE_ADDR, SCOPE_STATE_LEN), link.read(UI_ADDR, UI_LEN)
+    return {"mode": ui[8], "level": ui[9], "panel": ui[10], "row": ui[11], "settings": bytes(scope[:12]), "on": scope[20] & 3}
+
+
+def channel_rows_where(s: dict) -> str:
+    return "mode %d, the menu's bytes %d, 0x%02X and 0x%02X (level, panel, row), the channels' twelve bytes %s" % (
+        s["mode"], s["level"], s["panel"], s["row"], s["settings"].hex())
+
+
+def cmd_channel_row(link: Link, args) -> int:
+    """Set a channel's probe factor, its coupling or its FFT with the instrument's own keys: the
+    channel's key puts its panel up, down or up bring the cursor to the row, the blue key changes
+    the setting, which has two values, and MENU closes the panel."""
+    row, offset, what, words = CHANNEL_ROWS[args.setting]
+    ch = {"ch1": 0, "1": 0, "ch2": 1, "2": 1}[args.channel.lower()]
+    said = {v: k.upper() if args.setting != "fft" else k for k, v in words.items()}
+    if args.value is None:
+        s = channel_rows_state(link)
+        value = s["settings"][offset + ch]
+        print("%-12s CH%d %s%s" % (args.setting, ch + 1, said.get(value, "byte %d, which this tool does not know" % value),
+                                   "" if s["on"] & (1 << ch) else "; the channel is off"))
+        return 0
+    wanted = words[args.value.lower()]
+    info = named_order(link, 2, what, "`press scope` goes there; with a panel or the menu up, `press menu` closes it")
+    if not info.get("features2", 0) & FEATURE2_MENU:
+        raise LinkError("this image does not take the blue key on that row of the panel: it needs --key-menu. Nothing was sent")
+    taps = Taps(link, lambda: channel_rows_state(link), channel_rows_where)
+    at = start = taps.state()
+    now = start["settings"][offset + ch]
+    if now not in said:
+        raise LinkError("CH%d's byte for %s is %d, which this tool does not know. Nothing was sent" % (ch + 1, what, now))
+    print("%-12s CH%d %s, to be %s" % (args.setting, ch + 1, said[now], said[wanted]))
+    if now == wanted:
+        print("keys         none: it is that already")
+        return 0
+    if not start["on"] & (1 << ch):
+        # with the channel off stock's down does not leave the panel's first row (on the unit, 2026-12-04, and in emulation)
+        raise LinkError("CH%d is off, and its panel then stays on its first row, which switches it on (`press ch%d`, `press ok`, "
+                        "`press menu`). Nothing was sent" % (ch + 1, ch + 1))
+    link.hold()                                     # a panel is mode 9, where the link stays only for a host that asks
+    panel, settings = 3 + ch, start["settings"]
+    after = settings[:offset + ch] + bytes([wanted]) + settings[offset + ch + 1:]
+    try:
+        at = taps.tap("ch%d" % (ch + 1), lambda s: (s["mode"], s["level"], s["panel"] & 0x0F) == (9, 1, panel) and s["row"] <= 3
+                      and s["settings"] == settings, "with CH%d's panel up and nothing changed" % (ch + 1))
+        while at["row"] != row:
+            expected = at["row"] + (1 if at["row"] < row else -1)
+            at = taps.tap("down" if at["row"] < row else "up",
+                          lambda s: (s["mode"], s["level"], s["panel"] & 0x0F, s["row"]) == (9, 1, panel, expected)
+                          and s["settings"] == settings, "with the cursor on row %d of the panel and nothing changed" % expected)
+        at = taps.tap("ok", lambda s: (s["mode"], s["level"], s["panel"] & 0x0F, s["row"]) == (9, 1, panel, row)
+                      and s["settings"] == after, "with %s of CH%d changed, and nothing else of the two channels" % (what, ch + 1))
+        at = taps.tap("menu", lambda s: s["mode"] == 2 and s["settings"] == after, "back in the oscilloscope with the panel closed")
+    except LinkError as error:
+        if link.info()["mode"] == 9:
+            raise LinkError("%s. A panel is up: `press menu` closes it" % str(error).rstrip(".")) from None
+        raise
+    print("\n".join(taps.lines()))
+    print("%-12s CH%d %s" % (args.setting, ch + 1, said[at["settings"][offset + ch]]))
+    print("\n".join(status_line(link, info, ("scope",))))
+    return 0 if at["settings"] == after else 1
+
+
 def cmd_press(link: Link, args) -> int:
     """Have the instrument's own key scan send one key, or list what it would take."""
     info = link.info()
@@ -3967,12 +4102,13 @@ def cmd_press(link: Link, args) -> int:
     mode = info["mode"]
     features2 = info.get("features2", 0)
     ui = link.read(UI_ADDR, UI_LEN) if mode == 9 else b""
-    names = key_names(mode, features2, ui)
+    meter = link.read(METER_STATE_ADDR, METER_STATE_LEN) if mode == 1 and features2 & FEATURE2_MENU else b""
+    names = key_names(mode, features2, ui, meter)
     if args.name is None and args.code is None:
         last = link.key(0)
         print("mode         %d (%s)" % (mode, MODES.get(mode, "unknown")))
         if mode == 9 and features2 & FEATURE2_PANELS:
-            print(panel_line(ui))
+            print(menu_line(ui) if features2 & FEATURE2_MENU else panel_line(ui))
         print("keys         %s" % (", ".join(names) if names else "none in this mode"))
         for name in names:
             print("  %-10s %s" % (name, KEYS[name][1]))
@@ -4001,7 +4137,7 @@ def cmd_press(link: Link, args) -> int:
         if name not in names:
             raise LinkError("%s is not a key the list has for mode %d (%s): there it has %s. Nothing was sent"
                             % (name, mode, MODES.get(mode, "unknown"), ", ".join(names) if names else "none"))
-    if mode == 9 or name in KEY_PANEL_OPENERS:
+    if mode == 9 or name in KEY_PANEL_OPENERS or (mode == 2 and name in KEY_MENU_OPENERS):
         link.hold()                                 # a panel is mode 9, where the link stays only for a host that asks
     before = link.key(0)["seq"]
     try:
@@ -4044,7 +4180,8 @@ def cmd_press(link: Link, args) -> int:
     now = link.info()["mode"]
     print("mode         %d (%s)%s" % (now, MODES.get(now, "unknown"), "" if now == mode else ", from %d" % mode))
     if now == 9 and features2 & FEATURE2_PANELS:
-        print(panel_line(link.read(UI_ADDR, UI_LEN)))
+        ui = link.read(UI_ADDR, UI_LEN)
+        print(menu_line(ui) if features2 & FEATURE2_MENU else panel_line(ui))
     if name in KEY_MODE_OF and now != KEY_MODE_OF[name]:
         print("warning      the key was sent and the mode is not %d" % KEY_MODE_OF[name])
         return 1
@@ -4296,6 +4433,14 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("channel", choices=("ch1", "ch2", "1", "2"), type=str.lower)
     p.add_argument("value", nargs="?", metavar="VOLTS")
     p.set_defaults(fn=cmd_volts)
+    for setting, values, words in (("probe", ("x1", "x10"), "a channel's probe factor, x1 or x10"),
+                                   ("coupling", ("dc", "ac"), "a channel's coupling, dc or ac"),
+                                   ("fft", ("on", "off"), "a channel's FFT on or off")):
+        p = sub.add_parser(setting, help="set %s, in its panel with the instrument's own keys (an image built with --key-menu), "
+                                         "or show it" % words)
+        p.add_argument("channel", choices=("ch1", "ch2", "1", "2"), type=str.lower)
+        p.add_argument("value", nargs="?", choices=values, type=str.lower)
+        p.set_defaults(fn=cmd_channel_row, setting=setting)
     p = sub.add_parser("function", help="choose the multimeter's function with the instrument's own keys (--key-orders), under the "
                                         "rules of `press`; alone, it shows it")
     p.add_argument("name", nargs="?", choices=sorted(METER_NAMES))

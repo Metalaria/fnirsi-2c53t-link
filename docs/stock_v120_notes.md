@@ -794,6 +794,45 @@ staying as it was. (unit, emulation)
 In the generator the blue key held took `ms[0xE58]`, the output's byte, from 1 to 0, and
 held again from 0 to 1. (unit, 2026-12-04; emulation on five RAM dumps of the generator)
 
+The oscilloscope's own menu (unit, 2026-12-10, `sessions/2026-12-10_menu_keys`, each key
+logged; emulation). MENU in the oscilloscope stores mode 9 with `ms[0xF69]`, the level,
+at 0: a list of eight entries, in the code's order the display's mode, the cursors, the
+measurements, CH1, CH2, the trigger, the persistence and the mathematics. The low four
+bits of `ms[0xF6A]` are the entry the cursor is on and the high four the first entry
+drawn: eight downs gave `01 02 03 04 05 16 27` and nothing, seven ups `26 25 24 23 22 11
+00`. The blue key takes the level to 1: the panel of that entry, the same panels that
+CH1, CH2, TRIGGER and PRM put up directly (PRM's is entry 2). Inside a panel stock's
+handlers go by the low four bits alone (emulation: the same changes with the high four
+at 0, 1 and 2; the unit went into the persistence with `16` and into the mathematics
+with `27`). `ms[0x355]` is 1 when a key put the panel up and is left as it was by the
+list: with it at 1 MENU closes everything, from the grid below too; with it at 0 MENU
+goes back one level, the grid to the panel and the panel to the list, and from the list
+closes (emulation; on the unit MENU closed PRM's panel from its grid and went back to the
+list from four panels the list had led to). On the way into the menu, into a panel by
+its key and back to the list, `ms[0xF6B]`, the row, is put to 0 (emulation); the blue
+key on the list leaves it as it is, which is 0 by then.
+Inside the panels the blue key changes one setting, logged on the unit as it is in
+emulation. The display's mode: `ms[0x34]` between 0 and 1, on either of its two rows.
+The cursors: `ms[0x23A]` to 1 on row 0 and to 2 on row 1, with bytes between `ms[0x23E]`
+and `ms[0x25D]` written, and back to 0 from each. The persistence: `ms[0x3C]` to the
+row's number on rows 1 to 3, and to 0 when it is that already; nothing on row 0
+(emulation). The mathematics: `ms[0x35]` to the number in `ms[0xF6B]`, 1 to 8, and to 0
+when it is that already; down goes 1 to 8, right adds four from 1 to 4, and nothing on 0
+(the unit: 1, right to 5; the rest emulation). CH2's rows 1, 2 and 3: `ms[7]`, `ms[1]`
+and `ms[0xB]`, as CH1's `ms[6]`, `ms[0]` and `ms[0xA]`. With the row's byte beyond the
+rows of a panel the same handlers store that number: 4 and 5 as the persistence, 9 and
+over as the mathematics, and on a channel's fifth row `ms[8]` or `ms[9]` (emulation with
+the byte written; no key was found that leaves it there).
+The measurements: the panel has a row for each channel, and the blue key takes the level
+to 2, a grid of that channel's measurements. There the low four bits of `ms[0xF6B]` are
+still the channel's row and the high four the cell: down is the next cell and stops at
+3, 7 and 11, right is four on and stops from 8, and the blue key changes the bit of that
+number in the channel's two bytes, `ms[0x4C]` and `ms[0x4D]` for CH1, `ms[0x4E]` and
+`ms[0x4F]` for CH2 (the unit: cells 0, 4 and 5 of CH1 and 0 of CH2; the twelve in
+emulation). Up and left were not pressed; in emulation they reach cells 12 to 15, where
+the blue key puts all twelve bits on (12), all off (13) or changes bit 6 or 7 of the
+second byte (14, 15).
+
 The same keys ordered by USB (unit, 2026-12-05, `sessions/2026-12-05_key_panels`) did the
 same. Three things more from that session. After CH1 was switched off and on with both
 channels on, the trigger's channel and the arrows' bit stayed on CH2: read 0, 5, 15, 35

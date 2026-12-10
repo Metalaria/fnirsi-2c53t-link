@@ -2415,10 +2415,12 @@ def main() -> int:
         by_stock_auto = hold(Keyboard(stock), AUTO_KEY)
         info = request(Keyboard(image, 2).e, 1, 0x61)
         key_panels = bool(manifest.get("key_panels"))
+        key_menu = bool(manifest.get("key_menu"))
+        LISTS = (4 if key_panels else 0) | (8 if key_menu else 0)            # INFO's bits for the second list and the third
         WINDOW = 1000 * manifest.get("calibration_window_s", 3)
-        check("gate: INFO's byte 47 says which of the two the image was built with, the second list of keys and a window that is not 3 s, "
-              "and the KEY answer is %d bytes" % (20 if cal_twice or boxes_reset else 16),
-              info[47] == (1 if cal_twice else 0) | (2 if boxes_reset else 0) | (4 if key_panels else 0)
+        check("gate: INFO's byte 47 says which of the two the image was built with, the second list of keys, the third and a window "
+              "that is not 3 s, and the KEY answer is %d bytes" % (20 if cal_twice or boxes_reset else 16),
+              info[47] == (1 if cal_twice else 0) | (2 if boxes_reset else 0) | LISTS
               | ((WINDOW // 1000) << 4 if WINDOW != 3000 else 0)
               and key_request(Keyboard(image, 2).e, 0)[3] == (20 if cal_twice or boxes_reset else 16), "%#x" % info[47])
         check("gate, stock: AUTO held sends its code 16 at the 70th scan, and nothing else",
@@ -2640,7 +2642,7 @@ def main() -> int:
     else:
         check("keys: the manifest's list is the builder's, the scan differs from stock's in the four bytes at 0x080404EE alone, and "
               "the branch there goes to the stub, which goes back to 0x080404F2",
-              KEY_LIST == builder.key_list(bool(manifest.get("key_panels"))) and manifest["key_site"] == "0x080404ee"
+              KEY_LIST == builder.key_list(key_panels, key_menu) and manifest["key_site"] == "0x080404ee"
               and [i for i in range(SCAN - 0x08007000, 0x08040600 - 0x08007000) if image[i] != stock[i]] == [0x080404EE - 0x08007000 + i for i in range(4)]
               and builder.dec_bw(0x080404EE, image[0x080404EE - 0x08007000:0x080404EE - 0x08007000 + 4]) == sym["link_stub_key"]
               and builder.dec_bw(sym["link_stub_key_resume"], image[sym["link_stub_key_resume"] - 0x08007000:sym["link_stub_key_resume"] - 0x08007000 + 4]) == 0x080404F2)
@@ -2650,6 +2652,8 @@ def main() -> int:
         k = kb.e
         k.audit = False
         k.w8(METER_POSITION, 0)                  # Automatic, where the multimeter's rule asks nothing
+        PANEL_LEVEL, PANEL_WHICH, PANEL_ROW = 0x200000F8 + 0xF69, 0x200000F8 + 0xF6A, 0x200000F8 + 0xF6B
+        k.w8(PANEL_LEVEL, 3)                     # and mode 9 at a level its menu has not: what it takes by level is further down
         allowed = lambda mode, code: code in KEY_LIST.get(mode, ())
         wrong = []
         for mode in range(256):
@@ -2661,7 +2665,22 @@ def main() -> int:
         n_listed = sum(len(c) for c in KEY_LIST.values())
         check("keys: key_refusal() over the 65536 pairs of mode and code lets through the %d of the list (%s) and refuses every other as not listed"
               % (n_listed, "; ".join("mode %d: %s" % (m, " ".join(builder.KEY_NAMES[c] for c in KEY_LIST[m])) for m in sorted(KEY_LIST))),
-              not wrong and n_listed == (30 if key_panels else 26), str(wrong[:6]))
+              not wrong and n_listed == (32 if key_menu else 30 if key_panels else 26), str(wrong[:6]))
+        prm = {}
+        k.w8(SYSTEM_MODE, 1)
+        for position in range(10):
+            for measured in range(13):
+                k.w8(METER_POSITION, position), k.w8(METER_MEASURED, measured)
+                meter_state = bytes(5) + bytes([position, measured]) + bytes(49)
+                prm[position, measured] = (k.call(sym["key_refusal"], 7), "prm" in fnlink.key_names(1, LISTS, b"", meter_state))
+        k.w8(METER_POSITION, 0), k.w8(METER_MEASURED, 0), k.w8(SYSTEM_MODE, 2)
+        check("keys: PRM (7) and MENU (10) are in the oscilloscope's list in an image with the third list and in no other; in the "
+              "multimeter, over its ten entries and thirteen functions, PRM is let through in DC volts (entry 1 measuring 1) and "
+              "in resistance (entry 3 measuring 5) by such an image, and nowhere by any, and fnlink says the same",
+              [7 in KEY_LIST[2], 10 in KEY_LIST[2]] == [key_menu] * 2 and 7 not in KEY_LIST[1] + KEY_LIST[3] + KEY_LIST[9]
+              and not (key_menu and not key_panels)
+              and all(v == ((0, True) if key_menu and at in ((1, 1), (3, 5)) else (K_NOT_LISTED, False)) for at, v in prm.items()),
+              str(KEY_LIST) + str({at: v for at, v in prm.items() if v[0] == 0}))
         check("keys: the list has no power key (1), no SAVE (9, 21), no AUTO held (16), no MENU held (22), no 20, nothing above 23, "
               "no key at all outside modes 1, 2, 3 and 9, and 23 only in the generator of an image with the second list",
               set(KEY_LIST) == {1, 2, 3, 9} and not {1, 9, 16, 20, 21, 22} & {c for codes in KEY_LIST.values() for c in codes}
@@ -2669,16 +2688,36 @@ def main() -> int:
               and max(c for codes in KEY_LIST.values() for c in codes if c != 23) == 19 and KEY_LIST[9] == (10,))
 
         # -- the second list (--key-panels): the keys that put up the panels of CH1, CH2 and the trigger, and their inside
-        PANEL_LEVEL, PANEL_WHICH, PANEL_ROW = 0x200000F8 + 0xF69, 0x200000F8 + 0xF6A, 0x200000F8 + 0xF6B
         K_CH1, K_TRIGGER, K_CH2, K_OK, K_OK_HELD, K_MENU, K_UP, K_DOWN = 3, 6, 8, 15, 23, 10, 11, 12
 
+        K_PRM, K_RIGHT_KEY = 7, 14
+
         def panel_keys(level, which, row):
-            """The codes an image with the second list takes in mode 9 with stock's three bytes so."""
+            """The codes an image takes in mode 9 with stock's three bytes so: with the second list, and with the third."""
+            if key_menu:
+                panel, ok = which & 0x0F, {K_OK}
+                if level == 0 and panel <= 7:                       # the list of the menu's eight entries
+                    return {K_MENU, K_UP, K_DOWN, K_OK}
+                if level == 1 and panel in (3, 4):                  # a channel's panel: four rows
+                    return {K_MENU, K_UP, K_DOWN} | (ok if row <= 3 else set())
+                if level == 1 and panel == 5:
+                    return {K_MENU, K_UP, K_DOWN, K_OK}
+                if level == 1 and panel == 7 and row <= 8:          # the mathematics: places 1 to 8
+                    return {K_MENU, K_DOWN, K_RIGHT_KEY} | (ok if row else set())
+                if level == 1 and panel == 6 and row <= 3:          # the persistence: rows 1 to 3
+                    return {K_MENU, K_DOWN} | (ok if row else set())
+                if level == 1 and panel in (0, 1, 2) and row <= 1:  # the display's mode, the cursors, the measurements
+                    return {K_MENU, K_DOWN, K_OK}
+                if level == 2 and panel == 2 and row & 0x0F <= 1 and row >> 4 <= 11:    # the grid of the measurements
+                    return {K_MENU, K_DOWN, K_RIGHT_KEY, K_OK}
+                return {K_MENU}
             if not key_panels or level != 1 or which not in (3, 4, 5):
                 return {K_MENU}
             return {K_MENU, K_UP, K_DOWN} | ({K_OK} if which == 5 or row == 0 else set())
 
-        grid = [(level, which, row) for level in (0, 1, 2, 255) for which in (0, 1, 2, 3, 4, 5, 6, 0x16, 255) for row in (0, 1, 2, 3, 4, 0x10, 255)]
+        grid = [(level, which, row) for level in (0, 1, 2, 3, 255)
+                for which in (0, 1, 2, 3, 4, 5, 6, 7, 8, 0x0F, 0x10, 0x12, 0x16, 0x23, 0x25, 0x27, 0x28, 0xF7, 255)
+                for row in (0, 1, 2, 3, 4, 5, 8, 9, 0x0F, 0x10, 0x11, 0x12, 0x40, 0x50, 0xB0, 0xB1, 0xC0, 0xC1, 0xF0, 255)]
         wrong, tool_wrong, n_ok = [], [], 0
         k.w8(SYSTEM_MODE, 9)
         for level, which, row in grid:
@@ -2690,14 +2729,31 @@ def main() -> int:
             if got != want or others:
                 wrong.append((level, which, row, sorted(got), sorted(others)))
             ui = bytes(8) + bytes([9, level, which, row]) + bytes(4)
-            names = {fnlink.KEYS[n][0] for n in fnlink.key_names(9, 4 if key_panels else 0, ui)}
+            names = {fnlink.KEYS[n][0] for n in fnlink.key_names(9, LISTS, ui)}
             if names != want:
                 tool_wrong.append((level, which, row, sorted(names)))
+        n_model = sum(K_OK in panel_keys(*state) for state in grid)
         check("panels: in mode 9, over %d states of stock's three bytes (level, panel, row) and every code, key_refusal() lets through "
               "MENU everywhere%s; and fnlink's copy of the list says the same in each"
-              % (len(grid), "; up and down too at level 1 in panels 3, 4 and 5 and nowhere else; and the blue key there on every row "
+              % (len(grid), "; on the menu's list (level 0, entries 0 to 7 by the low four bits) up, down and the blue key; at level 1, "
+                 "by the low four bits of the panel: up and down in 3, 4 and 5 on any row with the blue key on rows 0 to 3 of a "
+                 "channel's and on every row of the trigger's; down and the blue key on rows 0 and 1 of panels 0, 1 and 2; down on "
+                 "rows 0 to 3 of panel 6 with the blue key on 1 to 3; down and right on places 0 to 8 of panel 7 with the blue key "
+                 "on 1 to 8; at level 2 of panel 2, down, right and the blue key on cells 0 to 11 of either channel; nothing else "
+                 "anywhere, and PRM nowhere (the blue key goes in %d of the states)" % n_model if key_menu
+                 else "; up and down too at level 1 in panels 3, 4 and 5 and nowhere else; and the blue key there on every row "
                  "of 5 and on row 0 alone of 3 and 4" if key_panels else " and nothing else, whatever they are"),
-              not wrong and not tool_wrong and n_ok == (9 if key_panels else 0), str((wrong[:3], tool_wrong[:3], n_ok)))
+              not wrong and not tool_wrong and n_ok == n_model and (n_ok > 0) == key_panels, str((wrong[:3], tool_wrong[:3], n_ok)))
+        if key_menu:
+            spots = {state: panel_keys(*state) for state in ((0, 0x27, 0), (1, 0x16, 0), (1, 0x16, 3), (1, 0x16, 4), (1, 0x27, 8), (1, 0x27, 9),
+                                                             (1, 3, 3), (1, 4, 4), (1, 0, 2), (2, 2, 0xB1), (2, 2, 0xC0), (2, 2, 0x02), (2, 3, 0), (0, 8, 0))}
+            check("menu: the model itself at fourteen states: the list entered at its last entry; the persistence on its row 0 (no "
+                  "blue key), 3 and 4 (nothing); the mathematics on its places 8 and 9; a channel's rows 3 and 4; the display's "
+                  "mode on a row it has not; the grid's last cell of CH2, its cell 12, a row that is no channel; level 2 of another "
+                  "panel; an entry the list has not",
+                  [sorted(v) for v in spots.values()] == [[10, 11, 12, 15], [10, 12], [10, 12, 15], [10], [10, 12, 14, 15], [10],
+                                                          [10, 11, 12, 15], [10, 11, 12], [10], [10, 12, 14, 15], [10], [10], [10], [10]],
+                  str(spots))
         stale = {}
         k.w8(PANEL_LEVEL, 1), k.w8(PANEL_WHICH, 5), k.w8(PANEL_ROW, 0)          # the bytes of a panel, in other modes
         for mode in (1, 2, 3, 0, 5):
@@ -2717,11 +2773,12 @@ def main() -> int:
               "key held in the generator alone%s" % ("" if key_panels else "; this image, built without the second list, takes none of them"),
               openers == ({1: [], 2: [K_CH1, K_TRIGGER, K_CH2], 3: [K_OK_HELD], 9: [], "panel up": []} if key_panels
                           else {1: [], 2: [], 3: [], 9: [], "panel up": []}), str(openers))
-        said_names = fnlink.key_names(2, 4 if key_panels else 0), fnlink.key_names(3, 4 if key_panels else 0), fnlink.key_names(1, 4)
+        said_names = fnlink.key_names(2, LISTS), fnlink.key_names(3, LISTS), fnlink.key_names(1, LISTS)
         check("panels, fnlink: the names `press` takes in the oscilloscope, the generator and the multimeter are the image's codes",
               all({fnlink.KEYS[n][0] for n in names} == set(KEY_LIST[mode]) for names, mode in zip(said_names[:2], (2, 3)))
               and {fnlink.KEYS[n][0] for n in said_names[2]} == set(KEY_LIST[1]), str(said_names))
         k.w8(SYSTEM_MODE, 2)
+        k.w8(PANEL_LEVEL, 3)                     # mode 9 at a level its menu has not, as above
 
         def arm(code, tick=None, quiet=30, check_byte=None):
             """An order as the request leaves it, with the keyboard quiet for `quiet` scans."""
@@ -2748,6 +2805,7 @@ def main() -> int:
         check("keys: the scan's hook, with an order of each of the 255 codes stored in each of the 256 modes and everything else in its "
               "favour, hands over the %d pairs of the list and drops every other" % n_listed, not wrong, str(wrong[:6]))
         k.w8(SYSTEM_MODE, 2)
+        k.w8(PANEL_LEVEL, 0)
 
         # -- each condition on its own
         k.w32(N_KEYS, 0)
@@ -2796,7 +2854,8 @@ def main() -> int:
         arm(11, quiet=0, tick=now - 1001)
         ages["old, with the keyboard in use"] = hook(physical=3)
         check("keys: an order goes up to 1000 ticks after it was stored and is dropped as expired at 1001, even with a key in the scan; "
-              "one whose tick is ahead of the clock, as one left in RAM from before a reset would be, is dropped; the tick's wrap is no reset",
+              "one whose tick is ahead of the clock, as one left in RAM from before a reset would be, is dropped; the two ticks are "
+              "compared modulo 2^32 (what the ticks of a boot and of the wrap do, run for real, is further down)",
               ages == {"1000 ticks old": (11, K_SENT, 0), "1001 ticks old": (0, K_EXPIRED, 0), "from 3 ticks ahead": (0, K_EXPIRED, 0),
                        "from before a reset": (0, K_EXPIRED, 0), "across the wrap of the tick": (11, K_SENT, 0),
                        "old, with the keyboard in use": (3, K_EXPIRED, 0)}, str(ages))
@@ -3101,6 +3160,115 @@ def main() -> int:
               not wrong and all(counts.values()), str(wrong[:4]))
         looks()
         meter(position=0)
+
+        # -- a restart. The link's state is set up when its magic is missing and not at every boot: on the unit the
+        # RAM kept it through a power-off while the tick count started again (2026-12-09). An order and the two looks
+        # are ended by the scan comparing ticks, which cannot tell when the new boot's first scan comes at a tick count
+        # at or just past the one they were stored at. link_tick() says that a boot is young (key_boot), and the first
+        # scan to find it said forgets them.
+        KEY_BOOT, STORED_AT = LINK_RAM + 0xA58, 20000
+
+        def before_restart(kb, order=4):
+            """The multimeter in DC volts showing 0 V, both looks counting with their run behind them, and an order
+            of MOVE waiting, all of the tick STORED_AT; then the tick count at 0, as a restart leaves it."""
+            e = kb.e
+            e.w32(X_TICK_COUNT, STORED_AT)
+            e.w8(METER_RELATIVE, 0), e.w8(METER_POSITION, 1), e.w8(METER_MEASURED, 1), e.w32(METER_VALUE, 0)
+            e.w8(METER_SHOWN, 0), e.w8(METER_UNIT, 1), e.w8(METER_HOLD, 0)
+            e.w16(VOLTS_DC, 300), e.w16(VOLTS_AC, 300), e.w8(VOLTS_FN, 1), e.w8(VOLTS_RUN, LOOK_SCANS), e.w8(VOLTS_GOT, 10)
+            e.w8(VOLTS_IDLE, 0), e.w8(VOLTS_SEEN, e.r8(VOLTS_FRAMES)), e.w32(VOLTS_TICK, STORED_AT)
+            if order:
+                e.w32(KEY_TICK, STORED_AT), e.w8(KEY_RESULT, K_WAITING), e.w8(KEY_QUIET, 30)
+                e.w8(KEY_CHECK, ~order & 0xFF), e.w8(KEY_CODE, order)
+            e.w8(KEY_BOOT, 0)
+            e.w32(X_TICK_COUNT, 0)
+
+        def first_scan(kb, at):
+            """The scan's hook with the tick count at `at`: (what the scan goes on with, the order's result, whether
+            one is still stored, the two looks, the run and its frames, the flag after)."""
+            e = kb.e
+            e.w32(X_TICK_COUNT, at)
+            out = e.call(sym["link_key_scan"], 0)
+            return (out, e.r8(KEY_RESULT), e.r8(KEY_CODE), e.r16(VOLTS_DC), e.r16(VOLTS_AC), e.r8(VOLTS_RUN), e.r8(VOLTS_GOT), e.r8(KEY_BOOT))
+
+        def restarted_scan(ticks, at=STORED_AT + 10):
+            kb = Keyboard(image, 1)
+            kb.e.audit = False
+            before_restart(kb)
+            kb.e.tick(ticks)
+            return first_scan(kb, at)
+
+        again = {n: restarted_scan(n) for n in (0, 1, 500)}
+        check("keys, a restart with the state kept and the new boot's first scan 10 ticks past the tick an order and the two looks "
+              "were stored at: after one tick of the new boot, or 500, the order is dropped as expired, both looks are gone and the "
+              "run starts again; with no tick run, the control, the scan could not tell: MOVE would be sent and the looks stand",
+              again[0] == (4, K_SENT, 0, VALID_SCANS, 299, LOOK_SCANS, 10, 0) and again[1] == again[500] == (0, K_EXPIRED, 0, 0, 0, 0, 0, 0),
+              str(again))
+        later = {at: restarted_scan(1, at)[:5] for at in (10, STORED_AT, STORED_AT + 100, STORED_AT + 1000, 5000000)}
+        check("keys, a restart: and so at whatever tick count that first scan comes, before the stored tick, at it or long after",
+              all(v == (0, K_EXPIRED, 0, 0, 0) for v in later.values()), str(later))
+
+        def boot_flag(count, mode=1):
+            """The flag after the SysTick handler has run once with the tick count at `count`."""
+            kb = Keyboard(image, 1)
+            kb.e.w8(SYSTEM_MODE, mode)
+            kb.e.w8(KEY_BOOT, 0)
+            kb.e.w32(X_TICK_COUNT, (count - 1) & 0xFFFFFFFF)
+            kb.e.tick(1)
+            return kb.e.r8(KEY_BOOT)
+
+        edge = {c: boot_flag(c) for c in (0, 1, BOOT_HOLDOFF - 1, BOOT_HOLDOFF, BOOT_HOLDOFF + 1, 10000, 0xFFFFFFFF)}
+        modes = {m: (boot_flag(1, m), boot_flag(BOOT_HOLDOFF, m)) for m in (0, 2, 3, 4, 5, 7, 9)}
+        check("keys, a restart: the boot is said young at every tick under %d and at none from there on, in every mode, the ones "
+              "where the link lets go of the bus too" % BOOT_HOLDOFF,
+              edge == {0: 1, 1: 1, BOOT_HOLDOFF - 1: 1, BOOT_HOLDOFF: 0, BOOT_HOLDOFF + 1: 0, 10000: 0, 0xFFFFFFFF: 0}
+              and all(v == (1, 0) for v in modes.values()), "%s %s" % (edge, modes))
+
+        def scans_ticking(kb, scans, frame_every=5):
+            """Scans with the ticks between them run for real, as on the unit: the SysTick handler ten times, then
+            stock's scan; a data frame of the meter chip every `frame_every` scans. The scan number at which a look
+            in DC was first standing after one, or None."""
+            first = None
+            for i in range(scans):
+                kb.scans += 1
+                kb.e.tick(10)
+                if frame_every and i % frame_every == 0:
+                    kb.e.w8(VOLTS_FRAMES, (kb.e.r8(VOLTS_FRAMES) + 1) & 0xFF)
+                kb.e.call(SCAN)
+                if first is None and kb.e.r16(VOLTS_DC):
+                    first = i + 1
+            return first
+
+        kb = Keyboard(image, 1)
+        kb.e.audit = False
+        before_restart(kb)
+        first = scans_ticking(kb, 1)
+        at_first = (kb.e.r32(X_TICK_COUNT), kb.e.r8(KEY_RESULT), kb.e.r8(KEY_CODE), kb.e.r16(VOLTS_DC), kb.e.r16(VOLTS_AC), kb.codes())
+        young = scans_ticking(kb, BOOT_HOLDOFF // 10 - 2)                 # up to tick 2990, a frame every 5 scans, 0 V all along
+        in_holdoff = (kb.e.r32(X_TICK_COUNT), young, kb.e.r16(VOLTS_DC), kb.e.r8(VOLTS_RUN))
+        made = scans_ticking(kb, LOOK_SCANS + 20)
+        kb.e.w32(KEY_TICK, kb.e.r32(X_TICK_COUNT)), kb.e.w8(KEY_RESULT, K_WAITING), kb.e.w8(KEY_QUIET, 30)
+        kb.e.w8(KEY_CHECK, ~4 & 0xFF), kb.e.w8(KEY_CODE, 4)
+        scans_ticking(kb, 1)
+        after = (kb.e.r8(KEY_BOOT), kb.e.r8(KEY_RESULT), kb.codes())
+        check("keys, a restart with the ticks run between the scans: the new boot's first scan, at tick 10, drops the order from "
+              "before and both looks, and nothing is sent; no look is made while the boot is young, with the screen at 0 V and "
+              "the frames coming all along; one is made at the %dth scan counting the one that follows tick %d, the run of a "
+              "look; and an order of MOVE given then goes" % (LOOK_SCANS, BOOT_HOLDOFF - 1),
+              first is None and at_first == (10, K_EXPIRED, 0, 0, 0, []) and in_holdoff == (BOOT_HOLDOFF - 10, None, 0, 0)
+              and made == LOOK_SCANS and after == (0, K_SENT, [4]), "%s %s %s %s" % (at_first, in_holdoff, made, after))
+
+        kb = Keyboard(image, 1)
+        kb.e.audit = False
+        before_restart(kb, order=0)
+        kb.e.w32(VOLTS_TICK, 0xFFFFFFFF - 5), kb.e.w32(X_TICK_COUNT, 0xFFFFFFFF - 5)      # the last scan 5 ticks before the wrap
+        kb.e.w32(KEY_TICK, 0xFFFFFFFF - 5), kb.e.w8(KEY_RESULT, K_WAITING), kb.e.w8(KEY_QUIET, 0)
+        kb.e.w8(KEY_CHECK, ~4 & 0xFF), kb.e.w8(KEY_CODE, 4)                               # an order given then, the keyboard just used
+        scans_ticking(kb, 1)
+        wrapped = (kb.e.r32(X_TICK_COUNT), kb.e.r8(KEY_RESULT), kb.e.r8(KEY_CODE), kb.e.r16(VOLTS_DC), kb.e.r16(VOLTS_AC), kb.codes())
+        check("keys, with the ticks run across the wrap of the tick count, every 49.7 days: the count is under %d again, and an "
+              "order waiting and the looks are dropped as at a restart" % BOOT_HOLDOFF,
+              wrapped == (4, K_EXPIRED, 0, 0, 0, []), str(wrapped))
 
         # -- stock's own handlers say which keys lead where: the rule guards every way into the source
         def lands(code, position, variant):
@@ -3643,7 +3811,8 @@ def main() -> int:
               "ends in mode 1, 2 or 3 (or closes a panel, or puts one up): the mode changes with %s and with nothing else" % (
                   n_runs, ", ".join("%s in mode %d (to %s)" % (builder.KEY_NAMES[c], m, "/".join(map(str, v))) for (m, c), v in sorted(moves.items()))),
               not wrong and moves == {(1, 18): [2], (1, 19): [3], (2, 17): [1], (2, 19): [3], (3, 17): [1], (3, 18): [2], (9, 10): [2],
-                                      **({(2, K_CH1): [9], (2, K_TRIGGER): [9], (2, K_CH2): [9]} if key_panels else {})},
+                                      **({(2, K_CH1): [9], (2, K_TRIGGER): [9], (2, K_CH2): [9]} if key_panels else {}),
+                                      **({(2, K_PRM): [9], (2, K_MENU): [9]} if key_menu else {})},
               str(wrong[:3]) + str(moves))
         if key_panels:
             # inside the three panels: every key the image takes there, in every state it takes it in
@@ -3687,12 +3856,178 @@ def main() -> int:
                   "function, the option bytes or the calibration, write none of the calibration's bytes and leave the panel up, or "
                   "close it with MENU; up and down change nothing but the row; and the blue key changes, outside the trace, "
                   "only the channels' bytes, the trigger's channel, the arrows' and ms[0xE08] and ms[0xE09] on row 0 of a "
-                  "channel's panel, and the trigger's mode, edge and channel on its three rows" % n_runs,
+                  "channel's panel, and the trigger's mode, edge and channel on its three rows%s" % (
+                      n_runs, "; and on a channel's rows 1, 2 and 3, which an image with the third list takes it on, its one byte "
+                      "of the probe's factor (6, 7), of the coupling (0, 1) and of the FFT (10, 11)" if key_menu else ""),
                   not wrong and all(set(v) <= {0xF6B} for key, v in seen.items() if key[2] in (K_UP, K_DOWN))
-                  and set(moved) == {(3, 0, K_OK), (4, 0, K_OK), (5, 0, K_OK), (5, 1, K_OK), (5, 2, K_OK)}
+                  and set(moved) == {(3, 0, K_OK), (4, 0, K_OK), (5, 0, K_OK), (5, 1, K_OK), (5, 2, K_OK)} | (
+                      {(p, r, K_OK) for p in (3, 4) for r in (1, 2, 3)} if key_menu else set())
+                  and (not key_menu or [moved[p, r, K_OK] for p in (3, 4) for r in (1, 2, 3)] == [[6], [0], [10], [7], [1], [11]])
                   and set(moved[3, 0, K_OK]) | set(moved[4, 0, K_OK]) <= {0x14, 0x15, 0x16, 0x354, 0xE08, 0xE09}
                   and (0x17 in moved[5, 0, K_OK]) and moved[5, 1, K_OK] == [0x18] and set(moved[5, 2, K_OK]) <= {0x16, 0x354},
                   str(wrong[:3]) + str(moved))
+
+        if key_menu:
+            # the third list: every key the image takes on the menu's list, inside each of the other panels and on the grid
+            # of the measurements, in every state it takes it in, with stock's own handler; and the keys that lead there
+            SCOPE_ON = ((0x14, 3), (0x15, 2), (0x16, 0), (0x2E, 1))
+
+            def stock_run(mode, state, codes):
+                """Stock's handlers for `codes`, one after another, on the scatter-loaded RAM with `state` over it: for
+                each, the bytes of stock's state it changed outside the trace (offset -> value) and the state after;
+                and whether any reached a place no key may, wrote a byte of the calibration or touched the flash."""
+                h = make(image, ram)
+                for routine in (KEY_SEND, 0x080423A8, 0x080421D8, 0x08041C38, 0x0804178C, 0x08041610):
+                    h.stub(routine, lambda emu: 1)
+                h.mu.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))
+                reached = []
+                for place in (0x080293BC, 0x08035AFC, 0x08009C78, 0x08033F7C, 0x08020E98):
+                    h.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: reached.append(addr), begin=place, end=place)
+                h.w8(SYSTEM_MODE, mode)
+                for off, v in state:
+                    h.w8(STATE_BASE + off, v)
+                h.audit = True
+                steps, bad = [], []
+                for code in codes:
+                    before = bytes(h.mu.mem_read(STATE_BASE, 0x1000))
+                    h.writes.clear()
+                    h.call(struct.unpack_from("<I", stock, KEY_TABLE - 0x08007000 + 4 * (code - 1))[0] & ~1, limit=3000000)
+                    after = bytes(h.mu.mem_read(STATE_BASE, 0x1000))
+                    bad += [w[0] - STATE_BASE for w in h.writes if w[0] - STATE_BASE in (0x30, 0xE10) or 0x260 <= w[0] - STATE_BASE <= 0x352]
+                    steps.append(({i: after[i] for i in range(0x1000) if before[i] != after[i] and not 0x356 <= i < 0xE00}, after))
+                return steps, bool(reached or bad or [a for a in h.regs if 0x40022000 <= a < 0x40022400])
+
+            def at_menu(level, which, row, code, opened=0, state=()):
+                steps, wrong_place = stock_run(9, SCOPE_ON + ((0xF69, level), (0xF6A, which), (0xF6B, row), (0x355, opened)) + tuple(state), (code,))
+                changed, after = steps[0]
+                return changed, (after[0xF68], after[0xF69], after[0xF6A], after[0xF6B]), wrong_place
+
+            def stays(where):
+                """Whether the bytes after a key are still a place the model has keys for besides MENU."""
+                return where[0] == 9 and panel_keys(*where[1:]) != {K_MENU}
+
+            wrong, n_runs = [], 0
+            # the list of the eight entries, each with the first entry drawn at 0, 1 and 2
+            for entry in range(8):
+                for first in (0, 1, 2):
+                    for opened in (0, 1):
+                        for code in sorted(panel_keys(0, entry | first << 4, 0)):
+                            changed, where, bad = at_menu(0, entry | first << 4, 0, code, opened)
+                            n_runs += 1
+                            want = {K_MENU: where[0] == 2 and set(changed) <= {0xF68, 0xF6A, 0x355},
+                                    K_UP: set(changed) <= {0xF6A} and where[2] & 0x0F == max(entry - 1, 0) and stays(where),
+                                    K_DOWN: set(changed) <= {0xF6A} and where[2] & 0x0F == min(entry + 1, 7) and stays(where),
+                                    K_OK: changed == {0xF69: 1} and stays(where)}[code]
+                            if bad or not want:
+                                wrong.append(("list", entry, first, opened, code, changed, where, bad))
+            walk = [step[1][0xF6A] for step in stock_run(9, SCOPE_ON + ((0xF69, 0), (0xF6A, 0), (0xF6B, 0)), (K_DOWN,) * 8 + (K_UP,) * 8)[0]]
+            check("menu: stock's own handlers on the list of the oscilloscope's menu, for the four keys the image takes there on each "
+                  "of its eight entries with the list drawn from its entry 0, 1 and 2 (%d runs): MENU closes it, up and down "
+                  "change the byte of the entry alone and stop at the two ends, the blue key changes the level alone, to 1; none "
+                  "reaches the save, the flash routine, the power function, the option bytes or the calibration; and eight downs "
+                  "and eight ups from the top give that byte what the unit logged (2026-12-10): 01 02 03 04 05 16 27, nothing, "
+                  "26 25 24 23 22 11 00, nothing" % n_runs,
+                  not wrong and walk == [1, 2, 3, 4, 5, 0x16, 0x27, 0x27, 0x26, 0x25, 0x24, 0x23, 0x22, 0x11, 0x00, 0x00],
+                  str(wrong[:3]) + str(walk))
+
+            # the panels of the display's mode (0), the cursors (1), the measurements (2), the persistence (6), the mathematics (7)
+            wrong, n_runs, set_by_ok = [], 0, {}
+            for panel, rows in ((0, range(2)), (1, range(2)), (2, range(2)), (6, range(4)), (7, range(9))):
+                for row in rows:
+                    for first in (0, 2):
+                        for opened in (0, 1):
+                            for code in sorted(panel_keys(1, panel | first << 4, row)):
+                                changed, where, bad = at_menu(1, panel | first << 4, row, code, opened)
+                                n_runs += 1
+                                if code == K_MENU:
+                                    want = (where[0] == 2 and set(changed) <= {0x355, 0xF68, 0xF69, 0xF6A, 0xF6B} if opened
+                                            else where == (9, 0, panel | first << 4, 0) and set(changed) <= {0xF69, 0xF6B})
+                                elif code in (K_DOWN, K_RIGHT_KEY):
+                                    want = set(changed) <= {0xF6B} and where[:3] == (9, 1, panel | first << 4) and stays(where)
+                                else:
+                                    set_by_ok.setdefault((panel, row), set()).add(tuple(sorted(changed.items())))
+                                    want = stays(where) and where[3] == row and where[1] == (2 if panel == 2 else 1)
+                                if bad or not want:
+                                    wrong.append((panel, row, first, opened, code, changed, where, bad))
+            cursors = {(row, start): at_menu(1, 1, row, K_OK, 0, ((0x23A, start),))[0] for row, start in ((0, 0), (0, 1), (1, 0), (1, 2))}
+            back = {(panel, row): at_menu(1, panel, row, K_OK, 0, ((off, row),))[0]
+                    for panel, off, rows in ((6, 0x3C, range(1, 4)), (7, 0x35, range(1, 9))) for row in rows}
+            display = [at_menu(1, 0, row, K_OK, 0, ((0x34, start),))[0] for row in (0, 1) for start in (0, 1)]
+            check("menu: stock's own handlers inside the panels of the display's mode, the cursors, the measurements, the persistence "
+                  "and the mathematics, for every key the image takes on each row, come to from the list and by a key (%d runs): "
+                  "MENU goes back to the list, or closes the panel that a key put up; down and right change the cursor's byte "
+                  "alone and leave it on a row the image knows; the blue key changes ms[0x34] alone in the display's mode (0 to 1 "
+                  "and 1 to 0, on either row, as on the unit), ms[0x23A] and the cursors' own bytes after it in the cursors (to 1 "
+                  "on row 0 and to 2 on row 1, and back to 0 from each, as on the unit), the level alone, to 2, in the "
+                  "measurements, ms[0x3C] alone in the persistence (the row's number, and 0 when it is that already) and "
+                  "ms[0x35] alone in the mathematics (the place's number, 1 to 8, and 0 when it is that already); none reaches "
+                  "the save, the flash routine, the power function, the option bytes or the calibration" % n_runs,
+                  not wrong and all(set_by_ok[0, row] == {((0x34, 1),)} for row in (0, 1)) and display == [{0x34: 1}, {0x34: 0}] * 2
+                  and all(set(c) <= set(range(0x23A, 0x260)) for c in cursors.values())
+                  and [c.get(0x23A) for c in cursors.values()] == [1, 0, 2, 0]
+                  and all(set_by_ok[2, row] == {((0xF69, 2),)} for row in (0, 1))
+                  and all(set_by_ok[6, row] == {((0x3C, row),)} for row in (1, 2, 3)) and (6, 0) not in set_by_ok
+                  and all(set_by_ok[7, row] == {((0x35, row),)} for row in range(1, 9)) and (7, 0) not in set_by_ok
+                  and all(changed == {0x3C if panel == 6 else 0x35: 0} for (panel, row), changed in back.items()),
+                  str(wrong[:3]) + str({key: sorted(v)[:2] for key, v in set_by_ok.items() if key[0] != 1}) + str(cursors)[:300] + str(back))
+
+            # the grid of the measurements: twelve cells for each of the two channels
+            wrong, n_runs = [], 0
+            for channel in (0, 1):
+                for cell in range(12):
+                    for opened in (0, 1):
+                        for mask in (0x0000, 0x0105, 0x0FFF):
+                            at = 0x4C + 2 * channel
+                            for code in sorted(panel_keys(2, 2, cell << 4 | channel)):
+                                if code != K_OK and mask:
+                                    continue
+                                changed, where, bad = at_menu(2, 2, cell << 4 | channel, code, opened, ((at, mask & 0xFF), (at + 1, mask >> 8)))
+                                n_runs += 1
+                                if code == K_MENU:
+                                    want = where[0] == 2 if opened else where == (9, 1, 2, channel) and set(changed) <= {0xF69, 0xF6B}
+                                elif code == K_DOWN:
+                                    want = set(changed) <= {0xF6B} and where == (9, 2, 2, (cell + (cell % 4 != 3)) << 4 | channel)
+                                elif code == K_RIGHT_KEY:
+                                    want = set(changed) <= {0xF6B} and where == (9, 2, 2, (cell + (4 if cell < 8 else 0)) << 4 | channel)
+                                else:
+                                    new = mask ^ (1 << cell)
+                                    want = (where == (9, 2, 2, cell << 4 | channel)
+                                            and changed == {at + (cell >> 3): (new >> 8 if cell >> 3 else new & 0xFF)})
+                                if bad or not want or (code != K_MENU and not stays(where)):
+                                    wrong.append((channel, cell, opened, hex(mask), code, changed, where, bad))
+            check("menu: stock's own handlers on the grid of the measurements, for the four keys the image takes on each of the twelve "
+                  "cells of each channel (%d runs): the blue key changes one bit of the channel's two bytes, the cell's number "
+                  "(ms[0x4C] and ms[0x4D] for CH1, ms[0x4E] and ms[0x4F] for CH2: on the unit bits 0, 4 and 5 of CH1 and bit 0 "
+                  "of CH2), from a mask with none on, with some and with the twelve; down is the next cell and stops at the foot of "
+                  "each of the three columns, right is four on and stops in the last column, and neither changes anything else; "
+                  "MENU goes back to the panel, or closes it when a key had put it up; none reaches the save, the flash routine, "
+                  "the power function, the option bytes or the calibration" % n_runs, not wrong, str(wrong[:3]))
+
+            # the ways in, and PRM in the multimeter
+            ways = {}
+            for code in (K_MENU, K_PRM, K_CH1, K_CH2, K_TRIGGER):
+                for stale in ((0, 0, 0, 0), (2, 0x27, 0xC1, 0), (1, 0x16, 3, 1)):
+                    steps, bad = stock_run(2, SCOPE_ON + tuple(zip((0xF69, 0xF6A, 0xF6B, 0x355), stale)), (code,))
+                    after = steps[0][1]
+                    ways[code, stale] = (after[0xF68], after[0xF69], after[0xF6A], after[0xF6B], after[0x355], bad,
+                                         set(steps[0][0]) <= {0x355, 0xF68, 0xF69, 0xF6A, 0xF6B})
+            relative = {}
+            for position, measured, unit in ((1, 1, 1), (3, 5, 2)):
+                steps, bad = stock_run(1, ((0xF2D, position), (0xF2E, measured), (0xF36, 1), (0xF38, unit), (0xF3D, 0)), (K_PRM, K_PRM))
+                relative[position, measured] = ([sorted(changed) for changed, _ in steps], [after[0xF3D] for _, after in steps],
+                                                [after[0xF2E] for _, after in steps], [after[0xF68] for _, after in steps], bad)
+            check("menu: from the oscilloscope, whatever the menu's bytes were left at, MENU puts up the list on its entry 0 and PRM, "
+                  "CH1, CH2 and TRIGGER their panels (2, 3, 4 and 5), each with the cursor's byte at 0 and the mode at 9, changing "
+                  "nothing else outside the trace; PRM marks its panel as put up by a key, as the other three do, and MENU leaves "
+                  "that mark as it was. In the multimeter, in DC volts and in resistance, PRM puts the reference on (ms[0xF3D] 1) "
+                  "and again takes it off, changing besides only the unit's byte and the three boxes, and not the function",
+                  all(ways[K_MENU, stale] == (9, 0, 0, 0, stale[3], False, True) for stale in ((0, 0, 0, 0), (2, 0x27, 0xC1, 0), (1, 0x16, 3, 1)))
+                  and all(ways[code, stale] == (9, 1, panel, 0, 1, False, True) for code, panel in ((K_PRM, 2), (K_CH1, 3), (K_CH2, 4), (K_TRIGGER, 5))
+                          for stale in ((0, 0, 0, 0), (2, 0x27, 0xC1, 0), (1, 0x16, 3, 1)))
+                  and all(set(first) <= {0xF38, 0xF3D} | set(range(0xF48, 0xF54)) and second == [0xF3D] and (on, fn, mode, bad) ==
+                          ([1, 0], [measured, measured], [1, 1], False)
+                          for (position, measured), ((first, second), on, fn, mode, bad) in relative.items()),
+                  str(ways) + str(relative))
 
         # -- the host tool
         class KeyTransport(EmuTransport):
@@ -3802,7 +4137,21 @@ def main() -> int:
         rcs = [rc for rc, _ in said.values()]
         text = {key: words for key, (_, words) in said.items()}
         print(text[0, "ch1"] + text[2, "down"] + text[6, ""], end="")
-        if key_panels:
+        if key_menu:
+            check("fnlink press, the second list in an image with the third: `press ch1` in the oscilloscope is sent and the tool says "
+                  "CH1's panel is up, on the row of the channel; `ok` goes there, and after `down`, on the probe's row, too, by name "
+                  "and by code; `ch2` is refused with a panel up; `press` alone names the panel and its four keys; `menu` closes "
+                  "it; in the trigger's panel `ok` goes on its second row; and `press output` in the generator sends the blue key held",
+                  rcs == [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0] and scope_codes == [3, 15, 12, 15, 15, 10, 6, 12, 15, 10] and scope_mode == 2
+                  and "panel        CH1's, the cursor on row 0 (the channel on or off)" in text[0, "ch1"]
+                  and "mode         9 (" in text[0, "ch1"]
+                  and "panel        CH1's, the cursor on row 1 (the probe's factor)\n" in text[2, "down"]
+                  and "keys         menu, up, down, ok\n" in text[6, ""] and "panel        CH1's, the cursor on row 1" in text[6, ""]
+                  and "mode         2 (oscilloscope), from 9" in text[7, "menu"]
+                  and "panel        the trigger's, the cursor on row 1 (its edge)" in text[9, "down"]
+                  and rc_out == 0 and kb.codes() == [23] and "result       sent by the instrument's key scan" in said_out,
+                  str(rcs) + str(scope_codes) + "".join(text.values()) + said_out)
+        elif key_panels:
             check("fnlink press, the second list: `press ch1` in the oscilloscope is sent and the tool says CH1's panel is up, on the row of "
                   "the channel; `ok` goes there; after `down`, on the probe's row, the tool refuses `ok` with nothing sent and the image "
                   "refuses its code; `ch2` is refused with a panel up; `press` alone names the panel and its keys; `menu` closes it; in "
@@ -4139,6 +4488,125 @@ def main() -> int:
               v_deaf[0] == 2 and v_deaf[2] == [K_MOVE] and v_deaf[3] == (16, 6, 6, 0x00)
               and "after `move` (key 1 of this command) the instrument is not with up and down acting on CH2" in v_deaf[1]
               and not any(r[4].reached for r in every if r[3]), str(v_deaf[:4]))
+
+        # -- the third list with the tool, stock's own handler run for every key: the menu, PRM's panel and its grid, and
+        # the three settings of a channel's panel by their names
+        def session(steps, **state):
+            """fnlink run once for each of `steps` on one oscilloscope."""
+            kb = Keyboard(image, 2)
+            tr = ScopeKeysTransport(kb, **state)
+            out = []
+            for words in steps:
+                kb.scan(40)
+                out.append(io_all(lambda: fnlink.main(words.split(), transport=tr)))
+            return out, kb.codes(), tr
+
+        real_sleep, fnlink.time.sleep = fnlink.time.sleep, lambda s: slept.append(s)
+        try:
+            m_out, m_codes, m_tr = session(["press menu", "press"] + ["press down"] * 6 + ["press ok", "press ok", "press --code 15",
+                                           "press down", "press ok", "press right", "press menu", "press menu"])
+            g_out, g_codes, g_tr = session(["press prm", "press ok", "press right", "press down", "press ok", "press up", "press menu"])
+            p_x10 = scoped(["probe", "ch1", "x10"])
+            p_x1 = scoped(["probe", "CH1", "X1"], probes=(1, 0))
+            c_dc = scoped(["coupling", "ch2", "dc"])
+            f_on = scoped(["fft", "1", "on"])
+            r_show = [scoped(words.split()) for words in ("probe ch2", "coupling ch1", "fft ch2")]
+            r_same = scoped(["probe", "ch1", "x1"])
+            r_mode = scoped(["fft", "ch1", "on"], mode=3)
+            r_deaf = scoped(["probe", "ch1", "x10"], deaf=(K_OK,))
+            r_alone = (scoped(["coupling", "ch1", "dc"], on=2), scoped(["coupling", "ch2", "dc"], on=2))
+            r_stays = scoped(["press", "ch1"], on=2)[4]
+            r_stays.kb.scan(40)
+            r_down = io_all(lambda: fnlink.main(["press", "down"], transport=r_stays))
+            kb = Keyboard(image, 1)
+            kb.e.w8(METER_POSITION, 1), kb.e.w8(METER_MEASURED, 1)
+            tr = KeyTransport(kb)
+            prm_said = []
+            for measured, words in ((1, "press"), (1, "press prm"), (2, "press prm"), (2, "press --code 7")):
+                kb.e.w8(METER_MEASURED, measured)
+                kb.scan(40)
+                prm_said.append(io_all(lambda: fnlink.main(words.split(), transport=tr)))
+            prm_codes = kb.codes()
+        finally:
+            fnlink.time.sleep = real_sleep
+        m_rc, m_text = [rc for rc, _ in m_out], [said for _, said in m_out]
+        g_rc, g_text = [rc for rc, _ in g_out], [said for _, said in g_out]
+        base12 = bytes(r_show[0][4].h.mu.mem_read(STATE_BASE, 12))         # the two channels' settings with no key sent
+        mask_before = struct.unpack("<H", bytes(stock_handlers()[0].mu.mem_read(STATE_BASE + 0x4C, 2)))[0]
+        if key_menu:
+            print(m_text[0] + m_text[8] + g_text[1] + p_x10[1] + c_dc[1], end="")
+            check("fnlink press, the third list: `press menu` in the oscilloscope puts up the menu's list and the tool says which "
+                  "entry the cursor is on; `press` alone lists menu, up, down and ok; six downs are the persistence; `ok` goes "
+                  "into its panel, where on row 0 the tool refuses `ok` with nothing sent and the image its code; after `down`, "
+                  "`ok` sets ms[0x3C] to 1; `right` is refused there; `menu` goes back to the list and `menu` again to the "
+                  "oscilloscope",
+                  m_rc == [0] * 9 + [2, 1, 0, 0, 2, 0, 0] and m_codes == [K_MENU] + [K_DOWN] * 6 + [K_OK, K_DOWN, K_OK, K_MENU, K_MENU]
+                  and "mode         9 (" in m_text[0] and "menu         the oscilloscope's list, the cursor on entry 0 (the display's mode)" in m_text[0]
+                  and "keys         menu, up, down, ok\n" in m_text[1]
+                  and "the cursor on entry 6 (the persistence)" in m_text[7]
+                  and "panel        of the persistence (entry 6 of the menu), the cursor's byte 0x00" in m_text[8]
+                  and "refused: not a key the image's list has" in m_text[10]
+                  and "the cursor's byte 0x01" in m_text[12] and m_tr.h.r8(STATE_BASE + 0x3C) == 1
+                  and "menu         the oscilloscope's list, the cursor on entry 6" in m_text[14]
+                  and "mode         2 (oscilloscope), from 9" in m_text[15] and m_tr.h.r8(STATE_BASE + 0xF68) == 2 and not m_tr.reached,
+                  str(m_rc) + str(m_codes) + "".join(m_text))
+            check("fnlink press, the third list: `press prm` puts up the panel of the measurements, `ok` its grid, on cell 0 of CH1; "
+                  "`right` and `down` are cell 5, where `ok` changes bit 5 of CH1's mask and nothing else of it; `up` is refused "
+                  "there; and `menu` closes it all from the grid, the panel having been put up by its key (as on the unit)",
+                  g_rc == [0, 0, 0, 0, 0, 2, 0] and g_codes == [K_PRM, K_OK, K_RIGHT, K_DOWN, K_OK, K_MENU]
+                  and "panel        of the measurements (entry 2 of the menu), the cursor's byte 0x00" in g_text[0]
+                  and "panel        the grid of the measurements, of CH1, the cursor on cell 0 of 12" in g_text[1]
+                  and "the cursor on cell 5 of 12" in g_text[3]
+                  and struct.unpack("<H", bytes(g_tr.h.mu.mem_read(STATE_BASE + 0x4C, 2)))[0] == mask_before ^ 0x20
+                  and "mode         2 (oscilloscope), from 9" in g_text[6]
+                  and g_tr.h.r8(STATE_BASE + 0xF68) == 2 and not g_tr.reached, str(g_rc) + str(g_codes) + "".join(g_text))
+            check("fnlink probe, coupling and fft, with stock's own handler run for every key ordered: `probe ch1 x10` orders CH1, "
+                  "down, the blue key and MENU, and stock's byte of the probe is 1, back in the oscilloscope; `probe ch1 x1` from "
+                  "X10 the same keys, and it is 0; `coupling ch2 dc` orders CH2, down twice, the blue key and MENU, and CH2's "
+                  "coupling is 1; `fft 1 on` three downs, and CH1's FFT is 1; nothing else of the two channels' twelve bytes changes",
+                  p_x10[0] == 0 and p_x10[2] == [K_CH1, K_DOWN, K_OK, K_MENU] and "probe        CH1 X1, to be X10" in p_x10[1]
+                  and "keys         4 of the instrument's own: ch1 down ok menu" in p_x10[1] and "probe        CH1 X10\n" in p_x10[1]
+                  and p_x10[4].h.r8(STATE_BASE + 6) == 1 and p_x10[4].h.r8(STATE_BASE + 0xF68) == 2
+                  and p_x1[0] == 0 and p_x1[2] == [K_CH1, K_DOWN, K_OK, K_MENU] and p_x1[4].h.r8(STATE_BASE + 6) == 0
+                  and c_dc[0] == 0 and c_dc[2] == [K_CH2, K_DOWN, K_DOWN, K_OK, K_MENU] and "coupling     CH2 AC, to be DC" in c_dc[1]
+                  and "coupling     CH2 DC\n" in c_dc[1] and c_dc[4].h.r8(STATE_BASE + 1) == 1
+                  and f_on[0] == 0 and f_on[2] == [K_CH1] + [K_DOWN] * 3 + [K_OK, K_MENU] and "fft          CH1 on\n" in f_on[1]
+                  and f_on[4].h.r8(STATE_BASE + 10) == 1
+                  and all(bytes(r[4].h.mu.mem_read(STATE_BASE, 12)) == base12[:at] + b"\x01" + base12[at + 1:]
+                          for r, at in ((p_x10, 6), (c_dc, 1), (f_on, 10)))
+                  and not any(r[4].reached for r in (p_x10, p_x1, c_dc, f_on)),
+                  str([(r[0], r[2], bytes(r[4].h.mu.mem_read(STATE_BASE, 12)).hex()) for r in (p_x10, p_x1, c_dc, f_on)]) + p_x10[1] + f_on[1])
+            check("fnlink probe, coupling and fft: alone each shows the setting and sends nothing; asked for what it is, nothing; in "
+                  "the generator it is refused with nothing sent; with the blue key not doing what it does (its handler not run) "
+                  "the tool stops after it, says that the setting has not changed and that a panel is up, and how to close it; "
+                  "with CH2 alone on, `coupling ch2 dc` goes and `coupling ch1 dc` is refused with nothing sent, because in the "
+                  "panel of a channel that is off stock's down does not leave the first row (`press ch1`, `press down`: row 0)",
+                  all(r[0] == 0 and r[2] == [] for r in r_show) and "probe        CH2 X1\n" in r_show[0][1]
+                  and "coupling     CH1 AC\n" in r_show[1][1] and "fft          CH2 off\n" in r_show[2][1]
+                  and r_same[0] == 0 and r_same[2] == [] and "none: it is that already" in r_same[1]
+                  and r_mode[0] == 2 and r_mode[2] == [] and "Nothing was sent" in r_mode[1]
+                  and r_deaf[0] == 2 and r_deaf[2] == [K_CH1, K_DOWN, K_OK]
+                  and "after `ok` (key 3 of this command) the instrument is not with the probe's factor of CH1 changed" in r_deaf[1]
+                  and "A panel is up: `press menu` closes it" in r_deaf[1]
+                  and r_alone[0][0] == 2 and r_alone[0][2] == [] and "CH1 is off" in r_alone[0][1]
+                  and r_alone[1][0] == 0 and r_alone[1][2] == [K_CH2, K_DOWN, K_DOWN, K_OK, K_MENU] and r_alone[1][4].h.r8(STATE_BASE + 1) == 1
+                  and r_down[0] == 0 and r_stays.kb.codes() == [K_CH1, K_DOWN] and "panel        CH1's, the cursor on row 0" in r_down[1],
+                  str([(r[0], r[2]) for r in (*r_show, r_same, r_mode, r_deaf, *r_alone)]) + r_deaf[1] + r_alone[0][1] + r_down[1])
+            check("fnlink press, PRM in the multimeter: in DC volts `press` alone lists it and `press prm` is sent; in AC volts the "
+                  "tool refuses it with nothing sent, and the image refuses its code",
+                  [rc for rc, _ in prm_said] == [0, 0, 2, 1] and prm_codes == [K_PRM]
+                  and "keys         auto, move, left, right, ok, scope, generator, prm\n" in prm_said[0][1]
+                  and "result       sent by the instrument's key scan" in prm_said[1][1]
+                  and "refused: not a key the image's list has" in prm_said[3][1], str(prm_codes) + "".join(said for _, said in prm_said))
+        else:
+            check("fnlink, an image without the third list: `press menu` and `press prm` in the oscilloscope, `probe ch1 x10`, "
+                  "`coupling ch2 dc`, `fft 1 on` and `press prm` in the multimeter are refused by the tool, or by the image, and "
+                  "no key is sent for any; alone, the three still show the setting",
+                  m_rc[0] == 2 and g_rc[0] == 2 and K_MENU not in m_codes and K_PRM not in g_codes
+                  and all(r[0] == 2 and r[2] == [] and "--key-menu" in r[1] for r in (p_x10, c_dc, f_on))
+                  and all(r[0] == 0 and r[2] == [] for r in r_show) and "probe        CH2 X1\n" in r_show[0][1]
+                  and [rc for rc, _ in prm_said][1:] == [2, 2, 1] and prm_codes == [],
+                  str((m_rc, g_rc, m_codes, g_codes, [(r[0], r[2]) for r in (p_x10, c_dc, f_on)], prm_codes)))
 
         # -- the generator: the waveform and the duty
         def built(waveform, duty, tenths=30):

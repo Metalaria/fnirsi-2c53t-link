@@ -12,7 +12,7 @@ and is a condition nothing tests: this script then exits with 1.
     python3 test/test_key_mutants.py --stock APP_2C53T_V1.2.0_251015.bin [--jobs 2] [name ...]
 
 It needs what the builder and test_link_emu.py need (arm-none-eabi-gcc, unicorn), builds
-and runs once per mutant, and takes about forty minutes on two cores.
+and runs once per mutant, and takes about an hour on two cores.
 
 GATE_MUTANTS are the same for --calibration-twice and --boxes-reset: built with --key-orders
 and those two, after the code as it is built the same way. A window of the calibration's
@@ -21,8 +21,18 @@ tests run are 10 ticks apart. The last five are for the first long press forgott
 restart: not forgotten, forgotten one tick short or one tick long, at every tick, or only
 in the link's modes.
 
+The last eight of MUTANTS are for an order and the multimeter's looks at a restart: the boot
+never said young to the scan, said so one tick short or one long, at every tick or only in
+the link's modes, the scan not taking what it was told, and the order or the looks left
+standing.
+
 MORE_MUTANTS are for --key-panels and --calibration-window: built with --key-orders, the two
 above, the second list and a window of 5 s, after the code as it is built that way.
+
+MENU_MUTANTS are for --key-menu: built with all of that, --meter-stack and the third list,
+after the code as it is built that way. A key more or a key less on the menu's list, in a
+panel or on the grid of the measurements, a row or a cell more, PRM in a function of the
+multimeter it is not for.
 
 Changes that are not in the list because no test can tell them from the code as it is:
   - taking `physical != 0u` out of the scan's wait: a key in the scan has already put the
@@ -49,8 +59,8 @@ REPO = Path(__file__).resolve().parent.parent
 # (what is wrong, the text as it is, the text of the mutant, the file)
 MUTANTS = [
     ('gap: never',
-     'if ((uint32_t)(now - S->volts_tick) > VOLTS_GAP_TICKS) {',
-     'if (0) {', 'link.c'),
+     'if (boot != 0u || (uint32_t)(now - S->volts_tick) > VOLTS_GAP_TICKS) {',
+     'if (boot != 0u) {', 'link.c'),
     ('gap: 101 ticks',
      '#define VOLTS_GAP_TICKS      100u',
      '#define VOLTS_GAP_TICKS      101u', 'link.c'),
@@ -214,11 +224,11 @@ MUTANTS = [
      '    default:\n        return 0u;\n    }\n}\n\n/* What the multimeter',
      '    default:\n        return KEY_BIT(KEY_MENU);\n    }\n}\n\n/* What the multimeter', 'link.c'),
     ('scan: no magic asked',
-     '    uint32_t code, queue, reason;\n\n    if (S->magic != LINK_MAGIC) {',
-     '    uint32_t code, queue, reason;\n\n    if (0) {', 'link.c'),
+     '    uint32_t code, queue, reason, boot;\n\n    if (S->magic != LINK_MAGIC) {',
+     '    uint32_t code, queue, reason, boot;\n\n    if (0) {', 'link.c'),
     ('scan: complement not checked',
-     'if (((code ^ S->key_check) & 0xFFu) != 0xFFu || UDEV_CLASS',
-     'if (UDEV_CLASS', 'link.c'),
+     'if (boot != 0u || ((code ^ S->key_check) & 0xFFu) != 0xFFu || UDEV_CLASS',
+     'if (boot != 0u || UDEV_CLASS', 'link.c'),
     ('scan: any bus',
      ' || UDEV_CLASS != (uint32_t)link_class_table) {\n        reason = KEY_EXPIRED;',
      ') {\n        reason = KEY_EXPIRED;', 'link.c'),
@@ -250,8 +260,8 @@ MUTANTS = [
      '    S->key_check = 0u;                              /* a new order only once the code is 0   */\n    S->key_code = 0u;',
      '    S->key_check = 0u;                              /* a new order only once the code is 0   */', 'link.c'),
     ('scan: the look runs only with an order',
-     '    volts_watch();\n    if (physical != 0u || KEY_BITMAP != 0u) {',
-     '    if (S->key_code != 0u) {\n        volts_watch();\n    }\n    if (physical != 0u || KEY_BITMAP != 0u) {', 'link.c'),
+     '    volts_watch(boot);\n    if (physical != 0u || KEY_BITMAP != 0u) {',
+     '    if (S->key_code != 0u) {\n        volts_watch(boot);\n    }\n    if (physical != 0u || KEY_BITMAP != 0u) {', 'link.c'),
     ('request: no word asked',
      '        if (addr != KEY_WORD) {',
      '        if (0) {', 'link.c'),
@@ -341,18 +351,46 @@ GATE_MUTANTS = [
 
 # And for --key-panels and --calibration-window, built with every option of the keys and a window of 5 s.
 # The first long press must not wait across a restart (link_tick).
-FORGET = '    if (X_TICK_COUNT < LINK_BOOT_HOLDOFF) {\n        S->cal_mode = 0u;\n'
+# It is forgotten inside the `if` that says a boot is young to the scan (YOUNG, below): these change the
+# forgetting alone.
+FORGET = '        S->cal_mode = 0u;\n#endif\n    }\n#endif\n\n    if (!link_mode(mode)) {'
+AFTER = '#endif\n    }\n#ifdef LINK_CAL_TWICE\n    %s\n#endif\n#endif\n\n    if (!link_mode(mode)) {'
 GATE_MUTANTS += [
     ('gate, calibration: a restart forgets nothing',
-     FORGET, '    if (X_TICK_COUNT < LINK_BOOT_HOLDOFF) {\n', 'link.c'),
+     FORGET, FORGET.replace('        S->cal_mode = 0u;\n', ''), 'link.c'),
     ('gate, calibration: forgotten under 2999 ticks',
-     FORGET, FORGET.replace('LINK_BOOT_HOLDOFF', 'LINK_BOOT_HOLDOFF - 1u'), 'link.c'),
+     FORGET, FORGET.replace('        S->cal_mode = 0u;', '        if (X_TICK_COUNT < LINK_BOOT_HOLDOFF - 1u) { S->cal_mode = 0u; }'), 'link.c'),
     ('gate, calibration: forgotten at 3000 ticks too',
-     FORGET, FORGET.replace(' < ', ' <= '), 'link.c'),
+     FORGET, AFTER % 'if (X_TICK_COUNT <= LINK_BOOT_HOLDOFF) { S->cal_mode = 0u; }', 'link.c'),
     ('gate, calibration: forgotten at every tick',
-     FORGET, FORGET.replace('X_TICK_COUNT < LINK_BOOT_HOLDOFF', '1'), 'link.c'),
+     FORGET, AFTER % 'S->cal_mode = 0u;', 'link.c'),
     ("gate, calibration: forgotten only in the link's modes",
-     FORGET, FORGET.replace('LINK_BOOT_HOLDOFF)', 'LINK_BOOT_HOLDOFF && link_mode(mode))'), 'link.c'),
+     FORGET, FORGET.replace('        S->cal_mode = 0u;', '        if (link_mode(mode)) { S->cal_mode = 0u; }'), 'link.c'),
+]
+
+# An order and the multimeter's two looks must not outlive a restart: link_tick says that a boot is young and
+# the first scan to find it said forgets them. With --key-orders alone, as MUTANTS.
+YOUNG = '    if (X_TICK_COUNT < LINK_BOOT_HOLDOFF) {\n        S->key_boot = 1u;\n'
+MUTANTS += [
+    ('restart: the boot is never said young',
+     YOUNG, '    if (X_TICK_COUNT < LINK_BOOT_HOLDOFF) {\n', 'link.c'),
+    ('restart: young under 2999 ticks',
+     YOUNG, YOUNG.replace('LINK_BOOT_HOLDOFF', 'LINK_BOOT_HOLDOFF - 1u'), 'link.c'),
+    ('restart: young at 3000 ticks too',
+     YOUNG, YOUNG.replace(' < ', ' <= '), 'link.c'),
+    ('restart: young at every tick',
+     YOUNG, YOUNG.replace('X_TICK_COUNT < LINK_BOOT_HOLDOFF', '1'), 'link.c'),
+    ("restart: young only in the link's modes",
+     YOUNG, YOUNG.replace('LINK_BOOT_HOLDOFF)', 'LINK_BOOT_HOLDOFF && link_mode(mode))'), 'link.c'),
+    ('restart: the scan leaves the boot young',
+     '    boot = S->key_boot;\n    S->key_boot = 0u;\n',
+     '    boot = S->key_boot;\n', 'link.c'),
+    ('restart: the order outlives it',
+     'if (boot != 0u || ((code ^ S->key_check) & 0xFFu) != 0xFFu || UDEV_CLASS',
+     'if (((code ^ S->key_check) & 0xFFu) != 0xFFu || UDEV_CLASS', 'link.c'),
+    ('restart: the looks outlive it',
+     'if (boot != 0u || (uint32_t)(now - S->volts_tick) > VOLTS_GAP_TICKS) {',
+     'if ((void)boot, (uint32_t)(now - S->volts_tick) > VOLTS_GAP_TICKS) {', 'link.c'),
 ]
 
 MORE = GATE + ("--calibration-window", "5", "--key-panels")
@@ -384,8 +422,8 @@ MORE_MUTANTS = [
      '             | KEY_BIT(KEY_CH1) | KEY_BIT(KEY_CH2) | KEY_BIT(KEY_TRIGGER)\n',
      '             | KEY_BIT(KEY_CH1) | KEY_BIT(KEY_CH2) | KEY_BIT(KEY_TRIGGER) | KEY_BIT(7u)\n', 'link.c'),
     ('panels: CH1 in the multimeter',
-     '             | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR);\n',
-     '             | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR) | KEY_BIT(KEY_CH1);\n', 'link.c'),
+     '             | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR)\n#ifdef LINK_KEY_MENU\n',
+     '             | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR) | KEY_BIT(KEY_CH1)\n#ifdef LINK_KEY_MENU\n', 'link.c'),
     ('panels: no key for the output',
      '             | KEY_BIT(KEY_OK_HELD)\n', '\n', 'link.c'),
     ('window: 3 s whatever was asked',
@@ -394,6 +432,74 @@ MORE_MUTANTS = [
      '#define LINK_FEATURE2_WINDOW ((uint32_t)LINK_CAL_WINDOW << 4)', '#define LINK_FEATURE2_WINDOW 0u', 'link.c'),
     ('panels: not said in INFO',
      '#define LINK_FEATURE2_PANELS 0x04u ', '#define LINK_FEATURE2_PANELS 0u ', 'link.c'),
+]
+
+
+# And for --key-menu, built with every option of the keys, a window of 5 s and --meter-stack.
+MENU = MORE + ("--meter-stack", "--key-menu")
+LIST_ROW = ('            if (level == 0u && panel <= PANEL_MATHEMATICS) {\n'
+            '                return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_OK);')
+CHANNEL_ROW = 'return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | (row <= PANEL_CHANNEL_ROWS ? KEY_BIT(KEY_OK) : 0u);'
+TRIGGER_ROW = ('                if (panel == PANEL_TRIGGER) {\n'
+               '                    return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_OK);')
+MATHS_ROW = 'return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_RIGHT) | (row != 0u ? KEY_BIT(KEY_OK) : 0u);'
+PERSISTENCE_ROW = 'return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_DOWN) | (row != 0u ? KEY_BIT(KEY_OK) : 0u);'
+TWO_ROWS = ('                if ((panel == PANEL_DISPLAY || panel == PANEL_CURSORS || panel == PANEL_MEASURE) && row <= 1u) {\n'
+            '                    return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_OK);')
+GRID_IF = 'if (level == 2u && panel == PANEL_MEASURE && (row & 0x0Fu) <= 1u && (row >> 4) < PANEL_GRID_CELLS) {'
+GRID_ROW = GRID_IF + '\n                return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_RIGHT) | KEY_BIT(KEY_OK);'
+PRM_DC = '(METER_POSITION == METER_ENTRY_VOLTAGE && METER_MEASURED == METER_DC_VOLTS)'
+PRM_OHM = '\n                 || (METER_POSITION == METER_ENTRY_RESISTANCE && METER_MEASURED == METER_RESISTANCE)'
+MENU_MUTANTS = [
+    ('menu: not said in INFO',
+     '#define LINK_FEATURE2_MENU   0x08u ', '#define LINK_FEATURE2_MENU   0u ', 'link.c'),
+    ('menu: no MENU in the oscilloscope',
+     '             | KEY_BIT(KEY_MENU) | KEY_BIT(KEY_PRM)\n', '             | KEY_BIT(KEY_PRM)\n', 'link.c'),
+    ('menu: no PRM in the oscilloscope',
+     '             | KEY_BIT(KEY_MENU) | KEY_BIT(KEY_PRM)\n', '             | KEY_BIT(KEY_MENU)\n', 'link.c'),
+    ('menu: PRM with the menu or a panel up',
+     '            return KEY_BIT(KEY_MENU);\n        }\n#elif defined(LINK_KEY_PANELS)',
+     '            return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_PRM);\n        }\n#elif defined(LINK_KEY_PANELS)', 'link.c'),
+    ('menu: PRM in every function of the multimeter', PRM_DC, '1', 'link.c'),
+    ('menu: PRM in AC volts too', PRM_DC, PRM_DC.replace('METER_MEASURED == METER_DC_VOLTS', 'METER_MEASURED <= 2u'), 'link.c'),
+    ('menu: PRM in the voltage entry whatever is measured', PRM_DC, '(METER_POSITION == METER_ENTRY_VOLTAGE)', 'link.c'),
+    ('menu: PRM in DC volts of any entry', PRM_DC, '(METER_MEASURED == METER_DC_VOLTS)', 'link.c'),
+    ('menu: PRM not in resistance', PRM_OHM, '', 'link.c'),
+    ('menu: PRM in the resistance entry whatever is measured', PRM_OHM, PRM_OHM.replace(' && METER_MEASURED == METER_RESISTANCE', ''), 'link.c'),
+    ('menu: the panel by the whole byte',
+     'uint32_t panel = PANEL_WHICH & 0x0Fu;', 'uint32_t panel = PANEL_WHICH;', 'link.c'),
+    ('menu: the list at an entry it has not',
+     'if (level == 0u && panel <= PANEL_MATHEMATICS) {', 'if (level == 0u) {', 'link.c'),
+    ('menu: the list without up', LIST_ROW, LIST_ROW.replace(' | KEY_BIT(KEY_UP)', ''), 'link.c'),
+    ('menu: the list without the blue key', LIST_ROW, LIST_ROW.replace(' | KEY_BIT(KEY_OK)', ''), 'link.c'),
+    ('menu: the list with right', LIST_ROW, LIST_ROW.replace('KEY_BIT(KEY_OK)', 'KEY_BIT(KEY_OK) | KEY_BIT(KEY_RIGHT)'), 'link.c'),
+    ('menu: the rules of a panel at any level but the list',
+     '            if (level == 1u) {\n                if (panel == PANEL_CH1 || panel == PANEL_CH2) {',
+     '            if (level != 0u) {\n                if (panel == PANEL_CH1 || panel == PANEL_CH2) {', 'link.c'),
+    ("menu: the blue key on a channel's first row alone", CHANNEL_ROW, CHANNEL_ROW.replace('row <= PANEL_CHANNEL_ROWS', 'row == 0u'), 'link.c'),
+    ("menu: the blue key on a fifth row of a channel's", CHANNEL_ROW, CHANNEL_ROW.replace('row <= PANEL_CHANNEL_ROWS', 'row <= PANEL_CHANNEL_ROWS + 1u'), 'link.c'),
+    ("menu: a channel's panel without up", CHANNEL_ROW, CHANNEL_ROW.replace(' | KEY_BIT(KEY_UP)', ''), 'link.c'),
+    ("menu: the trigger's panel without the blue key", TRIGGER_ROW, TRIGGER_ROW.replace(' | KEY_BIT(KEY_OK)', ''), 'link.c'),
+    ('menu: the mathematics at a ninth place',
+     '#define PANEL_MATHEMATICS_PLACES 8u ', '#define PANEL_MATHEMATICS_PLACES 9u ', 'link.c'),
+    ('menu: the mathematics, the blue key at place 0', MATHS_ROW, MATHS_ROW.replace('(row != 0u ? KEY_BIT(KEY_OK) : 0u)', 'KEY_BIT(KEY_OK)'), 'link.c'),
+    ('menu: the mathematics without right', MATHS_ROW, MATHS_ROW.replace(' | KEY_BIT(KEY_RIGHT)', ''), 'link.c'),
+    ('menu: the mathematics with up', MATHS_ROW, MATHS_ROW.replace('KEY_BIT(KEY_DOWN)', 'KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_UP)'), 'link.c'),
+    ('menu: the persistence on a fifth row',
+     '#define PANEL_PERSISTENCE_ROWS 3u ', '#define PANEL_PERSISTENCE_ROWS 4u ', 'link.c'),
+    ('menu: the persistence, the blue key on row 0',
+     PERSISTENCE_ROW, PERSISTENCE_ROW.replace('(row != 0u ? KEY_BIT(KEY_OK) : 0u)', 'KEY_BIT(KEY_OK)'), 'link.c'),
+    ('menu: the persistence with right', PERSISTENCE_ROW, PERSISTENCE_ROW.replace('KEY_BIT(KEY_DOWN)', 'KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_RIGHT)'), 'link.c'),
+    ('menu: the panels of two rows on a third', TWO_ROWS, TWO_ROWS.replace('row <= 1u', 'row <= 2u'), 'link.c'),
+    ('menu: the cursors not taken', TWO_ROWS, TWO_ROWS.replace(' || panel == PANEL_CURSORS', ''), 'link.c'),
+    ('menu: the panels of two rows with up', TWO_ROWS, TWO_ROWS.replace('KEY_BIT(KEY_DOWN)', 'KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_UP)'), 'link.c'),
+    ('menu: the panels of two rows without the blue key', TWO_ROWS, TWO_ROWS.replace(' | KEY_BIT(KEY_OK)', ''), 'link.c'),
+    ('grid: at level 2 of any panel', GRID_IF, GRID_IF.replace(' && panel == PANEL_MEASURE', ''), 'link.c'),
+    ('grid: on a row that is no channel', GRID_IF, GRID_IF.replace(' && (row & 0x0Fu) <= 1u', ''), 'link.c'),
+    ('grid: a thirteenth cell', '#define PANEL_GRID_CELLS     12u ', '#define PANEL_GRID_CELLS     13u ', 'link.c'),
+    ('grid: with up', GRID_ROW, GRID_ROW.replace('KEY_BIT(KEY_DOWN)', 'KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_UP)'), 'link.c'),
+    ('grid: without right', GRID_ROW, GRID_ROW.replace(' | KEY_BIT(KEY_RIGHT)', ''), 'link.c'),
+    ('grid: without the blue key', GRID_ROW, GRID_ROW.replace(' | KEY_BIT(KEY_OK)', ''), 'link.c'),
 ]
 
 
@@ -454,9 +560,9 @@ def main() -> int:
     ap.add_argument("names", nargs="*", help="only these")
     args = ap.parse_args()
     if args.list:
-        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS))
+        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS))
         return 0
-    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS}]
+    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS}]
     if unknown:
         ap.error("no such mutant: %s" % ", ".join(unknown))
     # the code as it is goes first: it has to pass, or a "killed" would mean nothing
@@ -467,6 +573,9 @@ def main() -> int:
     more = [m + MORE for m in MORE_MUTANTS if not args.names or m[0] in args.names]
     if more:
         todo += [("the code as it is, with the second list and a window of 5 s", None, None, "link.c") + MORE] + more
+    menu = [m + MENU for m in MENU_MUTANTS if not args.names or m[0] in args.names]
+    if menu:
+        todo += [("the code as it is, with the third list too", None, None, "link.c") + MENU] + menu
     stock = args.stock.resolve()
     counts = {}
     with tempfile.TemporaryDirectory() as tmp:

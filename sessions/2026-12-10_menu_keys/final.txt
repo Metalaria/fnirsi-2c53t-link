@@ -1,0 +1,2 @@
+scope        RUN, 2ms/div, CH1 200mV/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010104069c9c00000000000000000000000000000302000100000000b0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)

@@ -633,5 +633,77 @@ check("... with the leads in the air the look in DC volts was made and the one i
       and sum(line.startswith("error: the duty is the square's and the sawtooth's") and line.endswith("Nothing was sent") for line in NAMED) == 1
       and "rc=2" in NAMED and not any(line.startswith("busy ") for line in NAMED), str(ends))
 
+# ---- the oscilloscope's menu and the rest of its panels by hand on the unit, 2026-12-10: what the eight logs have,
+# and every key of them a key the third list takes where it was pressed
+MENU_KEYS = ROOT / "sessions" / "2026-12-10_menu_keys"
+GUIDE_WORDS = {"MENU": "menu", "PRM": "prm", "CH2": "ch2", "abajo": "down", "arriba": "up", "derecha": "right", "azul": "ok"}
+
+
+def keys_log(name: str) -> tuple:
+    """A log of `keys --guide`: (how many keys its header says, [(the key's name, stock's four bytes ms[0xF68..0xF6B]
+    when it was pressed, {(block, offset): (before, after)} of what changed until the next key)])."""
+    said, ui, presses = None, None, []
+    for line in (MENU_KEYS / (name + ".txt")).read_text().splitlines():
+        if line.startswith("20001058"):
+            ui = list(bytes.fromhex(line.split()[2])[8:12])
+        m = re.match(r"\s+(\d+) keys, one every", line)
+        if m:
+            said = int(m.group(1))
+        m = re.match(r"\s*[0-9.]+ s  (press|ui|scope\+?|cursors)\s+(.*)", line)
+        if m is None:
+            continue
+        if m.group(1) == "press":
+            presses.append((GUIDE_WORDS[m.group(2).strip()], tuple(ui), {}))
+            continue
+        for at, before, after in re.findall(r"\[(0x[0-9A-Fa-f]+|\d+)\] ([0-9a-f]{2})>([0-9a-f]{2})", m.group(2)):
+            offset = int(at, 0)
+            presses[-1][2].setdefault((m.group(1), offset), (int(before, 16), int(after, 16)))
+            presses[-1][2][m.group(1), offset] = (presses[-1][2][m.group(1), offset][0], int(after, 16))
+            if m.group(1) == "ui":
+                ui[offset - 0xF68] = int(after, 16)
+    return said, presses
+
+
+MENU_LOGS = {name: keys_log(name) for name in ("menu_list", "display_mode", "cursors", "measurements_ch1", "measurements_ch2",
+                                               "persistence", "mathematics", "ch2_rows")}
+THIRD = fnlink.FEATURE2_PANELS | fnlink.FEATURE2_MENU
+taken = [(name, key, at) for name, (_, presses) in MENU_LOGS.items() for key, at, _ in presses
+         if key not in fnlink.key_names(at[0], THIRD, bytes(8) + bytes(at) + bytes(4))]
+counts = {name: (said, len(presses)) for name, (said, presses) in MENU_LOGS.items()}
+check("the menu by hand on the unit: the eight logs have the keys their headers say, 96 in all, and each is a key the third "
+      "list takes in the mode, at the level, in the panel and on the row it was pressed",
+      all(a == b for a, b in counts.values()) and sum(b for _, b in counts.values()) == 96 and not taken, "%s %s" % (counts, taken))
+walk = [changed["ui", 0xF6A][1] if ("ui", 0xF6A) in changed else None for key, _, changed in MENU_LOGS["menu_list"][1] if key in ("down", "up")]
+check("... the list: eight downs take the entry's byte through 01 02 03 04 05 16 27 and the eighth changes nothing; seven ups "
+      "through 26 25 24 23 22 11 00; MENU puts the menu up, and closes it from the list",
+      walk == [1, 2, 3, 4, 5, 0x16, 0x27, None, 0x26, 0x25, 0x24, 0x23, 0x22, 0x11, 0x00]
+      and MENU_LOGS["menu_list"][1][0][2] == {("ui", 0xF68): (2, 9)} and MENU_LOGS["menu_list"][1][-1][2] == {("ui", 0xF68): (9, 2)},
+      str(walk))
+
+
+def blue(name: str, block: str, offset: int) -> list:
+    """(the cursor's byte when the blue key was pressed, the byte before, after) for each blue key of a log that changed it."""
+    return [(at[3],) + changed[block, offset] for key, at, changed in MENU_LOGS[name][1] if key == "ok" and (block, offset) in changed]
+
+
+settings = {"display": blue("display_mode", "scope", 52), "cursors": blue("cursors", "cursors", 0x23A),
+            "persistence": blue("persistence", "scope+", 60), "mathematics": blue("mathematics", "scope", 53),
+            "probe": blue("ch2_rows", "scope", 7), "coupling": blue("ch2_rows", "scope", 1), "fft": blue("ch2_rows", "scope", 11)}
+check("... the blue key inside the panels: the display's mode between 0 and 1 on either row; the cursors to 1 on row 0 and to 2 "
+      "on row 1, and back to 0 from each; the persistence to the number of each of rows 1, 2 and 3 and back to 0; the "
+      "mathematics to 1 on its place 1 and to 5 on its place 5, and back to 0; CH2's probe, coupling and FFT on its rows 1, 2 and 3",
+      settings == {"display": [(0, 0, 1), (0, 1, 0), (1, 0, 1), (1, 1, 0)], "cursors": [(0, 0, 1), (0, 1, 0), (1, 0, 2), (1, 2, 0)],
+                   "persistence": [(1, 0, 1), (1, 1, 0), (2, 0, 2), (2, 2, 0), (3, 0, 3), (3, 3, 0)],
+                   "mathematics": [(1, 0, 1), (1, 1, 0), (5, 0, 5), (5, 5, 0)],
+                   "probe": [(1, 0, 1), (1, 1, 0)], "coupling": [(2, 1, 0), (2, 0, 1)], "fft": [(3, 0, 1), (3, 1, 0)]}, str(settings))
+cells = [(name, at[3] >> 4, at[3] & 0x0F, before ^ after) for name, offset in (("measurements_ch1", 76), ("measurements_ch2", 78))
+         for key, at, changed in MENU_LOGS[name][1] if key == "ok" and at[1] == 2 for before, after in [changed["scope+", offset]]]
+check("... the grid of the measurements: each blue key there changed one bit of the channel's byte, the number of the cell the "
+      "cursor was on: cells 0, 4 and 5 of CH1 and cell 0 of CH2, twice each; and MENU closed it all from the grid, PRM having "
+      "put the panel up",
+      cells == [("measurements_ch1", c, 0, 1 << c) for c in (0, 0, 4, 4, 5, 5)] + [("measurements_ch2", 0, 1, 1)] * 2
+      and all(MENU_LOGS[name][1][-1][0] == "menu" and MENU_LOGS[name][1][-1][2]["ui", 0xF68] == (9, 2)
+              for name in ("measurements_ch1", "measurements_ch2")), str(cells))
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
