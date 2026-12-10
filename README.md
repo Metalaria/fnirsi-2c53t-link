@@ -825,7 +825,7 @@ checks fail.
 (the eight functions of the multimeter's key cycle on known inputs, and the instrument's own
 generator on the scope)
 and compares them with what the instrument showed. `test/test_bu86x.py`,
-`test/test_response.py`, `test/test_pairs.py`, `test/test_steps.py`, `test/test_sweep.py`,
+`test/test_response.py`, `test/test_frequency.py`, `test/test_pairs.py`, `test/test_steps.py`, `test/test_sweep.py`,
 `test/test_inputs.py`, `test/test_curve.py`, `test/test_junction.py`, `test/test_current_check.py`
 and `test/test_records.py` are of the same kind, for the second
 multimeter's packets and its logs beside the 2C53T's, for `response` and its captures,
@@ -904,6 +904,7 @@ python fnlink.py scope captures/                 # one file per record: 56 state
                                                  # The reports are read in a thread of their own: hidapi keeps only 30 unread and a pair of records is 40
 python fnlink.py levels captures/                # how wide each level of the records is, from a slow smooth ramp on the channels (no device)
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
+python fnlink.py frequency captures/              # each channel's frequency counted on the samples, finer than the one on the screen (no device)
 python fnlink.py curve captures/ --ohms 995.9    # current against voltage of a part behind a resistor, from both channels (no device)
 python fnlink.py junction part.txt --ohms 995.9  # the same from a `sweep dc` log with a second meter on the part, and the junction that fits (no device)
 python fnlink.py current-check                   # before measuring a current: the meter's own readings say whether it is safe to

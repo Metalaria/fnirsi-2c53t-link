@@ -138,6 +138,18 @@ Two readings more that day, of stock alone; the logs are in
 The 104 Hz for 100 Hz of 2026-11-25 is this: twelve samples for a period of twelve and a
 half. It is how fine the figure can be at that time base and not a miscount.
 
+`fnlink.py frequency FOLDER` (from 2026-12-10) gives a finer one from the records that
+`scope` saved: it places each rising crossing of the record's middle level between its two
+samples and counts the periods from the first crossing to the last. A record with fewer
+than two periods gives none, and neither does one whose periods differ by more than
+20 %. No records were kept of the six frequencies of the table above. On records that
+were: 5000.3 Hz on CH1 of the charge pump of 2026-12-09 (the generator at 5 kHz, 2 µs a
+sample, where one sample in a period is 50 Hz), and 100.04 Hz and 100.01 Hz on the two
+channels of the LED's curve of 2026-12-01 (the generator at 100 Hz, 80 µs a sample, where
+one sample is 0.8 Hz). The generator's own frequency was not measured with another
+instrument in those two sessions. `test/test_frequency.py` has those figures, and sines
+built at 96 to 120 Hz and 0.8 ms a sample, each read within 0.05 Hz.
+
 ## `--calibration-twice` and `--boxes-reset` on the unit
 
 The image before with those two options (`0954d4fa...c341`, 758816 bytes, as in

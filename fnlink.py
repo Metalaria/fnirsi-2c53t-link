@@ -1203,6 +1203,70 @@ def levels_between(pairs, tables=None) -> tuple:
     return math.sqrt(sum((y - my - slope * (x - mx)) ** 2 for x, y in zip(xs, ys)) / len(xs)), len(xs)
 
 
+# A crossing counts once the samples have been this part of the record's span under the middle level: a
+# sample or two of noise around the level make no second crossing.
+FREQUENCY_BAND = 0.1
+# Under this many levels from the lowest sample to the highest a record is taken to hold no signal.
+FREQUENCY_SPAN_MIN = 8
+# A record whose periods differ by more than this part of their mean is not one frequency: it is not counted.
+FREQUENCY_SPREAD_MAX = 0.2
+
+
+def record_frequency(levels, sample_period: float):
+    """The frequency of a record from its own samples: (hertz, whole periods counted, how far the longest
+    period is from the shortest as a part of their mean), or None with fewer than three rising crossings of
+    the middle level, two periods. Each crossing is placed between its two samples by a straight line, and
+    the periods are counted from the first crossing to the last, so the answer is not held to a period of
+    whole samples as the one stock shows is (1250 / n Hz at 20 ms per division, 2026-12-04)."""
+    low, high = min(levels), max(levels)
+    if high - low < FREQUENCY_SPAN_MIN:
+        return None
+    middle, under = (low + high) / 2.0, (low + high) / 2.0 - FREQUENCY_BAND * (high - low)
+    armed, crossings = False, []
+    for i in range(1, len(levels)):
+        a, b = levels[i - 1], levels[i]
+        if a < under:
+            armed = True
+        if armed and a < middle <= b:
+            crossings.append(i - 1 + (middle - a) / (b - a))
+            armed = False
+    if len(crossings) < 3:
+        return None
+    each = [b - a for a, b in zip(crossings, crossings[1:])]
+    mean = (crossings[-1] - crossings[0]) / len(each)
+    return 1.0 / (mean * sample_period), len(each), (max(each) - min(each)) / mean
+
+
+def cmd_frequency(args) -> int:
+    """The frequency of each channel from records saved by `scope`, counted on the samples."""
+    names = sorted((n for n in Path(args.folder).glob("scope_*_ch?_t*") if n.suffix in (".bin", ".hex")),
+                   key=lambda n: (int(n.stem.rsplit("_t", 1)[1]), n.name))
+    records = [read_scope_record(n) for n in names]
+    if not records:
+        raise LinkError("no records saved by `scope` in %s" % args.folder)
+    period = records[0]["settings"]["sample_period"]
+    print("records      %d in %s, %s a sample, %s each" % (len(records), args.folder, _eng(period, "s"),
+                                                         _eng(period * len(records[0]["levels"]), "s")))
+    found = 0
+    for ch in (0, 1):
+        all_ = [record_frequency(r["levels"], r["settings"]["sample_period"]) for r in records if r["channel"] == ch]
+        if not all_:
+            continue
+        got = [f for f in all_ if f is not None and f[2] <= FREQUENCY_SPREAD_MAX]
+        uneven = sum(1 for f in all_ if f is not None and f[2] > FREQUENCY_SPREAD_MAX)
+        if not got:
+            print("CH%d          no frequency: of its %d records, %d have periods that differ by more than %d %% and %d have "
+                  "no two whole periods" % (ch + 1, len(all_), uneven, round(100 * FREQUENCY_SPREAD_MAX), len(all_) - uneven))
+            continue
+        found += 1
+        hz = [f[0] for f in got]
+        mean = sum(hz) / len(hz)
+        print("CH%d          %.5g Hz: the mean of %d records of %d, from %.5g to %.5g Hz, %d to %d periods in each"
+              % (ch + 1, mean, len(hz), len(all_), min(hz), max(hz), min(f[1] for f in got), max(f[1] for f in got)))
+        print("             one sample more or less in a period is %.3g Hz there" % (mean * mean * period))
+    return 0 if found else 1
+
+
 def cmd_levels(args) -> int:
     """How wide each level of the records is: `scope` records of a slow, smooth ramp on the channels."""
     names = sorted((n for n in Path(args.folder).glob("scope_*_ch?_t*") if n.suffix in (".bin", ".hex")),
@@ -4408,6 +4472,10 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("folder", type=Path, help="records of a triangle of a few hertz after a resistor and a capacitor, on one channel or both")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: channel, level, samples, width, how far its centre is from an even scale")
     p.set_defaults(fn=cmd_levels, offline=True)
+    p = sub.add_parser("frequency", help="the frequency of each channel counted on the samples of records saved by `scope`, "
+                                         "not held to a period of whole samples as the one on the screen is (no device needed)")
+    p.add_argument("folder", help="the folder `scope` wrote its records to")
+    p.set_defaults(fn=cmd_frequency, offline=True)
     p = sub.add_parser("steps", help="the levels of a log of `meter` taken while the source steps, the 2C53T against the second meter at each (no device needed)")
     p.add_argument("log", type=Path, metavar="LOG")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: seconds, unit, both meters' means in SI")

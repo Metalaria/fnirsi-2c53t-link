@@ -11,7 +11,10 @@ The circuit asked for, on a breadboard, by the parts' markings (none measured th
 - a ceramic capacitor marked 104 from row 6 to row 12;
 - an aluminium electrolytic capacitor marked 100 µF from row 9 (its positive lead) to ground;
 - a second electrolytic capacitor from row 15 (its positive lead) to ground; its value was
-  not noted;
+  not noted that day. A photograph of the board that the owner sent on 2026-12-10, which
+  is not kept here, shows two electrolytic capacitors: the one nearer the board's mark of
+  row 20 is marked 100 µF, 25 V, 85 °C; of the other, by the mark of row 10, only part of
+  the voltage can be read;
 - the generator's black clip on ground.
 
 So row 6 is the generator's square after the resistor, row 9 a rectifier's rail, row 12 the
