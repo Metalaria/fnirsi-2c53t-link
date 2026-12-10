@@ -291,6 +291,14 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #else
 #define LINK_FEATURE2_PANELS 0u
 #endif
+#ifdef LINK_KEY_MENU
+#ifndef LINK_KEY_PANELS
+#error "LINK_KEY_MENU is more of the second list of keys: build with LINK_KEY_PANELS"
+#endif
+#define LINK_FEATURE2_MENU   0x08u                         /* ... bit 3: the third list of keys    */
+#else
+#define LINK_FEATURE2_MENU   0u
+#endif
 /* The window of LINK_CAL_TWICE in seconds, 3 unless the builder says otherwise. INFO has it in
  * the high nibble of byte 47 when it is not 3, so that an image built before it was a choice
  * reads as it did. */
@@ -305,7 +313,7 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #else
 #define LINK_FEATURE2_WINDOW 0u
 #endif
-#define LINK_FEATURES2       (LINK_FEATURE2_CAL | LINK_FEATURE2_BOXES | LINK_FEATURE2_PANELS | LINK_FEATURE2_WINDOW)
+#define LINK_FEATURES2       (LINK_FEATURE2_CAL | LINK_FEATURE2_BOXES | LINK_FEATURE2_PANELS | LINK_FEATURE2_MENU | LINK_FEATURE2_WINDOW)
 #define KEY_SAVE             9u
 #define KEY_AUTO_HELD        16u
 #define CAL_TWICE_TICKS      (1000u * LINK_CAL_WINDOW)     /* the second long press, within 3 s    */
@@ -362,18 +370,36 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #define KEY_TRIGGER          6u
 #define KEY_CH2              8u
 #define KEY_OK_HELD          23u                           /* the blue key held                */
-#define PANEL_LEVEL          STOCK_STATE(0xF69u)           /* 1 inside a panel of the oscilloscope */
-#define PANEL_WHICH          STOCK_STATE(0xF6Au)           /* 3 CH1's, 4 CH2's, 5 the trigger's */
+#define KEY_PRM              7u                            /* the third list (LINK_KEY_MENU)   */
+#define PANEL_LEVEL          STOCK_STATE(0xF69u)           /* 0 on the list of the oscilloscope's
+                                                              menu, 1 inside a panel, 2 on the
+                                                              grid of the measurements         */
+#define PANEL_WHICH          STOCK_STATE(0xF6Au)           /* the low four bits: the entry of the
+                                                              menu the cursor is on, and inside a
+                                                              panel which one it is; the high
+                                                              four, the first entry drawn      */
 #define PANEL_ROW            STOCK_STATE(0xF6Bu)           /* the row the cursor is on, from 0 */
+#define PANEL_DISPLAY        0u                            /* the menu's eight entries          */
+#define PANEL_CURSORS        1u
+#define PANEL_MEASURE        2u                            /* PRM's too                        */
 #define PANEL_CH1            3u
 #define PANEL_CH2            4u
 #define PANEL_TRIGGER        5u
+#define PANEL_PERSISTENCE    6u
+#define PANEL_MATHEMATICS    7u
+#define PANEL_CHANNEL_ROWS   3u                            /* a channel's last row: its FFT      */
+#define PANEL_PERSISTENCE_ROWS 3u                          /* rows 1 to 3 are its three settings */
+#define PANEL_MATHEMATICS_PLACES 8u                        /* state[0xF6B] 1 to 8: two columns   */
+#define PANEL_GRID_CELLS     12u                           /* the high four bits of state[0xF6B] */
 #define KEY_QUIET_SCANS      30u                           /* scans with no key before an order
                                                               goes: 300 ms                     */
 #define KEY_TTL_TICKS        1000u                         /* an order not sent by then is dropped */
 #define KEY_VOLTS_BITS       0x3F800000u                   /* 1.0f                             */
 #define METER_ENTRY_VOLTAGE  1u                            /* entries of the multimeter's menu */
+#define METER_ENTRY_RESISTANCE 3u
 #define METER_ENTRY_TEMPERATURE 5u
+#define METER_DC_VOLTS       1u                            /* what METER_MEASURED says         */
+#define METER_RESISTANCE     5u
 #define METER_LAST_ENTRY     7u
 #define VOLTS_NOW_SCANS      20u                           /* 200 ms under 1 V: quiet now      */
 #define VOLTS_LOOK_SCANS     150u                          /* 1.5 s under 1 V ...              */
@@ -490,7 +516,8 @@ typedef struct {
     uint8_t  key_seq;
     uint8_t  key_last;              /* the code of the order key_seq                            */
     uint8_t  key_quiet;             /* scans since a key was down or one was sent, up to 255    */
-    uint16_t key_rsvd;
+    volatile uint8_t key_boot;      /* set by link_tick while a boot is young, taken by the scan */
+    uint8_t  key_rsvd;
     uint32_t key_tick;              /* xTickCount when the order was stored                     */
     uint32_t n_keys;                /* orders handed to the scan since the state was set up     */
     /* What the multimeter's screen has said of a voltage, kept by the scan (volts_watch). */
@@ -804,18 +831,58 @@ static uint32_t generator_timer(uint32_t hertz, uint32_t *divider, uint32_t *per
  *     (state[0xE58]).
  * The keys that open a panel are not taken while one is up: they would change the panel
  * and leave the cursor on the row it was on. PRM's panel and the oscilloscope's own menu,
- * which are mode 9 too, keep MENU alone. */
+ * which are mode 9 too, keep MENU alone.
+ *
+ * LINK_KEY_MENU adds a third list, the rest of the oscilloscope's menu, each key of it
+ * pressed on the unit in the same way (2026-12-04 for CH1's rows, 2026-12-10 for the rest)
+ * and its handler run in emulation; no key in a place where it was not pressed:
+ *   - in the oscilloscope MENU, which puts up the list of the menu's eight entries (mode 9,
+ *     state[0xF69] 0), and PRM, which puts up the panel of the measurements (state[0xF6A]
+ *     2);
+ *   - on the list, up, down and the blue key, which goes into the entry the cursor is on
+ *     (the low four bits of state[0xF6A]);
+ *   - inside a channel's panel, the blue key on its four rows: the probe's factor, the
+ *     coupling and the FFT too. A host that sets the probe's factor has to know what it has
+ *     done: stock's volts, and the link's, are the tip's times that factor;
+ *   - inside the panels of the display's mode and the cursors, down and the blue key on
+ *     their two rows; in the one of the persistence, down, and the blue key on rows 1 to 3;
+ *     in the one of the mathematics, down and right, and the blue key on its places 1 to 8;
+ *     in the one of the measurements, down and the blue key on its two rows, which goes to
+ *     the grid (state[0xF69] 2), and there down, right and the blue key on its twelve cells;
+ *   - in the multimeter PRM, the reading relative to the one it had (state[0xF3D]), in DC
+ *     volts and in resistance, where it was pressed (2026-12-04), and in no other function:
+ *     in AC volts stock's handler also writes the function's byte (emulation), which the
+ *     unit has not been seen to do. The looks are not made on a relative reading
+ *     (volts_watch), so with the reference on nothing leaves the voltage entry.
+ * Not every place was pressed: of the mathematics' eight, 1 and 5; of the grid's twelve
+ * cells, 0, 4 and 5 for CH1 and 0 for CH2. The rest are the same handler with another
+ * number, run in emulation place by place (test/test_link_emu.py).
+ * Stock's handlers go by the low four bits of state[0xF6A] inside a panel (emulation; the
+ * unit entered the persistence with 0x16 there and the mathematics with 0x27), and so does
+ * this. MENU from a panel that the list led to goes back to the list, and from one that a
+ * key put up closes it (state[0x355]); it is taken in both. Stock's own keys leave the
+ * cursor inside the rows named above (it puts state[0xF6B] to 0 on the way into the menu,
+ * into a panel by its key and back to the list); with the cursor anywhere else, as a
+ * handler would take a number that is not a setting from it, nothing but MENU goes. */
 #define KEY_BIT(code)        (1u << (code))
 static uint32_t key_list(uint32_t mode) {
     switch (mode) {
     case MODE_METER:
         return KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_LEFT) | KEY_BIT(KEY_RIGHT) | KEY_BIT(KEY_OK)
-             | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR);
+             | KEY_BIT(KEY_TO_SCOPE) | KEY_BIT(KEY_TO_GENERATOR)
+#ifdef LINK_KEY_MENU
+             | (((METER_POSITION == METER_ENTRY_VOLTAGE && METER_MEASURED == METER_DC_VOLTS)
+                 || (METER_POSITION == METER_ENTRY_RESISTANCE && METER_MEASURED == METER_RESISTANCE)) ? KEY_BIT(KEY_PRM) : 0u)
+#endif
+             ;
     case MODE_SCOPE:
         return KEY_BIT(KEY_AUTO) | KEY_BIT(KEY_MOVE) | KEY_BIT(KEY_SELECT) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN)
              | KEY_BIT(KEY_LEFT) | KEY_BIT(KEY_RIGHT) | KEY_BIT(KEY_OK) | KEY_BIT(KEY_TO_METER) | KEY_BIT(KEY_TO_GENERATOR)
 #ifdef LINK_KEY_PANELS
              | KEY_BIT(KEY_CH1) | KEY_BIT(KEY_CH2) | KEY_BIT(KEY_TRIGGER)
+#endif
+#ifdef LINK_KEY_MENU
+             | KEY_BIT(KEY_MENU) | KEY_BIT(KEY_PRM)
 #endif
              ;
     case MODE_GENERATOR:
@@ -826,7 +893,37 @@ static uint32_t key_list(uint32_t mode) {
 #endif
              ;
     case MODE_SCOPE_PANEL:
-#ifdef LINK_KEY_PANELS
+#ifdef LINK_KEY_MENU
+        {
+            uint32_t level = PANEL_LEVEL;
+            uint32_t panel = PANEL_WHICH & 0x0Fu;
+            uint32_t row = PANEL_ROW;
+            if (level == 0u && panel <= PANEL_MATHEMATICS) {
+                return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_OK);
+            }
+            if (level == 1u) {
+                if (panel == PANEL_CH1 || panel == PANEL_CH2) {
+                    return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | (row <= PANEL_CHANNEL_ROWS ? KEY_BIT(KEY_OK) : 0u);
+                }
+                if (panel == PANEL_TRIGGER) {
+                    return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_OK);
+                }
+                if (panel == PANEL_MATHEMATICS && row <= PANEL_MATHEMATICS_PLACES) {
+                    return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_RIGHT) | (row != 0u ? KEY_BIT(KEY_OK) : 0u);
+                }
+                if (panel == PANEL_PERSISTENCE && row <= PANEL_PERSISTENCE_ROWS) {
+                    return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_DOWN) | (row != 0u ? KEY_BIT(KEY_OK) : 0u);
+                }
+                if ((panel == PANEL_DISPLAY || panel == PANEL_CURSORS || panel == PANEL_MEASURE) && row <= 1u) {
+                    return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_OK);
+                }
+            }
+            if (level == 2u && panel == PANEL_MEASURE && (row & 0x0Fu) <= 1u && (row >> 4) < PANEL_GRID_CELLS) {
+                return KEY_BIT(KEY_MENU) | KEY_BIT(KEY_DOWN) | KEY_BIT(KEY_RIGHT) | KEY_BIT(KEY_OK);
+            }
+            return KEY_BIT(KEY_MENU);
+        }
+#elif defined(LINK_KEY_PANELS)
         if (PANEL_LEVEL == 1u) {
             uint32_t which = PANEL_WHICH;
             if (which == PANEL_TRIGGER) {
@@ -875,14 +972,15 @@ static uint32_t key_list(uint32_t mode) {
  *
  * Everything here is counted in scans, so the scans have to be coming: one that is more than
  * VOLTS_GAP_TICKS after the one before (or before it: the block of RAM outlives a reset, and
- * the tick count starts again) finds nothing kept. */
-static void volts_watch(void) {
+ * the tick count starts again) finds nothing kept. Nor does the first scan of a boot
+ * (`boot`, from link_key_scan), whatever the two tick counts are. */
+static void volts_watch(uint32_t boot) {
     uint32_t measured = METER_MEASURED;
     uint32_t frames = S->volts_frames;
     uint32_t fresh = (frames - S->volts_seen) & 0xFFu;
     uint32_t now = X_TICK_COUNT;
 
-    if ((uint32_t)(now - S->volts_tick) > VOLTS_GAP_TICKS) {
+    if (boot != 0u || (uint32_t)(now - S->volts_tick) > VOLTS_GAP_TICKS) {
         S->volts_dc = 0u;
         S->volts_ac = 0u;
         S->volts_fn = 0u;
@@ -1010,6 +1108,7 @@ static uint32_t key_refusal(uint32_t code) {
  *   - the link's state is the link's (the magic), the order's code and its complement agree,
  *     and the bus is the link's: a block of RAM left over from before a reset sends nothing;
  *   - key_refusal() has nothing against it now. What it refuses ends the order at once;
+ *   - it is of this boot (below);
  *   - it is not older than KEY_TTL_TICKS. One that is, is dropped (KEY_EXPIRED, or
  *     KEY_VOLTAGE if a voltage was what it waited for): an order acts within a second or
  *     never;
@@ -1074,12 +1173,23 @@ uint32_t link_key_gate(uint32_t code) {
 #endif
 
 uint32_t link_key_scan(uint32_t physical) {
-    uint32_t code, queue, reason;
+    uint32_t code, queue, reason, boot;
 
     if (S->magic != LINK_MAGIC) {
         return physical;
     }
-    volts_watch();
+    /* A restart. The state can be the one of the boot before (state_check) and the tick count
+     * has started again, so an order and the two looks, which are ended by comparing ticks,
+     * would stand if this boot's first scan came at a tick count at or just past the one
+     * they were stored at. link_tick, which sees every tick of a boot from the first, says
+     * that the boot is young; the first scan to find it said forgets what the scans keep:
+     * the looks with the run they came from, and an order, which ends as expired. No order
+     * can have come in this boot by then: the link does not take the bus before the same
+     * LINK_BOOT_HOLDOFF is over. (It is so too for those ticks after the count wraps, every
+     * 49.7 days: an order given in them expires.) */
+    boot = S->key_boot;
+    S->key_boot = 0u;
+    volts_watch(boot);
     if (physical != 0u || KEY_BITMAP != 0u) {
         S->key_quiet = 0u;
     } else if (S->key_quiet < 0xFFu) {
@@ -1089,7 +1199,7 @@ uint32_t link_key_scan(uint32_t physical) {
     if (code == 0u) {
         return physical;
     }
-    if (((code ^ S->key_check) & 0xFFu) != 0xFFu || UDEV_CLASS != (uint32_t)link_class_table) {
+    if (boot != 0u || ((code ^ S->key_check) & 0xFFu) != 0xFFu || UDEV_CLASS != (uint32_t)link_class_table) {
         reason = KEY_EXPIRED;
     } else {
         reason = key_refusal(code);
@@ -1887,14 +1997,21 @@ void link_tick(void) {
 
     state_check();
 
-#ifdef LINK_CAL_TWICE
-    /* A long press of AUTO waiting for its second must not wait across a restart. With the
-     * state kept and the tick count started again, the first press's tick is a time of the
-     * boot before: one press alone at that same time after power-on would be let through as
-     * a second. So for the first ticks of every boot none is remembered, in any mode. (It is
-     * so too for those ticks after the count wraps, every 49.7 days.) */
+#ifdef LINK_KEYS
+    /* What must not outlive a restart, in any mode: the state can be the one of the boot
+     * before (state_check), and the tick count has started again. For the first ticks of
+     * every boot (and of every wrap of the count, 49.7 days) the scan is told so, and
+     * forgets an order and the multimeter's looks itself: they are the scan's, which counts
+     * them down, and are not written from here. */
     if (X_TICK_COUNT < LINK_BOOT_HOLDOFF) {
+        S->key_boot = 1u;
+#ifdef LINK_CAL_TWICE
+        /* A long press of AUTO waiting for its second must not wait across a restart. With
+         * the first press's tick a time of the boot before, one press alone at that same
+         * time after power-on would be let through as a second. So for these ticks none is
+         * remembered. */
         S->cal_mode = 0u;
+#endif
     }
 #endif
 

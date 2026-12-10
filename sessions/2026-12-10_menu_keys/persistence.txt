@@ -1,0 +1,47 @@
+keys      2026-12-10T10:18:37  persistence
+            the link is asked to stay on the screen of the modes and under a menu or a panel (patch 9)
+20000F50   10  0101000088130000321e
+20001020   56  14000000000000ff0000000004000101010000000000000000000000000000000000c07f0000c07f0000c07f040204010000010000000000
+20001058   16  05640a00010004640200000000000028
+2000044C    1  00
+200000F8   56  010104069c9c00000000000000000000000000000302000100000000b0ff0000000000000000000000000000001001000000ff0000000000
+20000130   24  00000000004e0000000000000030000000000000350f2501
+20000328   48  0505b5ff4b003200ceff00000000c0c00000c040000040419a99993f0000c84300004844abaaa6420202020100000000
+            18 keys, one every 6 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     MENU
+    1.521 s  ui        [0xF68] 02>09   system mode 9 (oscilloscope with a panel or its menu up)
+    6.046 s  press     abajo
+    7.227 s  ui        [0xF6A] 00>01
+   12.017 s  press     abajo
+   12.663 s  ui        [0xF6A] 01>02
+   18.045 s  press     abajo
+   18.951 s  ui        [0xF6A] 02>03
+   24.063 s  press     abajo
+   24.906 s  ui        [0xF6A] 03>04
+   30.024 s  press     abajo
+   31.069 s  ui        [0xF6A] 04>05
+   36.058 s  press     abajo
+   36.903 s  ui        [0xF6A] 05>16
+   42.055 s  press     azul
+   42.831 s  ui        [0xF69] 00>01
+   48.015 s  press     abajo
+   49.060 s  ui        [0xF6B] 00>01
+   54.027 s  press     azul
+   55.341 s  scope+    [60] 00>01
+   60.034 s  press     azul
+   61.009 s  scope+    [60] 01>00
+   66.065 s  press     abajo
+   66.774 s  ui        [0xF6B] 01>02
+   72.007 s  press     azul
+   72.862 s  scope+    [60] 00>02
+   78.041 s  press     azul
+   79.150 s  scope+    [60] 02>00
+   84.049 s  press     abajo
+   84.889 s  ui        [0xF6B] 02>03
+   90.053 s  press     azul
+   91.029 s  scope+    [60] 00>03
+   96.001 s  press     azul
+   97.196 s  scope+    [60] 03>00
+  102.058 s  press     MENU
+  103.106 s  ui        [0xF69] 01>00 [0xF6B] 03>00
+end       108.0 s, 1568 reads of the 7 blocks

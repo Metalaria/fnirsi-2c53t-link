@@ -107,3 +107,64 @@ not what was asked for, and then it was the diode.
 - An order refused as busy and given again.
 
 Those are in `test/test_link_emu.py`, with stock's own handlers run in emulation.
+
+## The oscilloscope's menu and the rest of its panels, by hand
+
+Read-only, the same morning, with the same image and the tool at commit `0eaf14f`:
+`fnlink.py keys --guide ... --step 6` naming a key every six seconds and logging the
+bytes that changed after each. Eight logs, 96 keys, in
+[`sessions/2026-12-10_menu_keys`](../sessions/2026-12-10_menu_keys). Both channels were on.
+The middle column is what stock's handler for the key does in emulation.
+
+| Keys | Stock's handler, in emulation | On the unit |
+|---|---|---|
+| MENU in the oscilloscope | mode 9 with `ms[0xF69]` 0: the list of the menu's eight entries | `ms[0xF68]` 2 to 9, five times |
+| Eight downs and seven ups on the list | the entry in the low four bits of `ms[0xF6A]`, the first entry drawn in the high four; both stop at the ends | `00 01 02 03 04 05 16 27`, the eighth down nothing, `26 25 24 23 22 11 00` |
+| MENU on the list | the menu closed | `ms[0xF68]` 9 to 2 |
+| The blue key on entries 0, 1, 6 and 7 of the list | `ms[0xF69]` 0 to 1 and nothing else | so, with `ms[0xF6A]` `00`, `01`, `16` and `27` |
+| The display's mode (entry 0): the blue key twice on row 0 and twice on row 1 | `ms[0x34]` between 0 and 1, on either row | 0 to 1 and back, on each row |
+| The cursors (entry 1): the blue key twice on row 0 and twice on row 1 | `ms[0x23A]` to 1 on row 0 and to 2 on row 1, with bytes between `ms[0x23E]` and `ms[0x25D]` written, and back to 0 | so. On row 0 `ms[0xF69]` read 2 at the read that showed the change and 1 at the next, 72 ms later |
+| PRM in the oscilloscope | `09 01 02 00` in `ms[0xF68..0xF6B]`, and `ms[0x355]` 1 | `09 01 02 00`, twice (`ms[0x355]` is not in the log's blocks) |
+| The measurements: the blue key on row 0, and after a down on row 1 | `ms[0xF69]` 1 to 2: the grid of that channel | so |
+| The grid, CH1: the blue key twice on a cell, right, twice, down, twice | one bit of `ms[0x4C]`, the cell's number; right adds four to the cell, in the high four bits of `ms[0xF6B]`, and down one | `35` to `34` and back; `ms[0xF6B]` `00` to `40`, `35` to `25` and back; `40` to `50`, `35` to `15` and back |
+| The grid, CH2: the blue key twice | bit 0 of `ms[0x4E]` | `25` to `24` and back |
+| MENU on the grid, the panel put up by PRM | everything closed: mode 2 | `09 02 02 50` to `02 00 00 00`, and from `09 02 02 01` |
+| The persistence (entry 6): the blue key twice on each of rows 1, 2 and 3 | `ms[0x3C]` to the row's number, and to 0 when it is that already | 0 to 1 and back, to 2 and back, to 3 and back |
+| The mathematics (entry 7): the blue key twice on row 1, right, twice | `ms[0x35]` to the place's number and to 0 when it is that; right takes `ms[0xF6B]` from 1 to 5 | 0 to 1 and back; `ms[0xF6B]` 1 to 5; 0 to 5 and back |
+| MENU inside a panel the list led to | back to the list: `ms[0xF69]` 1 to 0 and the row to 0 | so, four times |
+| CH2's panel: the blue key twice on rows 1, 2 and 3 | `ms[7]`, `ms[1]` and `ms[0xB]`, each between 0 and 1, as CH1's `ms[6]`, `ms[0]` and `ms[0xA]` on 2026-12-04 | `ms[7]` 0 to 1 and back, `ms[1]` 1 to 0 and back, `ms[0xB]` 0 to 1 and back |
+
+Not pressed: up and left inside these panels and on the grid; places 2, 3, 4, 6, 7 and 8
+of the mathematics; the other cells of the grid; the first row of the persistence and of
+the mathematics. No screen was photographed, so what each row and each cell is called on
+the screen is not in this session: the names used here are the menu's entries in the
+code's order.
+Between the logs: after each of the four that went in from the list the mode read 9, the
+list still up, and the next log starts in mode 2; CH1's range, `ms[2]`, is 6 in the
+header of the first two logs and 4 from the third on, and `fnlink.py status` after the
+last says 200 mV per division. Nothing was logging in between.
+
+## A third list of keys, and what a restart forgets (code, not on the unit)
+
+From those logs and the ones of 2026-12-04, `--key-menu` adds to the image's list the
+keys that were pressed, where they were pressed (README, "A third list of keys"), and the
+tool has `probe`, `coupling` and `fft`, which order a channel's key, down to the row, the
+blue key and MENU, reading stock's bytes after each. The image on the unit was built
+before the option: none of this has been ordered on it.
+
+In the emulated test stock's own handler is run for every key the image takes: on the
+list at each of its eight entries, in each panel on each row, on each of the grid's
+twelve cells for each channel, from the list and from a key. None reaches stock's save,
+its flash routine, the power function, the option bytes or the calibration; each changes
+the bytes of the table above and no other outside the trace. Three things came out of
+those runs that the list goes by. Stock's handlers tell the panel by the low four bits
+of `ms[0xF6A]`, so the image does too. With the cursor on a row a panel does not have
+the blue key would store that number as the setting (4 or 5 as the persistence, 9 as
+the mathematics); stock's own keys do not leave it there, and the image takes nothing
+but MENU there. And PRM in the multimeter's AC volts also writes the byte of the
+function, 2 to 1, which the unit has not been seen to do: the list has PRM in DC volts
+and in resistance, where it was pressed on 2026-12-04, and in no other function.
+
+The same commit ends at a restart what the key scan keeps, an order still waiting and
+the multimeter's two looks: [results of 2026-12-09](hardware_results_2026-12-09.md#the-links-state-after-a-restart-gone-through),
+where it was left open.

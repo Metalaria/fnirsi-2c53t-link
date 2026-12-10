@@ -1,0 +1,27 @@
+keys      2026-12-10T10:12:34  display_mode
+            the link is asked to stay on the screen of the modes and under a menu or a panel (patch 9)
+20000F50   10  0101000088130000321e
+20001020   56  14000000000000ff0000000004000101010000000000000000000000000000000000c07f0000c07f0000c07f040204010000010000000000
+20001058   16  05640a00010004640200000000000021
+2000044C    1  00
+200000F8   56  010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+20000130   24  0000000000550000000000000010000000000000350f2501
+20000328   48  0602b5ff4b003200ceff0000000000000000000000000000000000000000000000000000000000000000000000000000
+            8 keys, one every 6 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     MENU
+    1.505 s  ui        [0xF68] 02>09   system mode 9 (oscilloscope with a panel or its menu up)
+    6.029 s  press     azul
+    7.764 s  ui        [0xF69] 00>01
+   12.042 s  press     azul
+   13.215 s  scope     [52] 00>01
+   18.061 s  press     azul
+   19.386 s  scope     [52] 01>00
+   24.027 s  press     abajo
+   25.272 s  ui        [0xF6B] 00>01
+   30.001 s  press     azul
+   31.528 s  scope     [52] 00>01
+   36.018 s  press     azul
+   37.207 s  scope     [52] 01>00
+   42.008 s  press     MENU
+   43.203 s  ui        [0xF69] 01>00 [0xF6B] 01>00
+end       48.0 s, 695 reads of the 7 blocks

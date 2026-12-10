@@ -1,0 +1,44 @@
+keys      2026-12-10T10:10:26  menu_list
+            the link is asked to stay on the screen of the modes and under a menu or a panel (patch 9)
+20000F50   10  0101000088130000321e
+20001020   56  14000000000000ff0000000004000101010000000000000000000000000000000000c07f0000c07f0000c07f040204010000010000000000
+20001058   16  05640a00010004640200000000000024
+2000044C    1  00
+200000F8   56  010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+20000130   24  0000000000020000000000000022000000000000350f2501
+20000328   48  0503b5ff4b003200ceff0000000000000000000000000000000000000000000000000000000000000000000000000000
+            17 keys, one every 6 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     MENU
+    1.515 s  ui        [0xF68] 02>09   system mode 9 (oscilloscope with a panel or its menu up)
+    6.007 s  press     abajo
+    7.473 s  ui        [0xF6A] 00>01
+   12.062 s  press     abajo
+   13.107 s  ui        [0xF6A] 01>02
+   18.016 s  press     abajo
+   18.788 s  ui        [0xF6A] 02>03
+   24.069 s  press     abajo
+   25.122 s  ui        [0xF6A] 03>04
+   30.064 s  press     abajo
+   30.975 s  ui        [0xF6A] 04>05
+   36.060 s  press     abajo
+   36.967 s  ui        [0xF6A] 05>16
+   42.001 s  press     abajo
+   43.123 s  ui        [0xF6A] 16>27
+   48.017 s  press     abajo
+   54.044 s  press     arriba
+   55.787 s  ui        [0xF6A] 27>26
+   60.028 s  press     arriba
+   60.795 s  ui        [0xF6A] 26>25
+   66.040 s  press     arriba
+   66.818 s  ui        [0xF6A] 25>24
+   72.005 s  press     arriba
+   73.053 s  ui        [0xF6A] 24>23
+   78.045 s  press     arriba
+   79.169 s  ui        [0xF6A] 23>22
+   84.047 s  press     arriba
+   84.821 s  ui        [0xF6A] 22>11
+   90.056 s  press     arriba
+   91.369 s  ui        [0xF6A] 11>00
+   96.051 s  press     MENU
+   97.387 s  ui        [0xF68] 09>02   system mode 2 (oscilloscope)
+end       102.1 s, 1478 reads of the 7 blocks

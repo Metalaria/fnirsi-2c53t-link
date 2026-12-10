@@ -1,0 +1,23 @@
+keys      2026-12-10T10:17:42  measurements_ch2
+            the link is asked to stay on the screen of the modes and under a menu or a panel (patch 9)
+20000F50   10  0101000088130000321e
+20001020   56  14000000000000ff0000000004000101010000000000000000000000000000000000c07f0000c07f0000c07f040204010000010000000000
+20001058   16  05640a00010004640200000000000027
+2000044C    1  00
+200000F8   56  010104069c9c00000000000000000000000000000302000100000000b0ff0000000000000000000000000000001001000000ff0000000000
+20000130   24  000000000042000000000000002a000000000000350f2501
+20000328   48  0504b5ff4b003200ceff00000000c0c00000c040000040419a99993f0000c84300004844abaaa6420202020100000000
+            6 keys, one every 6 s: press each one once when its line appears; it ends by itself
+    0.000 s  press     PRM
+    1.870 s  ui        [0xF68] 02>09 [0xF69] 00>01 [0xF6A] 00>02   system mode 9 (oscilloscope with a panel or its menu up)
+    6.057 s  press     abajo
+    7.526 s  ui        [0xF6B] 00>01
+   12.035 s  press     azul
+   13.287 s  ui        [0xF69] 01>02
+   18.029 s  press     azul
+   19.142 s  scope+    [78] 25>24
+   24.033 s  press     azul
+   25.088 s  scope+    [78] 24>25
+   30.019 s  press     MENU
+   31.114 s  ui        [0xF68] 09>02 [0xF69] 02>00 [0xF6A] 02>00 [0xF6B] 01>00   system mode 2 (oscilloscope)
+end       36.1 s, 524 reads of the 7 blocks
