@@ -705,5 +705,90 @@ check("... the grid of the measurements: each blue key there changed one bit of 
       and all(MENU_LOGS[name][1][-1][0] == "menu" and MENU_LOGS[name][1][-1][2]["ui", 0xF68] == (9, 2)
               for name in ("measurements_ch1", "measurements_ch2")), str(cells))
 
+# ---- the third list as orders on the unit, 2026-12-10: what the logs of the session have
+ORDERS = ROOT / "sessions" / "2026-12-10_menu_orders"
+ORDER_LOGS = {f.stem: f.read_text().splitlines() for f in sorted(ORDERS.glob("*.txt"))}
+IN_TIME = ("menu", "grid", "refusals", "meter_prm", "after_restart", "grid_wait_1", "grid_wait_2", "meter_prm_wait", "grid_wait_3")
+
+
+def orders_of(name: str) -> list:
+    """(number, code, result) of every `order` line of a log that gives a number, with the `result` line after it."""
+    out, lines = [], ORDER_LOGS[name]
+    for n, line in enumerate(lines):
+        m = re.match(r"order        number (\d+): .*\(code (\d+)\)", line)
+        if m and n + 1 < len(lines) and lines[n + 1].startswith("result "):
+            out.append((int(m.group(1)), int(m.group(2)), lines[n + 1][13:].split(":")[0]))
+    return out
+
+
+def reads_of(name: str, address: str) -> list:
+    return [line.split("  ")[1].strip() for line in ORDER_LOGS[name] if line.startswith(address + "  ")]
+
+
+numbers = [n for name in IN_TIME for n, _, _ in orders_of(name)]
+sent = {name: [code for _, code, result in orders_of(name) if result == "sent by the instrument's key scan"] for name in IN_TIME}
+check("the third list on the unit: the image read back is the one flashed, and INFO has the line of the third list after it and "
+      "not before; the orders' numbers only go up through the nine logs, across both restarts, from 1 to 90",
+      any(line.startswith("MATCH ") for line in ORDER_LOGS["verify"])
+      and ORDER_LOGS["verify"][1].split()[1] == ORDER_LOGS["verify"][2].split()[1]
+      and any("a third list:" in line for line in ORDER_LOGS["info_after"]) and not any("a third list:" in line for line in ORDER_LOGS["info_before"])
+      and numbers == sorted(set(numbers)) and numbers[0] == 1 and numbers[-1] == 90, str(numbers))
+check("... the menu: MENU, six downs, the blue key, down, the blue key twice, MENU twice, thirteen orders all sent; ms[0x3C] read "
+      "1 after the first blue key on row 1 and 0 after the second; the last MENU left mode 2",
+      sent["menu"] == [10] + [12] * 6 + [15, 12, 15, 15, 10, 10] and len(orders_of("menu")) == 13
+      and reads_of("menu", "20000134") == ["01", "00"] and "mode         2 (oscilloscope), from 9" in ORDER_LOGS["menu"],
+      str(sent["menu"]))
+check("... the grid: PRM and the blue key three times, all sent; CH1's word read 35 0f on the grid, 34 0f after the blue key "
+      "there and 35 0f after another; in each of three waits on the grid, 40 reads over 45 s or more, ms[0xF68..0xF6B] read "
+      "09 02 02 00 every time, and CH1's word 35 0f in the 40 of the third",
+      sent["grid"] == [7, 15, 15, 15] and reads_of("grid", "20000144") == ["35 0f", "34 0f", "35 0f"]
+      and all(reads_of(name, "20001060") == ["09 02 02 00"] * 40 for name in ("grid_wait_1", "grid_wait_2", "grid_wait_3"))
+      and reads_of("grid_wait_3", "20000144") == ["35 0f"] * 40
+      and sent["grid_wait_1"] == [7, 15, 10] and sent["grid_wait_2"] == [7, 15, 10] and sent["grid_wait_3"] == [7, 15, 15, 15, 10],
+      str(sent))
+check("... refusals: the tool refused `up` with nothing sent, the image refused its code 11, and MENU then left mode 2",
+      ORDER_LOGS["refusals"][0].startswith("error: up is not a key the list has for mode 9") and ORDER_LOGS["refusals"][1] == "rc=2"
+      and orders_of("refusals") == [(18, 11, "refused"), (19, 10, "sent by the instrument's key scan")], str(orders_of("refusals")))
+named = [line.split(": ")[1].split() for line in ORDER_LOGS["named_orders"] if line.startswith("keys ")]
+wanted = [[ch] + ["down"] * fnlink.CHANNEL_ROWS[row][0] + ["ok", "menu"]
+          for row, ch in (("probe", "ch1"), ("probe", "ch1"), ("coupling", "ch2"), ("coupling", "ch2"), ("fft", "ch1"), ("fft", "ch1"))]
+said = [line.split()[1:] for line in ORDER_LOGS["named_orders"] if re.match(r"(probe|coupling|fft)\s+CH\d \S+$", line)]
+check("... probe, coupling and fft: six orders with the keys the tool's table of rows gives, 30 in all, and after each the "
+      "setting it was asked for: CH1's probe X10 and X1, CH2's coupling AC and DC, CH1's FFT on and off",
+      named == wanted and sum(len(k) for k in named) == 30
+      and said == [["CH1", "X10"], ["CH1", "X1"], ["CH2", "AC"], ["CH2", "DC"], ["CH1", "on"], ["CH1", "off"]], "%s %s" % (named, said))
+
+
+def prm_orders(name: str) -> list:
+    """For each PRM order of a log: (the screen's byte on the last meter line before it, REF on the meter line after it)."""
+    out, screen, lines = [], None, ORDER_LOGS[name]
+    for n, line in enumerate(lines):
+        m = re.match(r"meter .*screen byte (\d+)", line)
+        if m:
+            screen = int(m.group(1))
+        if re.match(r"order .*\(code 7\), in mode 1", line) and lines[n + 1].startswith("result       sent"):
+            out.append((screen, "REF on" in lines[n + 3]))
+    return out
+
+
+check("... PRM in the multimeter's DC volts: ordered with the screen's byte last read at 1, the key was sent and no reference "
+      "came on; ordered 3 s after the function was set, it came on, the right arrow was then refused because no look can be "
+      "made with the reference on, and a second PRM took it off; in continuity and in AC volts the tool refused `prm` and "
+      "the image its code",
+      prm_orders("meter_prm") == [(1, False)] and prm_orders("meter_prm_wait") == [(1, True), (0, False)]
+      and any("no look can be made (the reference of PRM is on" in line for line in ORDER_LOGS["meter_prm_wait"])
+      and sum(line.startswith("error: prm is not a key the list has for mode 1") for line in ORDER_LOGS["meter_prm"]) == 2
+      and (62, 7, "refused") in orders_of("meter_prm"), "%s %s" % (prm_orders("meter_prm"), prm_orders("meter_prm_wait")))
+kept = [int(re.search(r"kept back (\d+), let through 0 so far; none waiting", line).group(1))
+        for name in ("auto_count_1", "auto_count_2", "auto_count_3", "auto_count_4", "auto_count_5") for line in ORDER_LOGS[name] if "AUTO held" in line]
+watch = "\n".join(ORDER_LOGS["watch_keys"])
+up = [float(x) for x in re.findall(r"uptime\s+([0-9.]+) s", watch)]
+check("... AUTO held: the five counts kept are 0, 1, 2, 2 and 3 kept back, none let through and none waiting; after the restart "
+      "the three orders of the log were sent; and in the watch of the key scan's word, 296819 reads in 600 s, no change, "
+      "with mode 2 and one run of the up time before and after",
+      kept == [0, 1, 2, 2, 3] and sent["after_restart"] == [15, 15, 18]
+      and "reads     296819 in 600.00 s" in watch and "changes   0" in watch and watch.count("system mode  2 (oscilloscope)") == 2
+      and len(up) == 2 and 600 < up[1] - up[0] < 620, "%s %s" % (kept, up))
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

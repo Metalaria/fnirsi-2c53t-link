@@ -1,0 +1,4 @@
+system mode  1 (multimeter)
+uptime       36.8 s
+mode         1 (multimeter)
+AUTO held    kept back 3, let through 0 so far; none waiting for a second

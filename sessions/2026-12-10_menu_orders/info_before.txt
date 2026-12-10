@@ -1,0 +1,20 @@
+stock-link   protocol 1, patch 9
+system mode  2 (oscilloscope)
+uptime       62.6 s
+link count   2, requests 7
+seen         286 meter frames, 0 scope records (0 skipped)
+status       streamed (subscribe with bit 2)
+waveforms    the generator's table can be written (wave)
+frequency    the generator's frequency can be set (freq)
+hold         a host that asks keeps the link on the screen of the modes and under the oscilloscope's panels and its menu
+screen       the generator's shows the frequency played where it is not the one set
+keys         a host can order one of a short list of keys, by mode (press)
+keys         AUTO held starts the oscilloscope's calibration only when held a second time within 5 s
+keys         SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so does `boxes`
+keys         a second list: CH1, CH2 and TRIGGER and the inside of their panels, the generator's output (press)
+screen       AC volts: the frequency in orange from 1000 Hz up, "? Hz" for stock's "0 Hz" beside a reading
+menu         entry 14 of the generator's list: Triangle 25/75
+menu         entry 15 of the generator's list: Gauss Pulse
+menu         entry 16 of the generator's list: Burst 10
+menu         entry 17 of the generator's list: AM 80%
+menu         entry 18 of the generator's list: USB Wave (plays what `wave` sent last)

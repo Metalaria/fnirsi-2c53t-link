@@ -4192,6 +4192,14 @@ def cmd_press(link: Link, args) -> int:
     for line in lines:
         if line.lstrip().startswith(wanted):
             print(line)
+    if mode == 1 and now == 1 and code == KEYS["prm"][0] and len(meter) > 21:
+        # stock's handler takes PRM only while the screen has a number: right after a change of
+        # function, or with OL up, the key is sent and nothing comes of it
+        if link.read(METER_STATE_ADDR, METER_STATE_LEN)[21] == meter[21]:
+            print("reference    not changed, still %s: stock takes PRM only while the screen has a number, and its byte read %d "
+                  "before the order (0 is a number). Order it again once a reading is up"
+                  % ("on" if meter[21] == 1 else "off", meter[13]))
+            return 1
     if now == 3:
         level, _, cursor = link.read(GENERATOR_LEVEL_ADDR, 3)
         print("  rows       level %d (%s), row %d, digit %d" % (

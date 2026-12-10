@@ -1,0 +1,25 @@
+probe        CH1 X1, to be X10
+keys         4 of the instrument's own: ch1 down ok menu
+probe        CH1 X10
+scope        RUN, 2ms/div, CH1 10V/div X10 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c01000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+volts        CH1 10V per division (index 6, probe X10)
+probe        CH1 X10, to be X1
+keys         4 of the instrument's own: ch1 down ok menu
+probe        CH1 X1
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+coupling     CH2 DC, to be AC
+keys         5 of the instrument's own: ch2 down down ok menu
+coupling     CH2 AC
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 AC, channels CH1+CH2, trigger Auto rising CH1   state 010006069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+coupling     CH2 AC, to be DC
+keys         5 of the instrument's own: ch2 down down ok menu
+coupling     CH2 DC
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+fft          CH1 off, to be on
+keys         6 of the instrument's own: ch1 down down down ok menu
+fft          CH1 on
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, FFT CH1, trigger Auto rising CH1   state 010106069c9c00000000010000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+fft          CH1 on, to be off
+keys         6 of the instrument's own: ch1 down down down ok menu
+fft          CH1 off
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000

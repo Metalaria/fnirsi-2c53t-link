@@ -1,0 +1,18 @@
+order        number 64: the blue key (code 15), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD on, state value 0.0063 V
+rc=0
+order        number 65: the blue key (code 15), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         1 (multimeter)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0036 V
+rc=0
+order        number 66: SELECT held: to the oscilloscope (code 18), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 1
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   0Hz, period 0s, duty +0.33 % / -99.67 %, width +0s / -0s, Vmax 40mV, Vmin 0V, Vpp 40mV, Amp 0V, Vrms 0V, Avg 0V
+  CH2 shown   0Hz, period 0s, duty +0.33 % / -99.67 %, width +0s / -0s, Vmax 40mV, Vmin 0V, Vpp 40mV, Amp 40mV, Vrms 0V, Avg 0V
+rc=0

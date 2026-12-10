@@ -4527,6 +4527,35 @@ def main() -> int:
                 kb.scan(40)
                 prm_said.append(io_all(lambda: fnlink.main(words.split(), transport=tr)))
             prm_codes = kb.codes()
+
+            class MeterPrmTransport(KeyTransport):
+                """KeyTransport in the multimeter's DC volts with stock's own handler run for every key the
+                scan sends, as ScopeKeysTransport has it for the oscilloscope; `screen` is the screen's byte,
+                ms[0xF35], 0 with a number up."""
+
+                def __init__(self, kb, screen):
+                    KeyTransport.__init__(self, kb)
+                    self.h, self.reached = stock_handlers()
+                    self.h.w8(SYSTEM_MODE, 1)
+                    for addr, v in ((METER_POSITION, 1), (METER_MEASURED, 1), (STATE_BASE + 0xF35, screen)):
+                        self.h.w8(addr, v)
+                    self.kb.e.mu.mem_write(STATE_BASE, bytes(self.h.mu.mem_read(STATE_BASE, 0x1000)))
+
+                def _send(self, emu):
+                    KeyTransport._send(self, emu)
+                    stock_key(self.h, self.kb.sent[-1][1])
+                    self.kb.e.mu.mem_write(STATE_BASE, bytes(self.h.mu.mem_read(STATE_BASE, 0x1000)))
+
+            ref_said, ref_bytes, ref_codes, ref_reached = [], [], [], []
+            for screen, orders in ((1, 1), (2, 1), (0, 2)):
+                kb = Keyboard(image, 1)
+                rt = MeterPrmTransport(kb, screen)
+                for _ in range(orders):
+                    kb.scan(40)
+                    ref_said.append(io_all(lambda: fnlink.main(["press", "prm"], transport=rt)))
+                    ref_bytes.append(rt.h.r8(STATE_BASE + 0xF3D))
+                ref_codes += kb.codes()
+                ref_reached += rt.reached
         finally:
             fnlink.time.sleep = real_sleep
         m_rc, m_text = [rc for rc, _ in m_out], [said for _, said in m_out]
@@ -4592,12 +4621,26 @@ def main() -> int:
                   and r_alone[1][0] == 0 and r_alone[1][2] == [K_CH2, K_DOWN, K_DOWN, K_OK, K_MENU] and r_alone[1][4].h.r8(STATE_BASE + 1) == 1
                   and r_down[0] == 0 and r_stays.kb.codes() == [K_CH1, K_DOWN] and "panel        CH1's, the cursor on row 0" in r_down[1],
                   str([(r[0], r[2]) for r in (*r_show, r_same, r_mode, r_deaf, *r_alone)]) + r_deaf[1] + r_alone[0][1] + r_down[1])
-            check("fnlink press, PRM in the multimeter: in DC volts `press` alone lists it and `press prm` is sent; in AC volts the "
-                  "tool refuses it with nothing sent, and the image refuses its code",
-                  [rc for rc, _ in prm_said] == [0, 0, 2, 1] and prm_codes == [K_PRM]
+            check("fnlink press, PRM in the multimeter: in DC volts `press` alone lists it and `press prm` is sent (with no handler "
+                  "run here the reference stays as it was, and the tool says so and returns 1); in AC volts the tool refuses it "
+                  "with nothing sent, and the image refuses its code",
+                  [rc for rc, _ in prm_said] == [0, 1, 2, 1] and prm_codes == [K_PRM]
                   and "keys         auto, move, left, right, ok, scope, generator, prm\n" in prm_said[0][1]
                   and "result       sent by the instrument's key scan" in prm_said[1][1]
+                  and "reference    not changed, still off" in prm_said[1][1]
                   and "refused: not a key the image's list has" in prm_said[3][1], str(prm_codes) + "".join(said for _, said in prm_said))
+            print(ref_said[0][1] + ref_said[2][1], end="")
+            check("fnlink press, PRM in the multimeter with stock's handler run for it: with the screen's byte at 1 or at 2 the key "
+                  "is sent, ms[0xF3D] stays 0, and the tool says the reference is not changed, with the byte it read, and "
+                  "returns 1; with the byte at 0 the first `press prm` sets ms[0xF3D] and the tool shows REF on, the second "
+                  "clears it, and neither has that line",
+                  [rc for rc, _ in ref_said] == [1, 1, 0, 0] and ref_bytes == [0, 0, 1, 0] and ref_codes == [K_PRM] * 4 and not ref_reached
+                  and all("result       sent by the instrument's key scan" in said for _, said in ref_said)
+                  and "reference    not changed, still off: stock takes PRM only while the screen has a number, and its byte read 1 before" in ref_said[0][1]
+                  and "its byte read 2 before" in ref_said[1][1]
+                  and "REF on" in ref_said[2][1] and "REF on" not in ref_said[3][1]
+                  and not any("reference " in said for _, said in ref_said[2:]),
+                  str(ref_bytes) + str(ref_codes) + str(ref_reached) + "".join(said for _, said in ref_said))
         else:
             check("fnlink, an image without the third list: `press menu` and `press prm` in the oscilloscope, `probe ch1 x10`, "
                   "`coupling ch2 dc`, `fft 1 on` and `press prm` in the multimeter are refused by the tool, or by the image, and "
