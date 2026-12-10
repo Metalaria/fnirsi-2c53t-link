@@ -1,0 +1,2 @@
+262144 bytes, 17420 distintos de FF, en 9 paginas de 128
+0x080C0000 a 0x080C47FF: 9 paginas, 17420 bytes distintos de FF, la ultima con 1952

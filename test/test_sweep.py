@@ -805,5 +805,31 @@ check("... the tool's line for a PRM that stock did not take, on the unit: right
       and "reads     44600 in 90.00 s" in "\n".join(ORDER_LOGS["restart_watch"]) and "changes   0" in ORDER_LOGS["restart_watch"],
       "%s %s %s" % (prm_orders("prm_note"), rcs, again))
 
+# ---- the bootloader's code and the flash behind the image, read on the unit, 2026-12-10
+FLASH = {f.stem: f.read_text() for f in (ROOT / "sessions" / "2026-12-10_flash_map").glob("*.txt")}
+APP, SECTOR, STOCK_LEN, IMAGE_LEN = 0x08007000, 2048, 751232, 759100
+run = re.search(r"0x([0-9A-F]{8}) a 0x([0-9A-F]{8}): (\d+) paginas, (\d+) bytes", FLASH["behind_map"])
+first, last = int(run.group(1), 16), int(run.group(2), 16)
+pages = re.findall(r"pagina 0x([0-9A-F]{8}): empieza ((?:[0-9a-f]{2} ){11}[0-9a-f]{2})  ceros +(\d+)", FLASH["behind_kind"])
+stock_sectors = -(-STOCK_LEN // SECTOR)
+check("the flash behind the image: the bootloader's twelve pages of code equal the archived ones; one run of pages that are "
+      "not empty, from the page with the image's end to 0x080C47FF, and none after it to the end of the flash; the eight "
+      "pages after the image's hold 16162 bytes that are not FF, no word that is an address, 14864 zeros, and every page "
+      "that is not all zeros starts with the entry `.` of a FAT directory",
+      FLASH["iap_code"].split() == ["24576", "bytes", "CODIGO-IAP-IGUAL"]
+      and FLASH["behind_map"].count(" paginas, ") == 1 and "en 9 paginas de 128" in FLASH["behind_map"]
+      and first == (APP + IMAGE_LEN) // SECTOR * SECTOR == 0x080C0000 and last == 0x080C47FF
+      and "260096 bytes, 16162 distintos de FF" in FLASH["behind_count"] and "ultimo byte con datos en 0x080C47FF" in FLASH["behind_words"]
+      and "palabras 0x0800xxxx-0x080Cxxxx: 0; palabras 0x2000xxxx-0x2003xxxx: 0" in FLASH["behind_words"] and "tabla en" not in FLASH["behind_words"]
+      and "ceros 14864 (90.7 %)" in FLASH["behind_kind"] and len(pages) == 8
+      and all(start == "2e 20 20 20 20 20 20 20 20 20 20 10" or int(zeros) == SECTOR for _, start, zeros in pages)
+      and sum(1 for _, _, zeros in pages if int(zeros) == SECTOR) == 3, "%s %s" % (run.groups(), pages))
+check("... and the sizes: stock's 751232 bytes are 367 sectors of 2048, which end at 0x080BE800; from there to the last byte "
+      "that is not FF there are twelve sectors, 379 from the application's start; the image the unit has ends in the "
+      "fourth of the twelve, so eight are left as they were",
+      stock_sectors == 367 and APP + stock_sectors * SECTOR == 0x080BE800 and (last + 1 - 0x080BE800) // SECTOR == 12
+      and (last + 1 - APP) == 379 * SECTOR and (APP + IMAGE_LEN - 0x080BE800) // SECTOR == 3 and len(pages) == 8,
+      "%d %x" % (stock_sectors, last))
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

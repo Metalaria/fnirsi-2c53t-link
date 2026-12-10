@@ -1,0 +1,11 @@
+16384 bytes: ceros 14864 (90.7 %), FF 222 (1.4 %), ASCII imprimible 1063 (6.5 %), valores distintos 79
+pagina 0x080C0800: empieza 2e 20 20 20 20 20 20 20 20 20 20 10  ceros 1406  ASCII  445
+pagina 0x080C1000: empieza 2e 20 20 20 20 20 20 20 20 20 20 10  ceros 1954  ASCII   62
+pagina 0x080C1800: empieza 2e 20 20 20 20 20 20 20 20 20 20 10  ceros 2000  ASCII   42
+pagina 0x080C2000: empieza 00 00 00 00 00 00 00 00 00 00 00 00  ceros 2048  ASCII    0  repetida
+pagina 0x080C2800: empieza 00 00 00 00 00 00 00 00 00 00 00 00  ceros 2048  ASCII    0  repetida
+pagina 0x080C3000: empieza 00 00 00 00 00 00 00 00 00 00 00 00  ceros 2048  ASCII    0  repetida
+pagina 0x080C3800: empieza 2e 20 20 20 20 20 20 20 20 20 20 10  ceros 1954  ASCII   69
+pagina 0x080C4000: empieza 2e 20 20 20 20 20 20 20 20 20 20 10  ceros 1406  ASCII  445
+cadenas de 8 o mas caracteres: 32
+[twelve lines left out: see the README]
