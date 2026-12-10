@@ -216,6 +216,18 @@ have sent the first. It is so in every mode, and in the multimeter and the gener
 stock's handler does nothing with the key, which is where it can be tried. On the unit,
 in the multimeter, there was no click at the steps where the key was kept back and
 there was one at the step where a second went.
+The first long press does not wait across a restart. The link clears its state when it
+does not find its own mark in it, not at every boot, and on the unit the RAM kept that
+state through a power-off while the tick count started again
+([2026-12-09](docs/hardware_results_2026-12-09.md#the-links-state-after-a-restart-gone-through)).
+A first press remembered from before would then be waiting at the same time after
+power-on, and one press alone there, within the window, would go as a second. So
+while the tick count is under 3000, the first three seconds of every boot,
+`link_tick()` forgets it: a long press in those seconds is kept back and is no first
+either, and after them it takes two as always. (The count is under 3000 for three
+seconds more every 49.7 days, when it wraps.) The image on the unit was built before
+this and does not have it: in emulation its scan sends that one press. That was not
+tried on the unit, and no long press of AUTO has been made in its oscilloscope.
 The multimeter's three boxes keep the highest and lowest reading since the function was
 chosen, and stock has no key to start them again. With `--boxes-reset`, SAVE, which does
 nothing in the multimeter, stores in the three the empty value stock's own keys store
@@ -301,7 +313,7 @@ are. Five kinds of places do, and the builder changes each:
 An added entry's samples are constants in the cave, scaled like stock's own every time the
 table is built, so amplitude and frequency work as for any other waveform and the entry
 survives power-off. `--menu-usb-wave` adds a last entry that plays whatever `WAVE` received
-last, whole and in order; that copy is in the link's SRAM and lasts until power-off, and until
+last, whole and in order; that copy is in the link's SRAM and lasts until power-off at least (the link's state can outlive one: Known limits), and until
 one arrives the entry plays stock's sine. From patch 6, in an image with that entry, `WAVE`
 writes the table that is playing only while the entry is selected: sent under any other
 waveform, the samples are kept for the entry and the output does not change. The names are ASCII and the same in every language.
@@ -625,6 +637,10 @@ with every option.
 With `--key-panels`: `*_patch9_keys_panels.json` with `--key-orders` and it, and
 `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_window5_boxes_reset_panels.json`
 with every option and `--calibration-window 5`.
+The three with `--calibration-twice` are of the code as it is now, with the first long
+press forgotten at a restart (20 bytes more). The image on the unit is the last of them
+as the code was before that, `659a8978…5eab1`: its manifest is the one of that name at
+commit `bf62cce`.
 With `--meter-stack`, which does not change the patch number: `*_patch9_meter_stack.json`
 with it alone and `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack.json`
 with every option.
@@ -666,7 +682,9 @@ that 101 passed, a register the stub was not shown to restore, and a count of fr
 the long random run met), and each now has its check. After those it builds fifteen more
 with `--calibration-twice` and `--boxes-reset`, each with one thing wrong in their code
 (the first AUTO held let through, the mode or the 3 s not looked at, MOVE held kept back
-too, the boxes emptied in any mode, SAVE not sent...), against the same image built right.
+too, the boxes emptied in any mode, SAVE not sent...), against the same image built right;
+and five for the first long press at a restart (not forgotten, forgotten one tick short
+or one tick long, at every tick, or only in the link's modes).
 And sixteen with `--key-panels` and `--calibration-window 5` (the blue key on every row of
 a channel's panel, the level or the panel not looked at, PRM's panel taken for a channel's,
 CH1 in the multimeter or with the menu up, the window left at 3 s...), the same way.
@@ -909,7 +927,8 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   empty the multimeter's boxes. Such an image answers KEY with twenty bytes: after the
   sixteen, the mode a long press of AUTO is waiting for its second in (0 for none), how
   many were kept back and how many let through, and how many times the boxes were
-  emptied, each since power-on and up to 255. With bit 1, a KEY request for no key
+  emptied, each up to 255 and counted from when the link's state was set up, which is
+  not every power-on (Known limits). With bit 1, a KEY request for no key
   (byte 2 = 0) with `0x42` in byte 3 empties the boxes if the mode is 1.
   Bit 2 = the image has the second list of keys (`--key-panels`). The high nibble is the
   window of bit 0 in seconds when it is not 3 (`--calibration-window`), and 0 when it is.
@@ -917,7 +936,7 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   is one of stock's key codes, or 0 to ask how the last order stands; bytes 4–7 have to be
   `0x3159454B` (`"KEY1"`), or the answer is status 2. The response carries sixteen bytes:
   the number of the order it is about, its result, its code, the system mode, how many
-  orders the scan has sent since power-on (32 bits), and the multimeter's looks: the scans
+  orders the scan has sent since the link's state was set up (32 bits), and the multimeter's looks: the scans
   (of 10 ms) the look in DC volts still counts for, and the one in AC volts (16 bits each,
   0 for none), the voltage function being watched (1 DC, 2 AC, 0 none), and of the run
   under 1 V it is in: its scans (up to 150), the frames of the meter chip in it and the
@@ -966,6 +985,20 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   skipped whole.
 - `SET_REPORT` over the control endpoint is not implemented; hosts must use the interrupt
   OUT endpoint.
+- The link's state is cleared when its own mark is not in it, and at no other time. On
+  the unit it outlived a power-off (2026-12-09: the count of records and the records'
+  numbers went on where they were, and the tick count started again). So what the tool
+  prints as "so far" or "in the link's count" is not a count since power-on, and the last
+  order `press` reports can be one from before it. By the code the wave `WAVE` stored for
+  the `--menu-usb-wave` entry is kept in the same way; that was not looked at on the unit.
+  What has to end with a restart is ended by the code that owns it: a session's streams
+  and its report in flight when a host configures the link, an order by the scan that
+  finds the bus is not the link's, the multimeter's looks by the scan that comes more
+  than 100 ticks after the one before, and the first long press of AUTO in the first 3000
+  ticks of a boot (the last in the code as it is now, not in the image on the unit). The
+  order and the looks go by the tick count, which a restart puts back to 0: what that
+  leaves open is in the
+  [results of 2026-12-09](docs/hardware_results_2026-12-09.md#the-links-state-after-a-restart-gone-through).
 - The meter's MIN box, the generator's settings and the scope's own measurements are not in
   the meter and scope streams. A host reads them with `READ` (`fnlink.py status`) or, from
   patch 3, subscribes to the status stream. Part of their layout is still assumed, see

@@ -2462,7 +2462,83 @@ def main() -> int:
             kb = Keyboard(image, 2)
             kb.e.w32(X_TICK_COUNT, 0xFFFFFF00)                    # the tick count about to wrap
             wrap = (hold(kb, AUTO_KEY), hold(kb, AUTO_KEY), kb.e.r32(X_TICK_COUNT) < 0x1000)
-            check("gate: across the wrap of the tick count the second is still a second", wrap == ([], [16], True), str(wrap))
+            check("gate: the two ticks are compared modulo 2^32: with the scans alone run across the wrap of the tick count, "
+                  "the second is still a second", wrap == ([], [16], True), str(wrap))
+
+            # ---- a restart. The link's state is set up when its magic is missing and not at every boot: on the
+            # unit the RAM kept it through a power-off while the tick count started again (2026-12-09). A first
+            # long press remembered from before would then let one press alone through at the same time after
+            # power-on. link_tick() forgets it while the tick count is under BOOT_HOLDOFF.
+            def ticking(kb, scans):
+                """Scans with the ticks between them run for real, as on the unit: the SysTick handler ten
+                times, then stock's scan."""
+                for _ in range(scans):
+                    kb.scans += 1
+                    kb.e.tick(10)
+                    kb.e.call(SCAN)
+
+            def hold_ticking(kb, index, scans=80, rest=5):
+                before = len(kb.sent)
+                kb.press(index)
+                ticking(kb, scans)
+                kb.release()
+                ticking(kb, rest)
+                return [c for _, c, _, _ in kb.sent[before:]]
+
+            def restarted(ticks):
+                """A first long press; a restart that keeps the state, the tick count at 0 and `ticks` of the new
+                boot run; then one long press alone, its code 800 ticks after the tick of the one before."""
+                kb = Keyboard(image, 2)
+                hold(kb, AUTO_KEY)
+                t1, kept = kb.e.r32(CAL_TICK), kb.e.r8(CAL_MODE)
+                kb.e.w32(X_TICK_COUNT, 0)
+                kb.e.tick(ticks)
+                waiting = kb.e.r8(CAL_MODE)
+                before = len(kb.sent)
+                kb.press(AUTO_KEY)
+                kb.scan(69)
+                kb.e.w32(X_TICK_COUNT, t1 + 800 - 10)             # the scan adds its 10
+                kb.scan(1)
+                return kept, waiting, [c for _, c, _, _ in kb.sent[before:]], kb.e.r8(CAL_MODE), kb.e.r8(N_CAL_LET)
+
+            again = {n: restarted(n) for n in (0, 1, 500)}
+            check("gate, a restart with the state kept: after one tick of the new boot the long press from before is "
+                  "forgotten, and one alone at the same time after power-on is a first and sends nothing (with no tick "
+                  "run, the control, it would go)",
+                  again[0] == (2, 2, [16], 0, 1) and again[1] == again[500] == (2, 0, [], 2, 0), str(again))
+
+            def tick_at(count, mode=None):
+                """What is waiting after the SysTick handler has run once with the tick count at `count`."""
+                kb = Keyboard(image, 2)
+                hold(kb, AUTO_KEY)
+                if mode is not None:
+                    kb.e.w8(SYSTEM_MODE, mode)
+                kb.e.w32(X_TICK_COUNT, (count - 1) & 0xFFFFFFFF)
+                kb.e.tick(1)
+                return kb.e.r8(CAL_MODE)
+
+            edge = {c: tick_at(c) for c in (0, 1, BOOT_HOLDOFF - 1, BOOT_HOLDOFF, BOOT_HOLDOFF + 1, 10000, 0xFFFFFFFF)}
+            check("gate: it is forgotten at every tick under %d and at none from there on" % BOOT_HOLDOFF,
+                  edge == {0: 0, 1: 0, BOOT_HOLDOFF - 1: 0, BOOT_HOLDOFF: 2, BOOT_HOLDOFF + 1: 2, 10000: 2, 0xFFFFFFFF: 2}, str(edge))
+            modes = {m: (tick_at(1, m), tick_at(BOOT_HOLDOFF, m)) for m in (0, 1, 3, 4, 5, 7, 9)}
+            check("gate: and in every mode, the ones where the link lets go of the bus too", all(v == (0, 2) for v in modes.values()), str(modes))
+
+            kb = Keyboard(image, 2)
+            kb.e.w32(X_TICK_COUNT, 0)
+            early = [hold_ticking(kb, AUTO_KEY), hold_ticking(kb, AUTO_KEY)]
+            mid = (kb.e.r32(X_TICK_COUNT) < BOOT_HOLDOFF, kb.e.r8(CAL_MODE), kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET))
+            ticking(kb, 150)
+            late = [kb.e.r32(X_TICK_COUNT) >= BOOT_HOLDOFF, hold_ticking(kb, AUTO_KEY), kb.e.r8(CAL_MODE), hold_ticking(kb, AUTO_KEY)]
+            check("gate, with the ticks run between the scans: two long presses in the first %d ticks after boot send nothing, "
+                  "each a first that is forgotten; after them it takes two, as always" % BOOT_HOLDOFF,
+                  early == [[], []] and mid == (True, 0, 2, 0) and late == [True, [], 2, [16]]
+                  and (kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET)) == (3, 1), "%s %s %s" % (early, mid, late))
+
+            kb = Keyboard(image, 2)
+            kb.e.w32(X_TICK_COUNT, 0x100000000 - 760)             # the first's code 60 ticks before the wrap
+            wrap_ticking = (hold_ticking(kb, AUTO_KEY), kb.e.r32(X_TICK_COUNT) < 0x1000, kb.e.r8(CAL_MODE), hold_ticking(kb, AUTO_KEY))
+            check("gate, with the ticks run: after the wrap of the tick count, every 49.7 days, the count is under %d again "
+                  "and a first from before it is forgotten" % BOOT_HOLDOFF, wrap_ticking == ([], True, 0, []), str(wrap_ticking))
 
             kb = Keyboard(image, 2)
             mixed = [hold(kb, AUTO_KEY)]
@@ -2545,11 +2621,11 @@ def main() -> int:
               rc_info == 0 and rc_press == 0
               and ("AUTO held starts the oscilloscope's calibration only when held a second time" in said_info) == cal_twice
               and ("SAVE in the multimeter empties its MAX, MEAN and MIN boxes" in said_info) == boxes_reset
-              and ("AUTO held    kept back 0, let through 0 since power-on; none waiting for a second" in said_press) == cal_twice
-              and ("boxes        emptied 1 since power-on" in said_press) == boxes_reset, said_press[-200:])
+              and ("AUTO held    kept back 0, let through 0 so far; none waiting for a second" in said_press) == cal_twice
+              and ("boxes        emptied 1 so far" in said_press) == boxes_reset, said_press[-200:])
         if boxes_reset:
             check("gate, fnlink: `boxes` empties them in the multimeter and says so; in the oscilloscope it does nothing and says that",
-                  rc_boxes == 0 and "MAX, MEAN and MIN emptied (1 since power-on)" in said_boxes and left == (EMPTY,) * 3
+                  rc_boxes == 0 and "MAX, MEAN and MIN emptied (1 so far)" in said_boxes and left == (EMPTY,) * 3
                   and rc_scope == 1 and "nothing was done" in said_scope and boxes(kb) == FULL, said_boxes + said_scope)
         else:
             check("gate, fnlink: `boxes` on an image without --boxes-reset is refused and nothing is touched",
@@ -3684,7 +3760,7 @@ def main() -> int:
               "reported with the generator's line; `press auto` in the generator is refused by the tool with nothing sent, and "
               "`press --code 2` by the image; `press meter` is sent, the link comes back in the multimeter and the tool says so; and "
               "so it does when the change of mode takes the link away before the order itself has been answered",
-              rc_list == 0 and "keys         menu, up, down, left, right, ok, meter, scope" in said_list and "none since power-on" in said_list
+              rc_list == 0 and "keys         menu, up, down, left, right, ok, meter, scope" in said_list and "none so far" in said_list
               and rc_up == 0 and "result       sent by the instrument's key scan" in said_up and "generator  " in said_up
               and rc_bad == 2 and rc_raw == 1 and "refused: not a key the image's list has" in said_raw and kb.codes() == [11, 17, 19]
               and rc_mode == 0 and "mode         1 (multimeter), from 3" in said_mode

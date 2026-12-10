@@ -17,7 +17,9 @@ and runs once per mutant, and takes about forty minutes on two cores.
 GATE_MUTANTS are the same for --calibration-twice and --boxes-reset: built with --key-orders
 and those two, after the code as it is built the same way. A window of the calibration's
 second moved by less than a scan, 3001 ticks for 3000, is not among them: the scans these
-tests run are 10 ticks apart.
+tests run are 10 ticks apart. The last five are for the first long press forgotten at a
+restart: not forgotten, forgotten one tick short or one tick long, at every tick, or only
+in the link's modes.
 
 MORE_MUTANTS are for --key-panels and --calibration-window: built with --key-orders, the two
 above, the second list and a window of 5 s, after the code as it is built that way.
@@ -338,6 +340,21 @@ GATE_MUTANTS = [
 
 
 # And for --key-panels and --calibration-window, built with every option of the keys and a window of 5 s.
+# The first long press must not wait across a restart (link_tick).
+FORGET = '    if (X_TICK_COUNT < LINK_BOOT_HOLDOFF) {\n        S->cal_mode = 0u;\n'
+GATE_MUTANTS += [
+    ('gate, calibration: a restart forgets nothing',
+     FORGET, '    if (X_TICK_COUNT < LINK_BOOT_HOLDOFF) {\n', 'link.c'),
+    ('gate, calibration: forgotten under 2999 ticks',
+     FORGET, FORGET.replace('LINK_BOOT_HOLDOFF', 'LINK_BOOT_HOLDOFF - 1u'), 'link.c'),
+    ('gate, calibration: forgotten at 3000 ticks too',
+     FORGET, FORGET.replace(' < ', ' <= '), 'link.c'),
+    ('gate, calibration: forgotten at every tick',
+     FORGET, FORGET.replace('X_TICK_COUNT < LINK_BOOT_HOLDOFF', '1'), 'link.c'),
+    ("gate, calibration: forgotten only in the link's modes",
+     FORGET, FORGET.replace('LINK_BOOT_HOLDOFF)', 'LINK_BOOT_HOLDOFF && link_mode(mode))'), 'link.c'),
+]
+
 MORE = GATE + ("--calibration-window", "5", "--key-panels")
 MORE_MUTANTS = [
     ('panels: the blue key on every row of a channel',

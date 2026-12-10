@@ -262,6 +262,8 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
  *   LINK_CAL_TWICE: AUTO held starts the oscilloscope's calibration, which rewrites stock's
  *     calibration tables in RAM, from where its settings saver takes them to the flash. The
  *     first such key is kept back; one more within CAL_TWICE_TICKS, in the same mode, goes.
+ *     The first is not remembered across a restart: link_tick() forgets it while the tick
+ *     count is under LINK_BOOT_HOLDOFF, because the state can outlive one (state_check).
  *   LINK_BOXES: SAVE, which does nothing in the multimeter, empties its MAX, MEAN and MIN
  *     boxes the way stock's own keys do when the function changes; so does a KEY request
  *     for no key with KEY_BOXES in its fourth byte. */
@@ -331,7 +333,7 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #define KEY_WORD             0x3159454Bu                   /* "KEY1": the request's address
                                                               field has to carry it            */
 /* How an order of KEY ended, or stands. */
-#define KEY_NONE             0u                            /* none since power-on              */
+#define KEY_NONE             0u                            /* none since the state was set up  */
 #define KEY_WAITING          1u                            /* stored: the scan has not got to it */
 #define KEY_SENT             2u                            /* handed to stock's scan, which sent it */
 #define KEY_NOT_LISTED       3u                            /* not a key the list has for the mode */
@@ -449,7 +451,7 @@ typedef struct {
     uint16_t settle;            /* ticks the bus has been idle in a measurement mode */
     uint8_t  tx_busy;
     uint8_t  tx_kind;           /* what the report in flight is */
-    uint32_t n_links;           /* times the link was connected since power-on */
+    uint32_t n_links;           /* times the link was connected since the state was set up */
     uint32_t n_requests;
     uint32_t n_meter;           /* meter frames seen */
     uint32_t n_scope;           /* scope records captured */
@@ -490,7 +492,7 @@ typedef struct {
     uint8_t  key_quiet;             /* scans since a key was down or one was sent, up to 255    */
     uint16_t key_rsvd;
     uint32_t key_tick;              /* xTickCount when the order was stored                     */
-    uint32_t n_keys;                /* orders handed to the scan since power-on                 */
+    uint32_t n_keys;                /* orders handed to the scan since the state was set up     */
     /* What the multimeter's screen has said of a voltage, kept by the scan (volts_watch). */
     uint16_t volts_dc;              /* scans left of the last look in DC volts, 0 for none      */
     uint16_t volts_ac;              /* ... and in AC volts                                      */
@@ -505,7 +507,7 @@ typedef struct {
 #ifdef LINK_GATE
     uint32_t cal_tick;              /* xTickCount at the long press of AUTO that was kept back  */
     uint8_t  cal_mode;              /* the mode it came in; 0 when none is waiting for a second */
-    uint8_t  n_cal_kept;            /* long presses of AUTO kept back since power-on, up to 255 */
+    uint8_t  n_cal_kept;            /* long presses of AUTO kept back, up to 255                */
     uint8_t  n_cal_let;             /* ... and let through                                      */
     uint8_t  n_boxes;               /* times the three boxes were emptied                       */
 #endif
@@ -627,6 +629,11 @@ static void irq_restore(uint32_t m) {
     __asm volatile("msr primask, %0" : : "r"(m));
 }
 
+/* The state is set up when its first word is not the magic, and at no other time: not at
+ * every boot. On the unit the RAM kept its contents through a power-off (2026-12-09: the
+ * counts and the records' numbers went on where they were, the tick count started again),
+ * so nothing here may be read as "since power-on", and what must not outlive a restart
+ * has to be cleared by the code that owns it. */
 static void state_check(void) {
     if (S->magic != LINK_MAGIC) {
         volatile uint32_t *p = (volatile uint32_t *)LINK_RAM;
@@ -1879,6 +1886,17 @@ void link_tick(void) {
     uint32_t m;
 
     state_check();
+
+#ifdef LINK_CAL_TWICE
+    /* A long press of AUTO waiting for its second must not wait across a restart. With the
+     * state kept and the tick count started again, the first press's tick is a time of the
+     * boot before: one press alone at that same time after power-on would be let through as
+     * a second. So for the first ticks of every boot none is remembered, in any mode. (It is
+     * so too for those ticks after the count wraps, every 49.7 days.) */
+    if (X_TICK_COUNT < LINK_BOOT_HOLDOFF) {
+        S->cal_mode = 0u;
+    }
+#endif
 
     if (!link_mode(mode)) {
         /* Not one of the link's modes: USB belongs to stock. Hand it back within one tick, well before

@@ -121,7 +121,7 @@ def panel_line(ui: bytes) -> str:
         "" if panel_ok(panel, row) else ": the blue key is not taken here")
 KEY_NONE, KEY_WAITING, KEY_SENT, KEY_NOT_LISTED, KEY_BUSY, KEY_VOLTAGE, KEY_EXPIRED, KEY_PENDING, KEY_LOOK = range(9)
 KEY_RESULTS = {
-    KEY_NONE: "no order since power-on",
+    KEY_NONE: "no order so far",
     KEY_WAITING: "waiting for the instrument's key scan",
     KEY_SENT: "sent by the instrument's key scan",
     KEY_NOT_LISTED: "refused: not a key the image's list has for the mode the instrument is in",
@@ -1554,14 +1554,15 @@ class Link:
     def key(self, code: int = 0, flag: int = 0) -> dict:
         """Order a key (patch 9, --key-orders), or with 0 ask how the last order ended. The answer is
         about the order "seq": its code, how it stands (KEY_*), the mode at the time of the answer
-        and how many orders the instrument's scan has sent since power-on."""
+        and how many orders the instrument's scan has sent so far: since the link's state was set
+        up, which is not at every power-on (the RAM can keep it through a power-off)."""
         p = self._request(CMD_KEY, int(code), KEY_WORD, flag=flag)
         if len(p) not in (16, 20):
             raise LinkError("unexpected answer to a key request")
         dc, ac = struct.unpack_from("<HH", p, 8)
         # an image with --calibration-twice or --boxes-reset adds four bytes: the mode a long press
         # of AUTO is waiting for its second in (0: none), how many were kept back and let through,
-        # and how many times the boxes were emptied, each since power-on and up to 255
+        # and how many times the boxes were emptied, each since the state was set up and up to 255
         gate = {"cal_waiting": p[16], "cal_kept": p[17], "cal_let": p[18], "boxes": p[19]} if len(p) == 20 else {}
         # the multimeter's two looks: seconds each still counts for (0: none), the voltage function
         # being watched (1 DC, 2 AC, 0 none), and of the run under 1 V it is in: scans, frames of the
@@ -3376,7 +3377,7 @@ def cmd_boxes(link: Link, args) -> int:
     if after == before and before != 255:
         print("boxes        not emptied: the instrument left the multimeter between the two requests")
         return 1
-    print("boxes        MAX, MEAN and MIN emptied (%d since power-on)" % after)
+    print("boxes        MAX, MEAN and MIN emptied (%d so far)" % after)
     return 0
 
 
@@ -3498,16 +3499,16 @@ def cmd_press(link: Link, args) -> int:
             print("  %-10s %s" % (name, KEYS[name][1]))
         if mode == 1:
             print("looks        %s" % looks_line(last))
-        print("last order   %s" % ("none since power-on" if last["result"] == KEY_NONE else "number %d, code %d: %s" % (
+        print("last order   %s" % ("none so far" if last["result"] == KEY_NONE else "number %d, code %d: %s" % (
             last["seq"], last["code"], KEY_RESULTS.get(last["result"], "result %d" % last["result"]))))
-        print("sent         %d since power-on" % last["sent"])
+        print("sent         %d so far" % last["sent"])
         if "cal_kept" in last:
             if info.get("features2", 0) & FEATURE2_CAL_TWICE:
-                print("AUTO held    kept back %d, let through %d since power-on; %s" % (
+                print("AUTO held    kept back %d, let through %d so far; %s" % (
                     last["cal_kept"], last["cal_let"], "one is waiting for its second, in mode %d" % last["cal_waiting"]
                     if last["cal_waiting"] else "none waiting for a second"))
             if info.get("features2", 0) & FEATURE2_BOXES:
-                print("boxes        emptied %d since power-on" % last["boxes"])
+                print("boxes        emptied %d so far" % last["boxes"])
         return 0
     if args.code is not None:
         # for testing the image's own refusals: the tool's copy of the list is not consulted, and
