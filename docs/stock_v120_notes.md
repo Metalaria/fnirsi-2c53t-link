@@ -135,6 +135,54 @@ they carry nothing, but they make the sha256 of the page useless as a
 fingerprint of a unit's calibration. `fnlink.py dump-cal` therefore also prints the sha256 of
 the table alone, and `fnlink.py cal-info A B` says in which of these regions two dumps differ.
 
+How those 512 bytes get to the flash (emulation of `0x080293BC` on the unmodified image,
+with the page and the RAM marked; 2026-12-11). The routine reads the whole page first,
+1024 half-words from `0x08006000` to `0x080067FE`, into a buffer of 2048 bytes at
+`0x200022C8`; it erases the page (`0x40022014` = `0x08006000`, one erase); and it programs
+1024 half-words, through `0x08035AFC`: the first 512 bytes are the new ones and the other
+1536 are the page's own as read. That is why `0x200`-`0x7FF` stays `0xFF` on the unit
+while the routine programs the whole page every time.
+
+### Factory Reset (code and emulation; not done on the unit)
+
+In Settings (mode 4) the seventh setting is Factory Reset. Stock's handler of the blue
+key (`0x0800BD60`; mode 4 at `0x0800BE86`) does nothing past level 1, takes the low four
+bits of `ms[0xF6A]` as the setting and puts the level one up. Then:
+
+```
+0800bea4: it eq; cmpeq r1, #1; beq.w 0x800c346   the seventh setting, from the list:
+0800c346: movs r0, #1; strb.w r0, [r5, #0xf6b]    its options open with the cursor on the second
+0800beac: cmp r1, #2; bne.w 0x800c58a             from among the options only:
+0800beb8: tbh [pc, r0, lsl #1]                    by the setting; the seventh to 0x800c57a
+0800c57a: ldrb.w r0, [r5, #0xf6b]; cmp r0, #0
+0800c580: beq.w 0x800cb48                         the first option
+0800c584: movs r0, #0 ... strb.w r0, [r5, #0xf69] the second: back to the list
+0800cb48: movs r0, #0; bl 0x80293bc               the settings saver, with 0
+```
+
+Run in emulation from each of the 56 places the cursor can be given (two levels, seven
+settings, four options), the handler reaches the saver from that one alone, with
+`r0 = 0`. Up and down among the two options (handlers `0x0800A148` and `0x0800A900`) stop
+at the first and at the second. So by the keys: the blue key on Factory Reset, up, and
+the blue key.
+
+What the saver does with 0 that it does not with `0x55` (emulation, RAM writes logged).
+Before it stages the page it writes stock's defaults into the state, 23 stores, at
+`ms[0x00..0x0B]`, `0x14`, `0x16..0x18`, `0x1A..0x1D`, `0x2D`, `0x34..0x35`, `0x3C`, `0x48`,
+`0x4C..0x4F`, `0x232..0x23A`, `0x354`, `0xE58..0xE61` but its two spare bytes (the
+generator: output on, waveform 0, 1000 Hz, duty 50, amplitude 30) and `0xF60..0xF65`.
+None of them is in the tables the saver takes the calibration from
+(`0x20000358`-`0x2000044A`, which is `ms[0x260..0x352]`).
+The page then gets `0xAA` in its first byte where a save puts `0x55`; with RAM that
+already held the defaults, bytes `0x2C` and `0x31` were the only others to differ between
+the two. And it switches the instrument off, as every save does.
+
+At the next power-on (`0x0802CD9A`): with `0x55` the page is loaded; with `0xAA` mode 8,
+the first-start screen, is stored and the page is loaded the same way, by the same
+instructions; with anything else it branches to `0x0802D198`, a path that was not read.
+
+`--reset-twice` asks twice for the blue key on that first option (README).
+
 OpenScope-2C53T's work on this table (its PR #70 and the comments on it) reads it as 60
 words from `0x038`, CH1 in the low half of each and CH2 in the high half, baselines in words
 0 to 29 and uppers in 30 to 59, three banks of ten ranges each, and has found on one unit an

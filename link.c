@@ -341,7 +341,29 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #else
 #define LINK_FEATURE3_GEN_OFF 0u
 #endif
-#define LINK_FEATURES3       (LINK_FEATURE3_WATCH | LINK_FEATURE3_GEN_OFF)
+/* And one more on the gate of LINK_CAL_TWICE, on request; an image without it is byte for
+ * byte the one it was.
+ *   LINK_RESET_TWICE: in Settings, the blue key on the first option of Factory Reset is
+ *     the one key that makes stock write its defaults over the settings in use, save them
+ *     with the mark of a first start and switch the instrument off (the call of
+ *     0x080293BC with 0 at 0x0800CB4A). The first such key is kept back; the same key
+ *     again, the next one of the keyboard and within CAL_TWICE_TICKS, goes. Any other key
+ *     in between and it starts over. */
+#ifdef LINK_RESET_TWICE
+#ifndef LINK_CAL_TWICE
+#error "LINK_RESET_TWICE stands on the gate of LINK_CAL_TWICE: build with it"
+#endif
+#define LINK_FEATURE3_RESET  0x04u                         /* ... bit 2                            */
+#define MODE_SETTINGS        4u
+#define SETTINGS_LEVEL       STOCK_STATE(0xF69u)           /* 1 with the cursor among the options  */
+#define SETTINGS_WHICH       STOCK_STATE(0xF6Au)           /* the low four bits: the setting       */
+#define SETTINGS_OPTION      STOCK_STATE(0xF6Bu)           /* the option the cursor is on, from 0  */
+#define SETTINGS_RESET       6u                            /* Factory Reset, the seventh setting   */
+#define RESET_WAITS          0x80u                         /* in cal_mode: no mode is this number  */
+#else
+#define LINK_FEATURE3_RESET  0u
+#endif
+#define LINK_FEATURES3       (LINK_FEATURE3_WATCH | LINK_FEATURE3_GEN_OFF | LINK_FEATURE3_RESET)
 #define KEY_POWER            1u
 #define KEY_COUNTS           24u                           /* codes 1 to 22 are stock's keys       */
 #define KEY_LOCK             0x4Cu                         /* rq[3] of a KEY request for no key    */
@@ -1202,8 +1224,31 @@ uint32_t link_key_gate(uint32_t code);
 
 uint32_t link_key_gate(uint32_t code) {
 #ifdef LINK_CAL_TWICE
+#ifdef LINK_RESET_TWICE
+    /* The two keys that are asked for twice go through the one gate below. What cal_mode
+     * holds says which of them waits for its second: the mode for a long press of AUTO,
+     * RESET_WAITS for the blue key on Factory Reset's first option, so that neither is taken
+     * for the other's second. Where the cursor will be when stock's key task gets to this
+     * key is known only if that task is waiting with nothing in its queue: with a key still
+     * on its way, the blue key in Settings is held to be that one. */
+    uint32_t asked = 0u, mark = SYSTEM_MODE;
+
+    if (KEY_AUTO_HELD == code) {
+        asked = 1u;
+    } else if (code == KEY_OK && mark == MODE_SETTINGS) {
+        uint32_t queue = KEY_QUEUE;
+        if (QUEUE_MESSAGES(queue) != 0u || QUEUE_RECEIVERS(queue) != 1u
+            || (SETTINGS_LEVEL == 1u && (SETTINGS_WHICH & 0x0Fu) == SETTINGS_RESET && SETTINGS_OPTION == 0u)) {
+            asked = 1u;
+            mark = RESET_WAITS;
+        }
+    }
+    if (asked != 0u) {
+        uint32_t now = X_TICK_COUNT, mode = mark;   /* "mode" below: the mode, or RESET_WAITS   */
+#else
     if (code == KEY_AUTO_HELD) {
         uint32_t now = X_TICK_COUNT, mode = SYSTEM_MODE;
+#endif
         if (S->magic != LINK_MAGIC) {
             return 0u;                              /* nowhere to remember the first: none goes */
         }
@@ -1221,6 +1266,13 @@ uint32_t link_key_gate(uint32_t code) {
         }
         return 0u;
     }
+#ifdef LINK_RESET_TWICE
+    if (code != 0u && S->cal_mode == RESET_WAITS) {
+        S->cal_mode = 0u;                           /* another key: the confirmation starts over.
+                                                       (With no state yet this byte is nobody's:
+                                                       state_check() clears it with the rest.)  */
+    }
+#endif
 #endif
 #ifdef LINK_BOXES
     if (code == KEY_SAVE && SYSTEM_MODE == MODE_METER) {

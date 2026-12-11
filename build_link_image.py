@@ -72,6 +72,19 @@ GEN1HZ_FACTS = (
 # off, which was seen on the unit (2026-12-10). Nothing else of the word is touched, and the page
 # is not written.
 GENOFF_HOOK = (0x0802CE2C, bytes.fromhex("8af8582e"), "link_stub_gen_off", 0x0802CE30)
+# Only with --reset-twice: no byte of stock changes, but the gate goes by what stock's handler
+# of the blue key does in Settings, and the builder checks it is the code that was read.
+RESET_FACTS = (
+    (0x0800BE86, bytes.fromhex("95f8692f012a00f28c83"), "blue key in Settings: nothing past level 1"),
+    (0x0800BE90, bytes.fromhex("95f86a0f00f00f00411f18bf511c"), "blue key in Settings: the setting's low four bits; the level one up"),
+    (0x0800BEA6, bytes.fromhex("012900f04d82"), "blue key on Factory Reset in the list: to 0x0800C346"),
+    (0x0800BEAC, bytes.fromhex("022940f06c83"), "blue key in Settings: on only from among the options"),
+    (0x0800BEC8, bytes.fromhex("5f03"), "blue key among the options: the seventh setting goes to 0x0800C57A"),
+    (0x0800C346, bytes.fromhex("012085f86b0f"), "Factory Reset opens with the cursor on its second option"),
+    (0x0800C57A, bytes.fromhex("95f86b0f002800f0e282"), "Factory Reset's first option goes to 0x0800CB48"),
+    (0x0800CB48, bytes.fromhex("00201cf037fc"), "the settings saver called with 0: defaults, and off"),
+)
+
 GENOFF_FACTS = (
     (0x0802CE1C, bytes.fromhex("0fcb"), "start-up: four words of the settings page"),
     (0x0802CE26, bytes.fromhex("100a110c170e"), "start-up: the generator's word taken apart"),
@@ -647,7 +660,7 @@ def dec_bw(src: int, code: bytes, link: bool = False) -> int:
 # --- the stock image ------------------------------------------------------------------------
 
 def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts=False, gen1hz=False, keys=False,
-                   meter_stack=False) -> None:
+                   meter_stack=False, reset_twice=False) -> None:
     got = sha256(stock)
     if got != STOCK_SHA256:
         raise BuildError("stock image sha256 is %s, not V1.2.0 (%s): refusing" % (got, STOCK_SHA256))
@@ -690,7 +703,8 @@ def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts
                              + (LANGMENU_FACTS if langmenu else ()) + (TEXT_FACTS if texts else ())
                              + (GEN1HZ_FACTS if gen1hz else ())
                              + (GENOFF_FACTS if GENOFF_HOOK in hooks else ())
-                             + (METER_STACK_FACTS if meter_stack else ())):
+                             + (METER_STACK_FACTS if meter_stack else ())
+                             + (RESET_FACTS if reset_twice else ())):
         off = addr - APP_BASE
         if stock[off:off + len(want)] != want:
             raise BuildError("stock fact failed at %#010x (%s): found %s" % (addr, what, stock[off:off + len(want)].hex()))
@@ -937,6 +951,10 @@ def main() -> int:
     ap.add_argument("--calibration-window", type=int, default=3, metavar="SECONDS",
                     help="with --calibration-twice: how long after the first AUTO held a second one still counts, 3 to 9 s "
                          "(default 3)")
+    ap.add_argument("--reset-twice", action="store_true",
+                    help="with --calibration-twice: in Settings, the blue key on Factory Reset's first option, which puts "
+                         "the settings back to stock's defaults and switches the instrument off, does it only when it is "
+                         "pressed a second time, the next key and within the same window")
     ap.add_argument("--key-panels", action="store_true",
                     help="with --key-orders: a second list of keys. In the oscilloscope CH1, CH2 and TRIGGER, which put a panel "
                          "up; inside those panels up, down and, on the row of the channel on or off and on the trigger's rows, "
@@ -1019,18 +1037,22 @@ def main() -> int:
                              "give --meter-stack too")
         if args.key_watch and not args.key_orders:
             raise BuildError("--key-watch stands in the hook of --key-orders: give it too")
+        if args.reset_twice and not args.calibration_twice:
+            raise BuildError("--reset-twice stands on the gate of --calibration-twice: give it too")
         if args.calibration_window != 3 and not args.calibration_twice:
             raise BuildError("--calibration-window is the window of --calibration-twice: give it too")
         if not 3 <= args.calibration_window <= 9:
             raise BuildError("--calibration-window is 3 to 9 seconds")
         more = (("LINK_KEY_PANELS",) if args.key_panels else ()) + (("LINK_KEY_MENU",) if args.key_menu else ()) + (
             ("LINK_CAL_WINDOW=%d" % args.calibration_window,) if args.calibration_window != 3 else ()) + (
-            ("LINK_KEY_WATCH",) if args.key_watch else ()) + (("LINK_GEN_OFF",) if args.generator_off_at_start else ())
+            ("LINK_KEY_WATCH",) if args.key_watch else ()) + (("LINK_GEN_OFF",) if args.generator_off_at_start else ()) + (
+            ("LINK_RESET_TWICE",) if args.reset_twice else ())
         if langmenu and args.languages:
             raise BuildError("--language-menu and --languages are two ways of choosing the language: give one")
         menu = parse_menu(args.menu_wave, args.menu_usb_wave)
         stock = args.stock.read_bytes()
-        validate_stock(stock, hooks, calls, menu, langmenu, bool(args.texts), gen1hz, args.key_orders, args.meter_stack)
+        validate_stock(stock, hooks, calls, menu, langmenu, bool(args.texts), gen1hz, args.key_orders, args.meter_stack,
+                       args.reset_twice)
         texts = parse_texts(args.texts, stock)
         if args.menu_names and not menu:
             raise BuildError("--menu-names without --menu-wave or --menu-usb-wave: there is no entry to name")
@@ -1084,6 +1106,8 @@ def main() -> int:
         manifest["key_menu"] = True
     if args.key_watch:                          # only then, so that an image without it has the manifest it had
         manifest["key_watch"] = True
+    if args.reset_twice:                        # only then, so that an image without it has the manifest it had
+        manifest["reset_twice"] = True
     if args.generator_off_at_start:
         manifest["generator_off_at_start"] = True
         manifest["generator_off_site"] = "%#010x" % GENOFF_HOOK[0]
@@ -1107,6 +1131,9 @@ def main() -> int:
         print("keys    AUTO held starts the calibration only when held a second time within %d s" % args.calibration_window)
     if args.boxes_reset:
         print("keys    SAVE in the multimeter empties the MAX, MEAN and MIN boxes")
+    if args.reset_twice:
+        print("keys    in Settings, Factory Reset's first option resets only when the blue key is pressed a second time "
+              "within %d s" % args.calibration_window)
     if args.meter_stack:
         print("meter   %#010x: the dvom_RX task is created with %d words of stack (%d bytes; stock, %d)" % (
             METER_STACK[0], METER_STACK[2], 4 * METER_STACK[2], 4 * METER_STACK[1]))

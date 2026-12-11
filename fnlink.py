@@ -62,6 +62,8 @@ KEY_LOCK, KEY_UNLOCK = 0x4C, 0x55       # ... drop the keyboard's keys for the n
 KEY_LOCK_SECONDS = 3.0                  # how long a lock lasts with no request (link.c, LOCK_TICKS)
 FEATURE3_WATCH = 0x01                   # INFO, features3: the keyboard's keys counted by code, and the lock (--key-watch)
 FEATURE3_GEN_OFF = 0x02                 # ... the generator's output off at every power-on (--generator-off-at-start)
+FEATURE3_RESET = 0x04                   # ... Factory Reset's first option asked for twice (--reset-twice)
+RESET_WAITS = 0x80                      # KEY's byte of what waits for its second: not a mode, Factory Reset's first option
 # Stock's key codes (docs/stock_v120_notes.md): what its key scan sends for a key pressed, and for one held
 KEY_CODE_NAMES = {1: "power", 2: "AUTO", 3: "CH1", 4: "MOVE", 5: "SELECT", 6: "TRIGGER", 7: "PRM", 8: "CH2", 9: "SAVE", 10: "MENU",
                   11: "up", 12: "down", 13: "left", 14: "right", 15: "the blue key", 16: "AUTO held", 17: "MOVE held",
@@ -2394,6 +2396,9 @@ def cmd_info(link: Link, args) -> int:
     if i.get("features3", 0) & FEATURE3_WATCH:
         print("keys         the keyboard's keys are counted by code (keyboard), and a host can have them dropped while it works, "
               "all but the power key (lock)")
+    if i.get("features3", 0) & FEATURE3_RESET:
+        print("keys         in Settings, Factory Reset's first option resets only when the blue key is pressed a second time, "
+              "the next key and within %d s" % ((i["features2"] >> 4) or 3))
     if i.get("features3", 0) & FEATURE3_GEN_OFF:
         print("generator    its output starts off at every power-on, whatever it was at power-off")
     if i.get("features3", 0):
@@ -4774,7 +4779,14 @@ def cmd_press(link: Link, args) -> int:
             last["seq"], last["code"], KEY_RESULTS.get(last["result"], "result %d" % last["result"]))))
         print("sent         %d so far" % last["sent"])
         if "cal_kept" in last:
-            if info.get("features2", 0) & FEATURE2_CAL_TWICE:
+            if info.get("features3", 0) & FEATURE3_RESET:
+                # one count for the two keys that are asked for twice: the image keeps one
+                print("asked twice  AUTO held and Factory Reset's first option: kept back %d, let through %d so far; %s" % (
+                    last["cal_kept"], last["cal_let"],
+                    "Factory Reset's is waiting for its second" if last["cal_waiting"] == RESET_WAITS
+                    else "an AUTO held is waiting for its second, in mode %d" % last["cal_waiting"] if last["cal_waiting"]
+                    else "none waiting for a second"))
+            elif info.get("features2", 0) & FEATURE2_CAL_TWICE:
                 print("AUTO held    kept back %d, let through %d so far; %s" % (
                     last["cal_kept"], last["cal_let"], "one is waiting for its second, in mode %d" % last["cal_waiting"]
                     if last["cal_waiting"] else "none waiting for a second"))
