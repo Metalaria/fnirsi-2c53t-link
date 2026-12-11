@@ -1564,9 +1564,11 @@ def transistor_verdict(ways: dict) -> dict:
         return out
     if len(knees) == 1:
         (way, v), = knees.items()
-        out.update(kind="junction")
-        say("one junction only, from leg %s to leg %s (%.3f V at %s), and the third leg conducts to neither: a diode with a "
-            "leg to spare, or a MOSFET's own diode, not a bipolar transistor" % (way[0], way[1], v["volts"], _eng(v["amperes"], "A")))
+        third = "".join(sorted(set("123") - set(way)))
+        out.update(kind="junction", third=third)
+        say("one junction only, from leg %s to leg %s (%.3f V at %s), and leg %s conducts to neither. A bipolar transistor has "
+            "two: either leg %s makes no contact, or this is a diode with a leg to spare or a MOSFET's own diode" % (
+                way[0], way[1], v["volts"], _eng(v["amperes"], "A"), third, third))
         return out
     shared = None
     if len(knees) == 2:

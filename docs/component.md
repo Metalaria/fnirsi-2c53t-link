@@ -170,13 +170,37 @@ it, and the six together:
   a little lower at one current. The leg is named only when the two are 15 mV or more
   apart, read at the same current; two captures of one junction have differed by up to
   11 mV ([`curve.md`](curve.md)). Under that it says that it is not told.
-- One junction alone and a leg that conducts to neither is said to be that. Anything else
-  (a resistor between two legs, two junctions with no leg in common, nothing anywhere) is
-  not told as a transistor.
+- One junction alone and a leg that conducts to neither is said to be that, with the leg
+  that may make no contact. Anything else (a resistor between two legs, two junctions
+  with no leg in common, nothing anywhere) is not told as a transistor.
 
-As of 2026-12-11 this has run on built records only (`test/test_component.py`). The kept
-captures have one junction of a BC547B and one of a BC517, not their six ways. It does not
-give a gain, and with 3 V it does not reach a junction's reverse breakdown.
+It does not give a gain, and with 3 V it does not reach a junction's reverse breakdown.
+
+### Four transistors, 2026-12-11
+
+One of each, through the resistor marked 2 kohm, against a capture with no part
+([`sessions/2026-12-11_transistors`](../sessions/2026-12-11_transistors/README.md)):
+
+| Part | It says | The two junctions |
+|---|---|---|
+| BC547B | an NPN, base on leg 2; the collector not told | 0.702 V to leg 1 and 0.713 V to leg 3, at 1 mA: 11 mV apart |
+| BC557B | a PNP, base on leg 2; the collector not told | 0.715 V from leg 1 and 0.717 V from leg 3, at 1 mA: 2 mV apart |
+| BC517 | an NPN Darlington, base on leg 2, collector on leg 1, emitter on leg 3 | 0.715 V at 1 mA to leg 1, 1.273 V at 500 uA to leg 3 |
+| BC516 | a PNP Darlington, base on leg 2, collector on leg 1, emitter on leg 3 | 0.703 V at 1 mA from leg 1, 1.257 V at 500 uA from leg 3 |
+
+- The kind, NPN or PNP and Darlington or not, and the base are each part's own. In all
+  four the other four ways read nothing.
+- Collector on leg 1 and emitter on leg 3 is the order these four cases have seen from
+  their flat face, if leg 1 was the left one seen from there. That was the placing asked
+  for; it was not checked otherwise.
+- The two plain transistors show why the collector is named only from 15 mV: their
+  junctions are 11 and 2 mV apart. In the BC547B the lower one is on the leg the
+  Darlingtons have their collector on; in the BC557B the two are the same to within what
+  a capture repeats.
+- A first try of the BC547B read one junction only, and nothing in the four ways with leg
+  3 in them. Put in again, it read as above. The tool now names the leg that may make no
+  contact.
+- BC337, BC327, BD139 and BD140, which the owner also has, were not captured.
 
 ## The curve on the instrument's own screen
 
