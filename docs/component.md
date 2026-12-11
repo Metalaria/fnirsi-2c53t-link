@@ -1,0 +1,110 @@
+# What kind of part it is, from one capture
+
+`fnlink.py component` says what the part in `curve`'s circuit is: a resistor and its value,
+a capacitor and its value, something that conducts with a knee and which family of those,
+nothing, or a short. It needs no device: it reads records `scope` saved.
+
+    fnlink.py scope part/ --count 12
+    fnlink.py component part/ --ohms 995.9 --base same/
+
+The circuit and the capture are [`curve`'s](curve.md): the generator's sine of 3.0 V at
+100 Hz into a resistor, CH1 on the generator's end of the resistor, CH2 on the other end,
+where the part goes to the generator's ground; 2 ms and 1 V per division. `--base` is a
+capture taken with both probes on one point, as for `curve`, and can be left out.
+
+As of 2026-12-11 it has been run on kept captures and on built records
+(`test/test_component.py`), and not at a bench with the command in hand. What each of its
+answers rests on is under "What stands behind each answer".
+
+## How it decides
+
+1. **Does the part remember?** For each level CH1 takes, CH2's mean with the sweep going up
+   is taken from its mean with the sweep coming down. A part whose voltage depends only on
+   the current through it gives the same both ways; one that stores charge does not. Over
+   25 mV rms across the levels, or a part that keeps its mean voltage while the generator
+   sweeps, and it is taken to remember.
+2. **A part that remembers** is measured as a capacitor. With one tone on CH1, the
+   generator's sinusoid over the part's is `1 + R/Rp + j 2 pi f R C` for a capacitor `C`
+   with `Rp` across it, so the capacitor comes from the imaginary part and anything that
+   lets a steady current through from the real one. With a signal that is not one tone,
+   the current into the part is added up sample by sample and a time constant fitted to
+   the part's voltage; that is refused under five samples of time constant, where it gave
+   wrong values.
+3. **A part that does not** is read off `curve`'s points. Under 0.15 V across the resistor
+   over the top quarter of the sweep (0.06 V with `--base`): nothing flows that it can
+   tell. Under 0.12 V across the part there: a short. A straight line through the points
+   that leaves under 50 mV rms and crosses zero within 0.12 V: a resistor, its value from
+   the line's slope. Otherwise, if the current at half the top voltage is under a fifth of
+   the top current, a knee, and the family goes by its voltage at 1 mA:
+
+| At 1 mA | It says |
+|---|---|
+| 0.12 to 0.42 V | a Schottky or a germanium diode |
+| 0.42 to 0.85 V | a silicon junction: a diode, or two legs of a transistor |
+| 0.85 to 1.45 V | two silicon junctions in series, or an infrared LED |
+| 1.45 to 2.30 V | an LED: red, orange, yellow or an older green |
+| over 2.30 V | an LED: blue, white or a newer green; or a zener of under 3 V the wrong way round |
+
+   Where the sweep does not reach 1 mA the voltage is read at 500, 200 or 100 uA and 0.1 V
+   is added for each tenfold up to 1 mA, to choose the row; the line printed has the
+   voltage as read and says so.
+
+## What it can and cannot tell, with 1 kohm, 3 V and 100 Hz
+
+- A resistor from about 50 ohm to about 20 kohm (40 kohm with `--base`). Under that it is
+  a short to it, over that an open circuit; it says which bound.
+- A capacitor from about 20 nF to about 20 uF. A smaller one is an open circuit to it. A
+  larger one holds its voltage, and it says "more than" a value; a lower frequency or a
+  larger resistor brings it into reach.
+- A diode or an LED the wrong way round is an open circuit to it: the generator does not
+  go below zero. It says to turn the part round.
+- It names families, not parts. A 1N4148 and a 1N4007 are 6 mV apart at 1 mA in the kept
+  captures, and `curve` is not good to that.
+- An inductor: it would say that the part's voltage runs ahead of the generator's and give
+  no value. Not tried on one.
+- An electrolytic capacitor has to have its negative lead on the generator's ground.
+
+## What stands behind each answer
+
+**Kept captures of real parts** (one unit, 2026-12-01 and 2026-12-02, a sine of 100 Hz
+through 995.9 ohm; each with and without `--base`):
+
+| Capture | It says |
+|---|---|
+| `2026-12-01_curve/led` | an LED of the fourth row, by its 1.821 V at 1 mA (1.777 V with no `--base`) |
+| `2026-12-01_curve/1n4148`, `1n4007`; `2026-12-02_junctions/scope/1n4148_first`, `1n4148_last`, `1n5408`, `6a6`, `bc547b` | a silicon junction, 0.461 to 0.635 V at 1 mA |
+| `2026-12-02_junctions/scope/bc517` | two silicon junctions in series, 1.130 V (1.090 V with no `--base`) |
+| `2026-12-01_curve/same_signal`, `2026-12-02_junctions/scope/same_signal`, both probes on one point | nothing flows |
+
+Those eleven leave 3.9 to 8.9 mV between the sweep going up and coming down.
+
+**A kept capacitor, with no tone.** The electrolytic of 2026-12-01, 104.9 and 105.0 uF on
+a Brymen BM869s, behind the same resistor under tables of seven tones at 1 Hz, 0.8 ms a
+sample: 106.0 uF from `odd_tones_rc` (104.8 to 107.0 over its six pairs) and 104.6 uF
+against `odd_tones_same` as its `--base`; 109.0 uF from `sum_tones_rc` and 107.6 uF against
+`sum_tones_same`. The other kept capacitor, 63.6 nF on the Brymen,
+was captured under seven tones at 80 us a sample, less than one sample of time constant:
+it says that the part remembers and gives no value (the fit it refuses gave 88 to 105 nF).
+
+**Built records only**, with a count of 40 mV on each channel, levels of equal width and
+the two channels made to differ as a capture of 2026-12-01 had them: resistors of 47 ohm
+to 22 kohm (within 4 % from 1 to 2.2 kohm with `--base`, 12 % at 100 ohm, 25 % at the
+ends); a wire, 10 ohm, nothing, 1 Mohm; junctions of each row of the table; capacitors of
+22 nF to 22 uF under the sine (within 5 % from 470 nF to 4.7 uF, 15 % at 63.6 nF, 35 % at
+22 nF, 20 % at 22 uF), 100 uF and 1000 uF, which it bounds, 4.7 nF, which is open to it,
+and 1 uF with 2.2 kohm across it. No capture of a real resistor, of a real capacitor under
+the sine, of a Schottky or a germanium diode or of a blue LED is kept, so those answers
+and the first and last rows of the table have no real part behind them yet. The unit's
+levels are not of equal width ([`curve.md`](curve.md)); what that does to a capacitor read
+from a sine is not known.
+
+## The curve on the instrument's own screen
+
+`fnlink.py display xy` puts the oscilloscope's screen in X-Y, CH2 against CH1, with the
+instrument's own keys (MENU, the blue key twice, MENU twice), and `display yt` back; alone
+it shows which it is. It needs an image built with `--key-menu`. On the unit, 2026-12-10,
+with those keys ordered one at a time by `press`: stock's byte `ms[0x34]` read 1 with the
+screen drawing one curve from the lower left, a rise and then flat at about 0.6 V for a
+1N4148 behind 2 kohm, and 0 back in Y-T. The command itself has been run in emulation
+with stock's handlers, not on the unit. Whether `scope` still gets records with the
+screen in X-Y has not been looked at.

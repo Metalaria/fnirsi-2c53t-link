@@ -33,6 +33,8 @@ that can stream what it measures.
 | The keyboard's keys counted by code, and dropped while a host asks for it (`--key-watch`, with `--key-orders`); the MCU's flash size register in `INFO` | on the unit ([2026-12-11](docs/hardware_results_2026-12-11.md)): the counts, through two power-offs; the lock, the power key under it and its end 3 s after a host that was killed; the register, 1024 KB. In emulation only: an ordered key under the lock, the lock with the link off the bus |
 | The generator's output off at every power-on, whatever stock saved (`--generator-off-at-start`) | on the unit ([2026-12-11](docs/hardware_results_2026-12-11.md)): three starts, the byte in RAM at 0 with the page saved at 1; the clips were not measured |
 | The generator's amplitude set from the host (`fnlink.py amplitude VOLTS`; nothing new in the image, it needs `--key-orders`): the tool orders stock's own keys one by one and reads stock's bytes after each | yes: 3.0, 2.0, 0.1, 1.5 and 3.0 V asked for, 124 keys ordered in six runs, the amplitude stock shows right after each and a second meter on the output within 1.5 mV of what stock's table gives, but for one reading that did not repeat ([results](docs/hardware_results_2026-12-09.md#the-generators-amplitude-set-from-the-host)) |
+| What kind of part a capture of `curve`'s circuit has in it (`fnlink.py component`; no device, nothing in the image): a resistor or a capacitor with its value, a diode or an LED by family, nothing, a short ([`docs/component.md`](docs/component.md)) | on kept captures of one unit (an LED, seven captures of silicon junctions, a Darlington, a 105 uF capacitor, both probes on one point) and on built records; not at the bench with the command, and no real resistor, Schottky or blue LED behind it yet |
+| The oscilloscope's screen in X-Y or Y-T by name (`fnlink.py display xy`; it needs `--key-menu`) | in emulation with stock's handlers; its five keys one at a time on the unit ([2026-12-10](docs/component.md#the-curve-on-the-instruments-own-screen)), the command itself not yet |
 | A setting asked for by its value (`fnlink.py timebase`, `volts`, `waveform`, `duty` and `function`; nothing new in the image, they need `--key-orders`): the same way, for the oscilloscope's two scales, the generator's waveform and duty and the multimeter's function | yes (2026-12-10): the log has 21 orders with 77 keys, each key followed by stock's bytes saying what it does: the duty to 25 % and back, the sine and the square, the time base at 50 us, 20 ms and 2 ms, CH1 at 100 mV, 5 V and 1 V, CH2 at 500 mV and 1 V, and the multimeter to AC volts, temperature, resistance and the diode and back to DC volts. With the leads in the air the look in AC volts was not made and nothing was sent; with them joined it was. The ends of each scale, one channel alone, SELECT and an order given again only in emulation ([results](docs/hardware_results_2026-12-10.md)) |
 
 **Status: runs on one unit.** On 2026-11-23 both images were flashed on a retail 2C53T
@@ -874,10 +876,11 @@ checks fail.
 generator on the scope)
 and compares them with what the instrument showed. `test/test_bu86x.py`,
 `test/test_response.py`, `test/test_frequency.py`, `test/test_pairs.py`, `test/test_steps.py`, `test/test_sweep.py`,
-`test/test_inputs.py`, `test/test_curve.py`, `test/test_junction.py`, `test/test_current_check.py`
+`test/test_inputs.py`, `test/test_curve.py`, `test/test_component.py`, `test/test_junction.py`,
+`test/test_current_check.py`
 and `test/test_records.py` are of the same kind, for the second
 multimeter's packets and its logs beside the 2C53T's, for `response` and its captures,
-for `pairs`, `steps`, `sweep`, `curve` and `current-check`, and for what `scope` says of a
+for `pairs`, `steps`, `sweep`, `curve`, `component` and `current-check`, and for what `scope` says of a
 record that did not arrive and `levels`.
 
 `test/usbemu.py` runs the image's real code in Unicorn against register-level models of the
@@ -940,6 +943,7 @@ python fnlink.py press right                     # one key, sent by the instrume
 python fnlink.py probe ch1 x10                   # --key-menu: a channel's probe factor, in its panel by stock's own keys; `probe ch1` shows it
 python fnlink.py coupling ch2 dc                 # --key-menu: a channel's coupling, dc or ac; alone, it shows it
 python fnlink.py fft ch1 on                      # --key-menu: a channel's FFT on or off; alone, it shows it
+python fnlink.py display xy                      # --key-menu: the screen draws CH2 against CH1; `display yt` back; alone, it shows which
 python fnlink.py press ch1                       # --key-panels: CH1's panel up; then `press down`, `press ok`, `press menu`
 python fnlink.py press menu                      # --key-menu, in the oscilloscope: its menu up; then `press down`, `press ok` ... `press menu`
 python fnlink.py press prm                       # --key-menu: the panel of the measurements (`press ok`: its grid); in the multimeter's
@@ -959,6 +963,7 @@ python fnlink.py levels captures/                # how wide each level of the re
 python fnlink.py response captures/ --f0 100     # gain and phase of CH2 over CH1 at each tone of a multitone (no device)
 python fnlink.py frequency captures/              # each channel's frequency counted on the samples, finer than the one on the screen (no device)
 python fnlink.py curve captures/ --ohms 995.9    # current against voltage of a part behind a resistor, from both channels (no device)
+python fnlink.py component captures/ --ohms 995.9  # what that part is: a resistor or a capacitor and its value, a diode, an LED, nothing, a short (no device)
 python fnlink.py junction part.txt --ohms 995.9  # the same from a `sweep dc` log with a second meter on the part, and the junction that fits (no device)
 python fnlink.py current-check                   # before measuring a current: the meter's own readings say whether it is safe to
 ```
