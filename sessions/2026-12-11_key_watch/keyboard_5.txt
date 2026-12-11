@@ -1,0 +1,8 @@
+keyboard     17 keys found on it by stock's scan since the link's state was set up (each count stops at 255)
+  power           1   (code 1)
+  MOVE            6   (code 4)
+  left            1   (code 13)
+  right           5   (code 14)
+  the blue key    2   (code 15)
+  MENU held       2   (code 22)
+lock         none: the keyboard's keys go through; 7 keys dropped under a lock so far

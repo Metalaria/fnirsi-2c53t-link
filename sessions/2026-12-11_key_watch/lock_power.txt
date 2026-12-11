@@ -1,0 +1,2 @@
+error: write failed: IOHIDDeviceSetReport failed: (0xE00002D7) (iokit/common) device offline
+lock         the keyboard's keys are dropped for 60 s, all but power; it ends by itself 3 s after this stops asking

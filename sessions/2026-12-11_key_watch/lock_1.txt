@@ -1,0 +1,4 @@
+lock         the keyboard's keys are dropped for 30 s, all but power; it ends by itself 3 s after this stops asking
+lock         taken off; 4 keys were dropped under it
+  MOVE            3   (code 4)
+  right           1   (code 14)

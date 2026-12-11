@@ -1,0 +1,4 @@
+read     759468 bytes in 27 s
+image    8d89bf633696773b3cd8f8748cea6ab10627ef28d40ff5f82bba687d65f36b73
+flash    8d89bf633696773b3cd8f8748cea6ab10627ef28d40ff5f82bba687d65f36b73
+MATCH    the application area of the MCU flash is exactly this image
