@@ -1,0 +1,30 @@
+system mode  1 (multimeter)
+uptime       5.3 s
+08006020  32 00 ce ff 00 00 32 1e 88 13 00 00              2.....2.....
+20000F50  00 00 00 00 88 13 00 00 32 1e                    ........2.
+order        number 11: TRIGGER held: to the signal generator (code 19), in mode 1 (multimeter)
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 1
+generator    Sine Wave (index 0), 5kHz, duty 50 %, 3.0 V, byte0 0   raw 0000000088130000321e
+  rows       level 0 (the list of waveforms), row 0, digit 0
+rc=0
+waveform     0 (Sine Wave), to be 1 (Square Wave)
+keys         1 of the instrument's own: down
+waveform     1 (Square Wave)
+generator    Square Wave (index 1), 5kHz, duty 50 %, 3.0 V, byte0 0   raw 0001000088130000321e
+rc=0
+order        number 13: the blue key held: the generator's output off, and on again (code 23), in mode 3 (signal generator)
+result       sent by the instrument's key scan
+mode         3 (signal generator)
+generator    Square Wave (index 1), 5kHz, duty 50 %, 3.0 V, byte0 1   raw 0101000088130000321e
+  rows       level 0 (the list of waveforms), row 0, digit 0
+rc=0
+20000F50  01 01 00 00 88 13 00 00 32 1e                    ........2.
+order        number 14: SELECT held: to the oscilloscope (code 18), in mode 3 (signal generator)
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 3
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   0Hz, period 0s, duty +0.24 % / -99.75 %, width +0s / -0s, Vmax 30mV, Vmin 0V, Vpp 30mV, Amp 0V, Vrms 0V, Avg 0V
+  CH2 shown   0Hz, period 0s, duty +0.08 % / -99.91 %, width +0s / -0s, Vmax 10mV, Vmin 0V, Vpp 10mV, Amp 0V, Vrms 0V, Avg 0V
+rc=0

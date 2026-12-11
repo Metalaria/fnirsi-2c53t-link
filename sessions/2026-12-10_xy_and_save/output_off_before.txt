@@ -1,0 +1,14 @@
+order        number 1: TRIGGER held: to the signal generator (code 19), in mode 2 (oscilloscope)
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 2
+generator    Square Wave (index 1), 5kHz, duty 50 %, 3.0 V, byte0 1   raw 0101000088130000321e
+  rows       level 0 (the list of waveforms), row 0, digit 0
+rc=0
+20000F50  01 01 00 00 88 13 00 00 32 1e                    ........2.
+order        number 2: the blue key held: the generator's output off, and on again (code 23), in mode 3 (signal generator)
+result       sent by the instrument's key scan
+mode         3 (signal generator)
+generator    Square Wave (index 1), 5kHz, duty 50 %, 3.0 V, byte0 0   raw 0001000088130000321e
+  rows       level 0 (the list of waveforms), row 0, digit 0
+rc=0
+20000F50  00 01 00 00 88 13 00 00 32 1e                    ........2.

@@ -583,6 +583,11 @@ stub that stores 0 there and returns to `0x0802CE30`; the builder checks the byt
 On the unit ([2026-12-11](hardware_results_2026-12-11.md)) three starts with that image
 left the output's byte at 0 and the other four as saved, twice with the page read
 afterwards and its byte `0x24` at 1.
+Without that option, on [2026-12-10](hardware_results_2026-12-10.md#the-generators-output-across-a-power-off):
+a power-off with the output off and the waveform just changed left `00 00` in the page's
+bytes `0x24` and `0x25` and the unit started with the output off; one before it, with the
+output turned off and nothing else changed, was followed by a start with the output on,
+and the page was not read around it.
 
 ### The generator's screen and its keys (stock's handlers run in emulation on RAM of the unit)
 

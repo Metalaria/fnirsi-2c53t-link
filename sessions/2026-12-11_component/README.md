@@ -19,7 +19,8 @@ clip and hook was on a jumper wire of its own.
 | `1n4148/`, `1n4148_reversed/` | a 1N4148 with its band on the ground's side, and turned round |
 | `r330/`, `r5k1/`, `r10k/`, `r1m/` | resistors marked 330 ohm, 5K1, 10 kohm and 1 Mohm, none measured otherwise. The third was to be one of 10 ohm; the owner put the 10 kohm by mistake and said so afterwards |
 | `c104/` | a ceramic capacitor marked 104 |
-| `c2u2_first/` | an aluminium electrolytic marked 2.2 uF 50 V (HITANO, 85 C), its negative lead on the ground's side. In this capture the generator's end of the resistor swings from 0 to 1.68 V, a clean sine, where every other capture has 0 to 3 V; the owner changed nothing for it. Captured again later the same day, with 2.96 V peak to peak on CH1 by stock's own measurement, it read 2.24 uF (2.23 to 2.24 over the pairs); the records of that second capture are not here |
+| `c2u2_first/` | an aluminium electrolytic marked 2.2 uF 50 V (HITANO, 85 C), its negative lead on the ground's side. In this capture the generator's end of the resistor swings from 0 to 1.68 V, a clean sine, where every other capture has 0 to 3 V; the owner changed nothing for it |
+| `c2u2_second/`, `c2u2_second_status.txt` | the same capacitor put back and captured again 34 minutes later, with stock's own measurements of both channels just before (2.96 V peak to peak on CH1) and after it was taken out |
 | `led_red/` | a red LED, its short lead on the ground's side |
 | `status.txt` | the `generator` and `scope` lines of `status` and stock's own measurements of both channels, with no part, before the first capture |
 | `generator_direct.txt` | before all of it, the generator's red clip on CH1's hook and nothing else: stock's measurements of CH1 as it was, after the output was switched off and on again with `press output`, and after `freq 100`; then the first sixteen bytes of the generator's table. The headings are in Spanish, as they were written for the owner |

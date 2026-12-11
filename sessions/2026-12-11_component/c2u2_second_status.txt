@@ -1,0 +1,8 @@
+before, with the capacitor in place
+generator    Sine Wave (index 0), 100Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000064000000321e
+  CH1 shown   99Hz, period 10ms, duty +50.79 % / -49.20 %, width +5.09ms / -4.93ms, Vmax 2.96V, Vmin 0V, Vpp 2.96V, Amp 2.96V, Vrms 1.79V, Avg 1.47V
+  CH2 shown   100Hz, period 9.96ms, duty +49.66 % / -50.33 %, width +4.95ms / -5.01ms, Vmax 1.91V, Vmin 913mV, Vpp 993mV, Amp 980mV, Vrms 1.44V, Avg 1.4V
+after, with the capacitor taken out
+generator    Sine Wave (index 0), 100Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000064000000321e
+  CH1 shown   99Hz, period 10ms, duty +40.14 % / -59.85 %, width +4.03ms / -6ms, Vmax 3V, Vmin 0V, Vpp 3V, Amp 2.96V, Vrms 1.76V, Avg 1.42V
+  CH2 shown   99Hz, period 9.99ms, duty +48.19 % / -51.80 %, width +4.81ms / -5.17ms, Vmax 2.95V, Vmin 0V, Vpp 2.95V, Amp 2.93V, Vrms 1.75V, Avg 1.41V
