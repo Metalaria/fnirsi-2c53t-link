@@ -39,6 +39,14 @@ WATCH_MUTANTS are for --key-watch: built with --key-orders, the gate's two optio
 with no end or a tick short, the bus not looked at, a restart that leaves it, a count on
 the wrong code, the keyboard not looked at while an order waits, the two flags, the fields not set up, the answer.
 
+RESET_MUTANTS are for --reset-twice: built with --key-orders, the gate's two options and
+--reset-twice, after the code as it is built that way. The level, the setting or the option
+not looked at, the setting with its high bits, the wrong setting, mode or key, the queue or
+the key task not looked at, another key that does not start it over, the mark, the bit in
+INFO; and AUTO held, which goes through the same lines in such an image: every mutant of
+GATE_MUTANTS for the calibration is run again built this way, but the one whose line that
+build does not compile, which has its own here.
+
 Changes that are not in the list because no test can tell them from the code as it is:
   - taking watch_setup() out of key_watch(): state_check(), which every tick and every
     request runs first, has set the fields up before any scan of these tests;
@@ -600,6 +608,48 @@ WATCH_MUTANTS = [
      '        rs[55] = (uint8_t)(FLASH_SIZE_KB >> 8);', '        rs[55] = (uint8_t)FLASH_SIZE_KB;', 'link.c'),
 ]
 
+RESET = GATE + ("--reset-twice",)
+RESET_MUTANTS = [
+    ('reset: not said in INFO',
+     '#define LINK_FEATURE3_RESET  0x04u ', '#define LINK_FEATURE3_RESET  0u ', 'link.c'),
+    ('reset: the level not looked at',
+     '(SETTINGS_LEVEL == 1u && (SETTINGS_WHICH', '((SETTINGS_WHICH', 'link.c'),
+    ('reset: the option not looked at',
+     ' == SETTINGS_RESET && SETTINGS_OPTION == 0u)) {', ' == SETTINGS_RESET)) {', 'link.c'),
+    ('reset: the setting not looked at',
+     '(SETTINGS_LEVEL == 1u && (SETTINGS_WHICH & 0x0Fu) == SETTINGS_RESET && SETTINGS_OPTION == 0u)',
+     '(SETTINGS_LEVEL == 1u && SETTINGS_OPTION == 0u)', 'link.c'),
+    ('reset: the setting with its high bits',
+     '(SETTINGS_WHICH & 0x0Fu) == SETTINGS_RESET', 'SETTINGS_WHICH == SETTINGS_RESET', 'link.c'),
+    ('reset: the sixth setting',
+     '#define SETTINGS_RESET       6u', '#define SETTINGS_RESET       5u', 'link.c'),
+    ('reset: in any mode',
+     '} else if (code == KEY_OK && mark == MODE_SETTINGS) {', '} else if (code == KEY_OK) {', 'link.c'),
+    ('reset: in the panels of the oscilloscope',
+     '#define MODE_SETTINGS        4u', '#define MODE_SETTINGS        9u', 'link.c'),
+    ('reset: the wrong key',
+     '} else if (code == KEY_OK && mark == MODE_SETTINGS) {', '} else if (code == KEY_MENU && mark == MODE_SETTINGS) {', 'link.c'),
+    ('reset: the queue not looked at',
+     'if (QUEUE_MESSAGES(queue) != 0u || QUEUE_RECEIVERS(queue) != 1u\n            || (SETTINGS_LEVEL',
+     'if (QUEUE_RECEIVERS(queue) != 1u\n            || (SETTINGS_LEVEL', 'link.c'),
+    ('reset: the key task not looked at',
+     'if (QUEUE_MESSAGES(queue) != 0u || QUEUE_RECEIVERS(queue) != 1u\n            || (SETTINGS_LEVEL',
+     'if (QUEUE_MESSAGES(queue) != 0u\n            || (SETTINGS_LEVEL', 'link.c'),
+    ('reset: another key does not start it over',
+     '    if (code != 0u && S->cal_mode == RESET_WAITS) {', '    if (code > 0xFFu && S->cal_mode == RESET_WAITS) {', 'link.c'),
+    ('reset: no key starts it over',
+     '    if (code != 0u && S->cal_mode == RESET_WAITS) {', '    if (S->cal_mode == RESET_WAITS) {', 'link.c'),
+    ('reset: waits as the mode does',
+     '            mark = RESET_WAITS;\n', '', 'link.c'),
+    ('reset: the mark is a mode',
+     '#define RESET_WAITS          0x80u', '#define RESET_WAITS          4u', 'link.c'),
+    ('reset build: AUTO held is not asked for',
+     '    if (KEY_AUTO_HELD == code) {', '    if (0u == code + 1u) {', 'link.c'),
+    ('reset build: MOVE held is kept back too',
+     '    if (KEY_AUTO_HELD == code) {', '    if (KEY_AUTO_HELD == code || code == 17u) {', 'link.c'),
+] + [(m[0].replace("gate, calibration:", "reset build, calibration:"),) + tuple(m[1:]) for m in GATE_MUTANTS
+     if m[0].startswith("gate, calibration:") and m[0] != "gate, calibration: MOVE held is kept back too"]
+
 
 def key_section(test_source: str) -> str:
     """test_link_emu.py with everything between the start of main() and the key orders cut out,
@@ -658,9 +708,10 @@ def main() -> int:
     ap.add_argument("names", nargs="*", help="only these")
     args = ap.parse_args()
     if args.list:
-        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS))
+        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS + RESET_MUTANTS))
         return 0
-    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS}]
+    unknown = [n for n in args.names
+               if n not in {m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS + RESET_MUTANTS}]
     if unknown:
         ap.error("no such mutant: %s" % ", ".join(unknown))
     # the code as it is goes first: it has to pass, or a "killed" would mean nothing
@@ -677,6 +728,9 @@ def main() -> int:
     watch = [m + WATCH for m in WATCH_MUTANTS if not args.names or m[0] in args.names]
     if watch:
         todo += [("the code as it is, with the keys counted and the lock", None, None, "link.c") + WATCH] + watch
+    reset = [m + RESET for m in RESET_MUTANTS if not args.names or m[0] in args.names]
+    if reset:
+        todo += [("the code as it is, with Factory Reset asked for twice", None, None, "link.c") + RESET] + reset
     stock = args.stock.resolve()
     counts = {}
     with tempfile.TemporaryDirectory() as tmp:

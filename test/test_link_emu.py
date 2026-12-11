@@ -281,7 +281,8 @@ def main() -> int:
     image = args.image.read_bytes()
     manifest = json.loads(args.image.with_suffix(".json").read_text(encoding="utf-8"))
     # --key-watch and --generator-off-at-start: INFO's byte 52, and with either the flash size register after it
-    FEATURES3 = (1 if manifest.get("key_watch") else 0) | (2 if manifest.get("generator_off_at_start") else 0)
+    FEATURES3 = ((1 if manifest.get("key_watch") else 0) | (2 if manifest.get("generator_off_at_start") else 0)
+                 | (4 if manifest.get("reset_twice") else 0))
     INFO_LEN = 48 if FEATURES3 else 44
     sym = {k: int(v, 16) for k, v in manifest["symbols"].items()}
     vid, pid = (int(x, 16) for x in manifest["usb_vid_pid"].split(":"))
@@ -2467,6 +2468,216 @@ def main() -> int:
               | ((WINDOW // 1000) << 4 if WINDOW != 3000 else 0)
               and key_request(Keyboard(image, 2).e, 0)[3] == KEY_LEN, "%#x" % info[47])
 
+        # ---- --reset-twice: in Settings, the blue key on Factory Reset's first option asked for twice
+        reset_twice = bool(manifest.get("reset_twice"))
+        OK_KEY, UP_KEY, DOWN_KEY, RESET_WAITS, SAVER = 14, 10, 11, 0x80, 0x080293BC
+        LEVEL, WHICH, OPTION = STATE_BASE + 0xF69, STATE_BASE + 0xF6A, STATE_BASE + 0xF6B
+
+        def settings(e, level=1, which=6, option=0, mode=4):
+            for at, v in ((SYSTEM_MODE, mode), (LEVEL, level), (WHICH, which), (OPTION, option)):
+                e.w8(at, v)
+
+        def tap(kb, index, scans=5, rest=5):
+            """The codes the scan sends for a key pressed for `scans` and let go."""
+            before = len(kb.sent)
+            kb.press(index)
+            kb.scan(scans)
+            kb.release()
+            kb.scan(rest)
+            return [c for _, c, _, _ in kb.sent[before:]]
+
+        def handlers():
+            """A second emulator for stock's own key handlers, and the arguments its settings saver was
+            reached with: the saver switches the instrument off and does not return, so the run stops there."""
+            h = make(image, ram)
+            for routine in (KEY_SEND, 0x080423A8, 0x080421D8, 0x08041C38, 0x0804178C, 0x08041610):
+                h.stub(routine, lambda emu: 1)
+            h.mu.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))
+            saved = []
+            h.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: (saved.append(mu.reg_read(A.UC_ARM_REG_R0)), mu.emu_stop()),
+                          begin=SAVER, end=SAVER)
+            return h, saved
+
+        def handled(h, saved, code):
+            """Stock's handler of a key; True if it got to the settings saver."""
+            n = len(saved)
+            try:
+                h.call(struct.unpack_from("<I", stock, KEY_TABLE - 0x08007000 + 4 * (code - 1))[0] & ~1, limit=3000000)
+            except RuntimeError:
+                if len(saved) == n:
+                    raise
+            return len(saved) > n
+
+        def stock_ok(level, which, option):
+            h, saved = handlers()
+            settings(h, level, which, option)
+            got = handled(h, saved, 15)
+            return got, saved, (h.r8(SYSTEM_MODE), h.r8(LEVEL), h.r8(WHICH), h.r8(OPTION))
+
+        opened, on_first, on_second = stock_ok(0, 6, 0), stock_ok(1, 6, 0), stock_ok(1, 6, 1)
+        check("reset, stock's own handler of the blue key in Settings (emulated): on Factory Reset in the list it opens the two "
+              "options with the cursor on the second; on the second it goes back to the list; on the first it calls the "
+              "settings saver with 0, the one place that does",
+              opened == (False, [], (4, 1, 6, 1)) and on_second == (False, [], (4, 0, 6, 1))
+              and on_first[:2] == (True, [0]), "%s %s %s" % (opened, on_first, on_second))
+        elsewhere = {(level, which, option): stock_ok(level, which, option)[0]
+                     for level in (0, 1) for which in range(7) for option in range(4)}
+        check("reset, stock's handler: of the 56 places of the settings' cursor (two levels, seven settings, four options) the "
+              "saver is reached from that one alone; and with the setting's high four bits set, from that one still",
+              [k for k, v in elsewhere.items() if v] == [(1, 6, 0)] and stock_ok(1, 0x16, 0)[0] and not stock_ok(1, 0x16, 1)[0],
+              str([k for k, v in elsewhere.items() if v]))
+        h, saved = handlers()
+        settings(h, 1, 6, 1)
+        walk = []
+        for code in (11, 11, 12, 12, 11):
+            handled(h, saved, code)
+            walk.append(h.r8(OPTION))
+        check("reset, stock's handlers of up and down among Factory Reset's options: up to the first and no further, down to "
+              "the second and no further", walk == [0, 0, 1, 1, 0] and saved == [], str(walk))
+
+        if not reset_twice:
+            kb = Keyboard(image, 2)
+            settings(kb.e)
+            check("reset: an image without --reset-twice sends the blue key on Factory Reset's first option the first time, "
+                  "as stock does", tap(kb, OK_KEY) == [15] and tap(Keyboard(stock), OK_KEY) == [15])
+        else:
+            kb = Keyboard(image, 2)
+            settings(kb.e)
+            first = tap(kb, OK_KEY)
+            waiting = (kb.e.r8(CAL_MODE), kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET), bytes(key_request(kb.e, 0)[24:27]))
+            second = tap(kb, OK_KEY)
+            after = (kb.e.r8(CAL_MODE), kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET), bytes(key_request(kb.e, 0)[24:27]))
+            third, fourth = tap(kb, OK_KEY), tap(kb, OK_KEY)
+            check("reset: the blue key on Factory Reset's first option sends nothing the first time and its code the second; "
+                  "the third starts over; the KEY answer has 0x80 while one waits, and the two counts",
+                  first == [] and waiting == (RESET_WAITS, 1, 0, bytes([RESET_WAITS, 1, 0])) and second == [15]
+                  and after == (0, 1, 1, bytes([0, 1, 1])) and third == [] and fourth == [15]
+                  and (kb.e.r8(N_CAL_KEPT), kb.e.r8(N_CAL_LET)) == (2, 2), "%s %s %s %s %s %s" % (first, waiting, second, after, third, fourth))
+
+            def reset_second_at(ticks_after):
+                """A second press whose code comes `ticks_after` the first one's."""
+                kb = Keyboard(image, 2)
+                settings(kb.e)
+                tap(kb, OK_KEY)
+                t1 = kb.e.r32(CAL_TICK)
+                before = len(kb.sent)
+                kb.press(OK_KEY)
+                kb.scan(4)
+                kb.release()
+                while len(kb.sent) == before and kb.e.r32(CAL_TICK) == t1 and kb.scans < 200:
+                    kb.e.w32(X_TICK_COUNT, t1 + ticks_after - 10)     # the scan adds its 10
+                    kb.scan(1)
+                return [c for _, c, _, _ in kb.sent[before:]], kb.e.r32(CAL_TICK) - t1
+
+            edge = {x: reset_second_at(x) for x in (800, WINDOW - 10, WINDOW, WINDOW + 10, 60000)}
+            check("reset: the second counts up to %d ticks after the first, and at %d it is a first again" % (WINDOW, WINDOW + 10),
+                  [edge[x][0] for x in (800, WINDOW - 10, WINDOW)] == [[15]] * 3
+                  and [edge[x] for x in (WINDOW + 10, 60000)] == [([], WINDOW + 10), ([], 60000)], str(edge))
+
+            between = {}
+            for name, index, code in (("up", UP_KEY, 11), ("down", DOWN_KEY, 12), ("MENU", 9, 10), ("MOVE", 3, 4)):
+                kb = Keyboard(image, 2)
+                settings(kb.e)
+                between[name] = (tap(kb, OK_KEY), tap(kb, index), kb.e.r8(CAL_MODE), tap(kb, OK_KEY), kb.e.r8(CAL_MODE), code)
+            check("reset: any other key of the keyboard after the first press goes as it is and the confirmation starts over: "
+                  "the blue key after it is a first again",
+                  all(v[:5] == ([], [v[5]], 0, [], RESET_WAITS) for v in between.values()), str(between))
+
+            passes = {}
+            for name, state in (("the list", (0, 6, 0)), ("the second option", (1, 6, 1)), ("a third", (1, 6, 2))) + tuple(
+                    ("setting %d" % w, (1, w, 0)) for w in range(6)) + (("the oscilloscope's persistence panel", (1, 6, 0, 9)),
+                                                                       ("the generator", (1, 6, 0, 3)), ("the multimeter", (1, 6, 0, 1)),
+                                                                       ("the oscilloscope", (1, 6, 0, 2)), ("the screen of the modes", (1, 6, 0, 0))):
+                kb = Keyboard(image, 2)
+                settings(kb.e, *state)
+                passes[name] = (tap(kb, OK_KEY), kb.e.r8(N_CAL_KEPT))
+            kb = Keyboard(image, 2)
+            settings(kb.e, 1, 0x16, 0)
+            high = (tap(kb, OK_KEY), kb.e.r8(CAL_MODE))
+            check("reset: the blue key goes at once everywhere else: in Settings on the list, on Factory Reset's other option "
+                  "and on the first option of the other six settings, and with the same three bytes in the other modes; with "
+                  "the setting's high four bits set it is kept back, as stock's handler would reset",
+                  all(v == ([15], 0) for v in passes.values()) and high == ([], RESET_WAITS), "%s %s" % (passes, high))
+
+            busy = {}
+            for name, at, value in (("a key in the queue", FAKE_QUEUE + 0x38, 1), ("the key task not waiting", FAKE_QUEUE + 0x24, 0)):
+                kb = Keyboard(image, 2)
+                settings(kb.e, 1, 6, 1)                 # the cursor on the second option, as far as the bytes say
+                kb.e.w32(at, value)
+                held = tap(kb, OK_KEY)
+                kb.e.w32(FAKE_QUEUE + 0x38, 0)
+                kb.e.w32(FAKE_QUEUE + 0x24, 1)
+                busy[name] = (held, kb.e.r8(CAL_MODE), tap(kb, OK_KEY))
+                kb = Keyboard(image, 2)
+                settings(kb.e, 1, 6, 1, 2)              # not in Settings: the queue is not looked at
+                kb.e.w32(at, value)
+                busy[name] += (tap(kb, OK_KEY),)
+            check("reset: with a key still in stock's queue, or its key task not waiting, where the cursor will be is not "
+                  "known, and the blue key in Settings is kept back as a first; out of Settings it goes",
+                  all(v == ([], RESET_WAITS, [15], [15]) for v in busy.values()), str(busy))
+
+            kb = Keyboard(image, 2)
+            settings(kb.e)
+            mixed = [hold(kb, AUTO_KEY), kb.e.r8(CAL_MODE), tap(kb, OK_KEY), kb.e.r8(CAL_MODE), hold(kb, AUTO_KEY), kb.e.r8(CAL_MODE),
+                     tap(kb, OK_KEY), tap(kb, OK_KEY), hold(kb, AUTO_KEY), hold(kb, AUTO_KEY)]
+            check("reset and AUTO held, one gate: neither is the other's second. AUTO held in Settings waits as mode 4, the blue "
+                  "key after it is a first, AUTO held after that a first again; and each still goes at its own second",
+                  mixed == [[], 4, [], RESET_WAITS, [], 4, [], [15], [], [16]], str(mixed))
+
+            kb = Keyboard(image)                        # no tick has run: the link's state is not set up
+            settings(kb.e)
+            kb.e.mu.mem_write(LINK_RAM, bytes(0x1000))
+            none = (tap(kb, OK_KEY), tap(kb, OK_KEY), tap(kb, OK_KEY))
+            check("reset: with nowhere to remember the first, none goes", none == ([], [], []), str(none))
+
+            def reset_restarted(ticks):
+                """A first press; a restart that keeps the state, the tick count at 0 and `ticks` of the new boot
+                run; then one press alone, 800 ticks after the tick of the one before."""
+                kb = Keyboard(image, 2)
+                settings(kb.e)
+                kb.e.w32(X_TICK_COUNT, 5000)
+                tap(kb, OK_KEY)
+                t1 = kb.e.r32(CAL_TICK)
+                kb.e.w32(X_TICK_COUNT, 0)
+                kb.e.tick(ticks)
+                settings(kb.e)
+                kb.e.w32(X_TICK_COUNT, t1 + 800 - 100)
+                return tap(kb, OK_KEY), kb.e.r8(CAL_MODE)
+
+            check("reset: a first press is not remembered across a restart: with the state kept and the ticks of the new boot "
+                  "run, one press at the same time after power-on is a first",
+                  reset_restarted(1) == ([], RESET_WAITS) and reset_restarted(40) == ([], RESET_WAITS), str(reset_restarted(1)))
+
+            # the keys of a person, with stock's own handlers run for what the scan sends
+            def person(script):
+                kb = Keyboard(image, 2)
+                h, saved = handlers()
+                settings(h, 0, 6, 0)
+                trace = []
+                for index in script:
+                    kb.e.mu.mem_write(STATE_BASE, bytes(h.mu.mem_read(STATE_BASE, 0x1000)))
+                    if index is None:
+                        kb.e.w32(X_TICK_COUNT, kb.e.r32(X_TICK_COUNT) + WINDOW + 500)
+                        trace.append("wait")
+                        continue
+                    for code in tap(kb, index):
+                        if handled(h, saved, code):
+                            trace.append("reset")
+                    trace.append((h.r8(LEVEL), h.r8(OPTION)))
+                return trace, saved
+
+            plain = person((OK_KEY, UP_KEY, OK_KEY, OK_KEY))
+            check("reset, a person's keys with stock's handlers behind the image's scan: from the list, the blue key opens the "
+                  "options on the second, up goes to the first, the blue key there does nothing, and again resets (stock's handler "
+                  "has put the level at 2 by then)",
+                  plain == ([(1, 1), (1, 0), (1, 0), "reset", (2, 0)], [0]), str(plain))
+            once = person((OK_KEY, UP_KEY, OK_KEY, DOWN_KEY, OK_KEY, OK_KEY, UP_KEY, OK_KEY))
+            late = person((OK_KEY, UP_KEY, OK_KEY, None, OK_KEY, None, OK_KEY))
+            check("reset: one press on the first option never resets: not after going down and back to the list and in again, "
+                  "and not when the presses are further apart than the window",
+                  once == ([(1, 1), (1, 0), (1, 0), (1, 1), (0, 1), (1, 1), (1, 0), (1, 0)], [])
+                  and late == ([(1, 1), (1, 0), (1, 0), "wait", (1, 0), "wait", (1, 0)], []), "%s %s" % (once, late))
+
         # ---- --key-watch: the keyboard's keys counted by code, and a host's lock on them
         def watch(kb, flag=0):
             """(the answer's length, whether a lock stands, keys dropped, {code: count} of those found) from a KEY request for no key."""
@@ -2796,7 +3007,12 @@ def main() -> int:
               rc_info == 0 and rc_press == 0
               and ("AUTO held starts the oscilloscope's calibration only when held a second time" in said_info) == cal_twice
               and ("SAVE in the multimeter empties its MAX, MEAN and MIN boxes" in said_info) == boxes_reset
-              and ("AUTO held    kept back 0, let through 0 so far; none waiting for a second" in said_press) == cal_twice
+              and ("AUTO held    kept back 0, let through 0 so far; none waiting for a second" in said_press)
+              == (cal_twice and not manifest.get("reset_twice"))
+              and ("asked twice  AUTO held and Factory Reset's first option: kept back 0, let through 0 so far; none waiting "
+                   "for a second" in said_press) == bool(manifest.get("reset_twice"))
+              and ("Factory Reset's first option resets only when the blue key is pressed a second time" in said_info)
+              == bool(manifest.get("reset_twice"))
               and ("boxes        emptied 1 so far" in said_press) == boxes_reset, said_press[-200:])
         if boxes_reset:
             check("gate, fnlink: `boxes` empties them in the multimeter and says so; in the oscilloscope it does nothing and says that",

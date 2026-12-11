@@ -32,6 +32,7 @@ that can stream what it measures.
 | A third list of key orders (`--key-menu`, with `--key-panels` and `--meter-stack`): MENU and PRM in the oscilloscope, its menu's list and every panel of it, the blue key on every row of a channel's panel, PRM in the multimeter's DC volts and resistance; and `fnlink.py probe`, `coupling` and `fft`, which use it | by hand, yes: each key pressed on the unit with `fnlink.py keys` logging what it changes ([2026-12-04](docs/hardware_results_2026-12-04.md), [2026-12-10](docs/hardware_results_2026-12-10.md#the-oscilloscopes-menu-and-the-rest-of-its-panels-by-hand)). As orders, yes ([2026-12-10](docs/hardware_results_2026-12-10.md#the-third-list-as-orders-on-the-unit)): the menu's list and the panel of the persistence, the grid of the measurements, `probe`, `coupling` and `fft`, PRM in the multimeter's DC volts, and the refusals. The other panels and the other cells of the grid as orders, in emulation |
 | The keyboard's keys counted by code, and dropped while a host asks for it (`--key-watch`, with `--key-orders`); the MCU's flash size register in `INFO` | on the unit ([2026-12-11](docs/hardware_results_2026-12-11.md)): the counts, through two power-offs; the lock, the power key under it and its end 3 s after a host that was killed; the register, 1024 KB. In emulation only: an ordered key under the lock, the lock with the link off the bus |
 | The generator's output off at every power-on, whatever stock saved (`--generator-off-at-start`) | on the unit ([2026-12-11](docs/hardware_results_2026-12-11.md)): three starts, the byte in RAM at 0 with the page saved at 1; the clips were not measured |
+| Factory Reset's first option asked for twice (`--reset-twice`, with `--calibration-twice`): in stock, in Settings, the blue key on that option writes stock's defaults over the settings in use, saves them and switches the instrument off | not flashed. In emulation, with stock's own handlers run behind the image's scan: the first press does nothing, the same key again within the window resets, any other key in between starts it over |
 | The generator's amplitude set from the host (`fnlink.py amplitude VOLTS`; nothing new in the image, it needs `--key-orders`): the tool orders stock's own keys one by one and reads stock's bytes after each | yes: 3.0, 2.0, 0.1, 1.5 and 3.0 V asked for, 124 keys ordered in six runs, the amplitude stock shows right after each and a second meter on the output within 1.5 mV of what stock's table gives, but for one reading that did not repeat ([results](docs/hardware_results_2026-12-09.md#the-generators-amplitude-set-from-the-host)) |
 | What kind of part a capture of `curve`'s circuit has in it (`fnlink.py component`; no device, nothing in the image): a resistor or a capacitor with its value, a diode or an LED by family, nothing, a short ([`docs/component.md`](docs/component.md)) | at the bench on one unit ([2026-12-11](docs/component.md#at-the-bench-2026-12-11)): three resistors, two capacitors, a 1N4148 both ways round, a red LED, nothing; and on kept captures (seven of silicon junctions, a Darlington, a 105 uF capacitor). No Schottky, zener or LED that is not red behind it yet |
 | A part of three legs from six such captures (`fnlink.py transistor`; no device): its base, NPN or PNP, a Darlington, the collector where it can be told ([`docs/component.md`](docs/component.md#a-part-of-three-legs)) | at the bench on one unit ([2026-12-11](docs/component.md#four-transistors-2026-12-11)): a BC547B, a BC557B, a BC517 and a BC516, each told for what it is with its base; the collector of the two Darlingtons, and not of the two plain ones, whose junctions are 11 and 2 mV apart |
@@ -337,6 +338,26 @@ to six of the image's own, and the builder refuses a stock file that does not ha
 instruction there. It is the restore of saved settings that changes: a unit whose page
 has no saved settings does not go through that instruction, and takes stock's defaults
 as stock sets them.
+
+**Factory Reset asked for twice (`--reset-twice`; optional, needs `--calibration-twice`).**
+In Settings, the seventh setting is Factory Reset. Stock's blue key on it opens two
+options with the cursor on the second; on the second it goes back to the list; on the
+first it writes stock's defaults over the settings in use, saves them with the mark of a
+first start and switches the instrument off (`docs/stock_v120_notes.md`; the calibration
+tables are not among what it writes over). So in stock the keys are the blue key, up and
+the blue key. With this option the last of those is asked for twice, through the gate of
+`--calibration-twice` and with its window: the first press on the first option is kept
+back, and the same key again goes if it is the next key of the keyboard and comes within
+the window. Any other key in between and the blue key is a first again; so is one after
+the window, and one after a restart. Nothing is shown on the screen for the press kept
+back: the instrument stays where it was. Where the cursor will be when stock's key task
+gets to a key is known only if that task is waiting with nothing in its queue; with a key
+still on its way, the blue key in Settings is taken to be the one on that option and kept
+back. No byte of stock changes: the builder checks the eight places of stock's handler
+that the gate goes by, and refuses a stock file that does not have them. The gate keeps
+one pair of counts for the two keys it asks for twice, and `KEY`'s answer says which of
+them waits (Protocol). Not flashed on a unit: emulated, with stock's own handlers run for
+every key the image's scan sends.
 What a host has to know. MENU closes a panel that a key put up, from its grid too, and
 goes back one level in one that the list led to (`ms[0x355]`). With the probe's factor at
 X10, stock's volts and the link's are the tip's times ten; `fnlink.py volts` goes by it.
@@ -730,6 +751,9 @@ third needs the second and `--meter-stack`.
 `--key-orders`), and `--generator-off-at-start` the output off at power-on. Either makes
 `INFO` four bytes longer (Protocol). Without them the image is byte for byte the one the
 other options give.
+`--reset-twice` asks twice for Factory Reset's first option (above; it needs
+`--calibration-twice`, whose gate and window it uses), and makes `INFO` those four bytes
+longer too. Without it the image is byte for byte the one the other options give.
 `--languages` adds the language call described above, `--language-menu` the list of
 languages (one or the other), `--texts texts/es.txt` the Spanish texts (and
 `--texts texts/es-english-rows.txt` after it, if the unit is to stay in Spanish), and the menu entries
@@ -796,6 +820,10 @@ With `--key-watch` and `--generator-off-at-start`: `*_patch9_keys_watch.json` wi
 `--key-orders` and the first, `*_patch9_generator_off.json` with the second alone, and
 `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_window5_boxes_reset_panels_menu_watch_generator_off.json`
 with every option and `--calibration-window 5`.
+With `--reset-twice`: `*_patch9_keys_calibration_twice_boxes_reset_reset_twice.json` with
+`--key-orders`, the gate's two and it, and
+`*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_window5_boxes_reset_panels_menu_watch_generator_off_reset_twice.json`
+with every option and `--calibration-window 5`.
 Every one with `--key-orders` is of the code as it is now, in which a restart ends an
 order, the multimeter's looks and, with `--calibration-twice`, the first long press. The
 image on the unit is the one with every option but `--key-menu` as the code was before
@@ -854,6 +882,10 @@ And thirty-five with `--key-watch` (the power key dropped too, the lock with no 
 ticks short or 100 long, the bus not looked at, a restart that leaves it, a key counted
 under the wrong code, the keyboard not looked at while an order waits, the two flags, the
 fields not set up, the answer's bytes...).
+And thirty with `--reset-twice` (the level, the setting or the option not looked at, the
+setting with its high bits, the wrong setting, mode or key, the queue or the key task not
+looked at, another key that does not start it over, the mark; and, since AUTO held goes
+through the same lines in such an image, the calibration's mutants built that way).
 Eight of the 87 are for a restart: the boot never said young to the scan, said so one
 tick short or one long, at every tick or only in the link's modes, the scan not taking
 what it was told, and the order or the looks left standing.
@@ -1135,6 +1167,11 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   the keys found on the keyboard, the one of code *n* at byte 30 + *n*, each up to 255.
   A KEY request for no key with `0x4C` in byte 3 starts a lock, or renews it, for 3000
   ticks; with `0x55` it ends it.
+- INFO in an image built with `--reset-twice` is those 48 bytes too, with bit 2 of byte
+  52: Factory Reset's first option is asked for twice. In such an image the gate's first
+  byte in KEY's answer (byte 24) is `0x80` while that option's first press waits for its
+  second, and the mode, as before, while a long press of AUTO does; the two counts after
+  it are of both.
 - `0x06` KEY (patch 9, and only an image built with `--key-orders`: feature bit 7): byte 2
   is one of stock's key codes, or 0 to ask how the last order stands; bytes 4–7 have to be
   `0x3159454B` (`"KEY1"`), or the answer is status 2. The response carries sixteen bytes:
@@ -1201,6 +1238,9 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   in the image on the unit, where the order and the looks end by tick counts compared
   and the long press does not end: what that leaves open there is in the
   [results of 2026-12-09](docs/hardware_results_2026-12-09.md#the-links-state-after-a-restart-gone-through).
+- With `--reset-twice` the first press on Factory Reset's first option does nothing and
+  the screen does not say why; the second, if it is the next key and within the window,
+  resets as stock does. It has not been on a unit.
 - Under a lock of `--key-watch` the keyboard does nothing but power, and the screen does
   not say so. A host that stops asking, or a cable pulled, gives the keys back within 3 s,
   at the first key pressed after that.
