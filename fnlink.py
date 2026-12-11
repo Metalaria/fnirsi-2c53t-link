@@ -1154,6 +1154,296 @@ def cmd_curve(args) -> int:
     return 0
 
 
+# ---- `component`: what kind of part a capture of `curve`'s circuit has in it
+# Volts rms between CH2's mean at a level of CH1 with the sweep going up and with it coming down, over the
+# levels. A part with no memory gave 3.9 to 8.9 mV in the eleven captures of diodes, transistors, an LED and
+# both probes on one point kept from 2026-12-01 and 2026-12-02 (a sine of 100 Hz).
+COMPONENT_LOOP = 0.025
+COMPONENT_TONE_LEFT = 0.3       # more than this part of CH1's amplitude left after one sinusoid: not one tone
+COMPONENT_HELD = 0.5            # CH2's mean over CH1's less CH2's swing over CH1's: above it the part holds its voltage
+COMPONENT_FLAT = 0.06           # volts: a sinusoid of CH2 smaller than a count and a half is not measured, only bounded
+COMPONENT_TAU_SAMPLES = 5       # with no tone, a time constant shorter than this many samples is not fitted
+# Both over the top quarter of the sweep, where a part that conducts at all conducts most:
+COMPONENT_OPEN, COMPONENT_OPEN_BASE = 0.15, 0.06    # volts across the resistor at most: nothing flows that can be told
+COMPONENT_SHORT = 0.12          # volts across the part at most: nothing across it that can be told
+COMPONENT_LINE = 0.05           # volts rms left by a straight line through the levels: a resistor (0.019 to 0.021 with
+#                                 the probes on one point; 0.095 to 0.198 with the kept diodes and the LED)
+COMPONENT_LINE_AT_ZERO = 0.12   # volts: where that line may cross zero and still be a resistor's
+COMPONENT_KNEE = 0.2            # the current at half the top voltage over the top current: under it, a knee
+# What conducts with a knee, by the voltage across it at 1 mA: (from, to, what it is). The kept parts: two
+# 1N4148, a 1N4007, a 1N5408, a 6A6 and a BC547B's base and emitter in the second band (0.461 V the lowest,
+# the 6A6 with no --base), a BC517 in the third, a red LED in the fourth. The first and the last have no kept
+# part behind them.
+COMPONENT_KNEES = ((0.12, 0.42, "a Schottky or a germanium diode"),
+                   (0.42, 0.85, "a silicon junction: a diode, or two legs of a transistor"),
+                   (0.85, 1.45, "two silicon junctions in series (a Darlington's base and emitter, two diodes), or an infrared LED"),
+                   (1.45, 2.30, "an LED: red, orange, yellow or an older green"),
+                   (2.30, 9.99, "an LED: blue, white or a newer green; or a zener of under 3 V the wrong way round"))
+COMPONENT_DECADE = 0.1          # volts a tenfold of current, to bring a voltage read at another current to 1 mA
+
+
+def sweep_direction(volts, span: int) -> list:
+    """+1 where CH1 is going up, -1 where it is coming down, 0 where it turns or the record ends: the mean
+    of SPAN samples after each sample against the mean of SPAN before it, a count of CH1 apart or more."""
+    n, sums = len(volts), [0.0]
+    for v in volts:
+        sums.append(sums[-1] + v)
+    out = [0] * n
+    for i in range(span, n - span):
+        d = (sums[i + span + 1] - sums[i + 1] - sums[i] + sums[i - span]) / span
+        out[i] = 1 if d > 0.04 else -1 if d < -0.04 else 0
+    return out
+
+
+def _fit3(columns, values) -> list:
+    """Least squares of VALUES on three columns (normal equations, Gauss-Jordan); None if they do not span."""
+    m = [[sum(a * b for a, b in zip(ci, cj)) for cj in columns] + [sum(a * b for a, b in zip(ci, values))] for ci in columns]
+    for c in range(3):
+        pivot = max(range(c, 3), key=lambda r: abs(m[r][c]))
+        if abs(m[pivot][c]) < 1e-30:
+            return None
+        m[c], m[pivot] = m[pivot], m[c]
+        for r in range(3):
+            if r != c:
+                f = m[r][c] / m[c][c]
+                m[r] = [a - f * b for a, b in zip(m[r], m[c])]
+    return [m[i][3] / m[i][i] for i in range(3)]
+
+
+def component_series(folder, match=None) -> tuple:
+    """The pairs of a folder in which CH1 sweeps, as ([(CH1's levels in volts, the voltage before the
+    resistor, the voltage across the part)], sample period): the first sample of a record, a filler, left
+    out. With `match` (channel_match's of both probes on one point) the last two are both CH2's readings
+    brought to volts by its line: what CH2 read at that level of CH1 in that capture, and what it reads
+    now. Without it they are the two channels as they come."""
+    pairs, _ = curve_pairs(folder)
+    if not pairs:
+        raise LinkError("CH1 does not sweep in any pair of %s: there is nothing to tell a part by" % folder)
+    out = []
+    for one, two in pairs:
+        if one["clipped"] or two["clipped"]:
+            raise LinkError("a record in %s is clipped: lower the amplitude or raise the volts per division" % folder)
+        raw, v = one["volts"][1:], two["volts"][1:]
+        if match is None:
+            out.append((raw, raw, v))
+        else:
+            gain, offset, table = match["gain"], match["offset"], match["levels"]
+            before = [(table[x][0] - offset) / gain if x in table and table[x][1] >= CURVE_MIN_SAMPLES else x for x in raw]
+            out.append((raw, before, [(y - offset) / gain for y in v]))
+    return out, pairs[0][0]["settings"]["sample_period"], pairs[0][0]["levels"]
+
+
+def component_measure(folder, ohms: float, match=None) -> dict:
+    """What `component` goes by, from the records of a folder:
+
+    "tone": the frequency if CH1 is one sinusoid, else None. "loop": volts rms between the part's voltage
+    with the sweep going up and coming down, level by level, and "lag" its mean (negative when the part's
+    voltage runs behind the generator's). "mean" and "swing": the part's mean voltage over the generator's,
+    and its rms about the mean over the generator's. With a tone, "inverse": the generator's sinusoid over
+    the part's as a complex number, pair by pair (1 + R/Rp + j 2 pi f R C for a resistor Rp and a capacitor C
+    side by side), and "amplitude": the part's sinusoid in volts. Without one, "tau": the time constant that
+    fits each pair as a capacitor's (seconds, None where none does) and "left": what that fit leaves of the
+    part's rms about its mean."""
+    series, period, levels = component_series(folder, match)
+    guess = record_frequency(levels, period)
+    tone = None
+    if guess:
+        tone = tune_f0(series[0][1], period, guess[0], [1], 0.02)
+        amps, _, left = harmonic_fit(series[0][1], period, tone, [1])
+        if left > COMPONENT_TONE_LEFT * abs(amps[1]):
+            tone = None
+    span = max(2, min(16, round(1.0 / (tone * period * 16)))) if tone else 8
+    up, down, inverse, amplitude, taus = {}, {}, [], [], []
+    mean_u = mean_v = var_u = var_v = left_c = 0.0
+    for raw, before, across in series:
+        for x, y, d in zip(raw, across, sweep_direction(raw, span)):
+            if d:
+                cell = (up if d > 0 else down).setdefault(x, [0, 0.0])
+                cell[0] += 1
+                cell[1] += y
+        n = len(across)
+        mu, mv = sum(before) / n, sum(across) / n
+        mean_u, mean_v = mean_u + mu, mean_v + mv
+        var_u += sum((x - mu) ** 2 for x in before) / n
+        var_v += sum((y - mv) ** 2 for y in across) / n
+        if tone:
+            a1 = harmonic_fit(before, period, tone, [1])[0][1]
+            a2 = harmonic_fit(across, period, tone, [1])[0][1]
+            amplitude.append(abs(a2))
+            inverse.append(a1 / a2 if abs(a2) > 1e-6 else complex(1e6, 0))
+        else:
+            # a capacitor's voltage is what has flowed into it over its value: across = v0 + drift x t + sum / tau
+            flowed, total = [], 0.0
+            for x, y in zip(before, across):
+                total += (x - y) * period
+                flowed.append(total)
+            fit = _fit3([[1.0] * n, [i * period for i in range(n)], flowed], across)
+            if fit is None or fit[2] <= 0:
+                taus.append(None)
+                left_c += sum((y - mv) ** 2 for y in across) / n
+            else:
+                taus.append(1.0 / fit[2])
+                left_c += sum((y - fit[0] - fit[1] * i * period - fit[2] * w) ** 2 for i, (y, w) in enumerate(zip(across, flowed))) / n
+    both = [(up[x][1] / up[x][0] - down[x][1] / down[x][0], min(up[x][0], down[x][0])) for x in up
+            if x in down and up[x][0] >= CURVE_MIN_SAMPLES and down[x][0] >= CURVE_MIN_SAMPLES]
+    weight = sum(n for _, n in both)
+    return {"pairs": len(series), "period": period, "tone": tone,
+            "loop": math.sqrt(sum(d * d * n for d, n in both) / weight) if weight else 0.0,
+            "lag": sum(d * n for d, n in both) / weight if weight else 0.0, "loop_levels": len(both),
+            "mean": mean_v / mean_u if mean_u > 0 else 0.0, "swing": math.sqrt(var_v / var_u) if var_u > 0 else 0.0,
+            "generator": (min(min(b) for _, b, _ in series), max(max(b) for _, b, _ in series)),
+            "inverse": inverse, "amplitude": amplitude, "tau": taus,
+            "left": math.sqrt(left_c / var_v) if not tone and var_v > 0 else None}
+
+
+def component_line(points, ohms: float) -> tuple:
+    """The straight line through a curve's points, as the part's voltage against the voltage before the
+    resistor: (slope, where it crosses zero in volts, volts rms left), each point by its samples."""
+    xy = [(v + i * ohms, v, n) for v, i, n in points]
+    w = sum(n for _, _, n in xy)
+    mx, my = sum(x * n for x, _, n in xy) / w, sum(y * n for _, y, n in xy) / w
+    slope = sum((x - mx) * (y - my) * n for x, y, n in xy) / sum((x - mx) ** 2 * n for x, _, n in xy)
+    zero = my - slope * mx
+    return slope, zero, math.sqrt(sum((y - slope * x - zero) ** 2 * n for x, y, n in xy) / w)
+
+
+def component_top(points, ohms: float) -> tuple:
+    """(volts across the resistor, volts across the part, volts before the resistor), each the mean over the
+    points of the top quarter of the sweep by their samples: one level that reads off does not decide."""
+    by_before = sorted((v + i * ohms, v, i * ohms, n) for v, i, n in points)
+    top = by_before[-max(3, len(by_before) // 4):]
+    w = sum(n for _, _, _, n in top)
+    return sum(d * n for _, _, d, n in top) / w, sum(v * n for _, v, _, n in top) / w, sum(b * n for b, _, _, n in top) / w
+
+
+def component_current_at(points, volts: float) -> float:
+    """The current of a curve at a voltage across the part, between the points on either side of it."""
+    by_volts = sorted(curve_smooth(points))
+    for (v0, i0, _), (v1, i1, _) in zip(by_volts, by_volts[1:]):
+        if v0 <= volts <= v1 and v1 > v0:
+            return i0 + (i1 - i0) * (volts - v0) / (v1 - v0)
+    return by_volts[0][1] if volts < by_volts[0][0] else by_volts[-1][1]
+
+
+def component_verdict(folder, ohms: float, match=None) -> dict:
+    """What the part between CH2's point and ground is, with OHMS between CH1's point and CH2's.
+
+    {"kind": "capacitor", "holds", "memory", "open", "short", "resistor", "knee" or "unknown"; "lines": what
+    to print about it; and, by kind, "farads" (with "low" and "high", the least and the most of the pairs),
+    "at_least" (farads), "ohms" (with "low" and "high"), "volts" and "amperes" (a knee's voltage and the
+    current it was read at), "family" (the entry of COMPONENT_KNEES)}; and "measure" and "points"."""
+    m = component_measure(folder, ohms, match)
+    points = curve_points(folder, ohms, match)[0]
+    out = {"measure": m, "points": points, "lines": []}
+    say = out["lines"].append
+    top_v, top_i = max(v for v, _, _ in points), max(i for _, i, _ in points)
+    held = m["mean"] - m["swing"] > COMPONENT_HELD
+    if m["loop"] > COMPONENT_LOOP or held:
+        if m["tone"]:
+            inv = sum(m["inverse"]) / len(m["inverse"])
+            turn = 2 * math.pi * m["tone"] * ohms
+            each = sorted(z.imag / turn for z in m["inverse"])
+            if sum(m["amplitude"]) / len(m["amplitude"]) < COMPONENT_FLAT:
+                least = math.sqrt(max(0.0, ((m["generator"][1] - m["generator"][0]) / 2 / COMPONENT_FLAT) ** 2 - 1)) / turn
+                out.update(kind="holds", at_least=least)
+                say("it holds %.2f of the generator's mean voltage while the generator sweeps, and moves less than %s with it: "
+                    "a capacitor of more than %s (a lower frequency or a larger resistor would measure it), or something that "
+                    "keeps a charge, like a battery" % (m["mean"], _eng(COMPONENT_FLAT, "V"), _eng(least, "F")))
+            elif inv.imag <= 0:
+                out.update(kind="memory")
+                say("its voltage depends on which way the sweep goes, and it runs ahead of the generator's: not a capacitor. An "
+                    "inductor would do that; this tool has not been tried on one and gives no value")
+            else:
+                out.update(kind="capacitor", farads=inv.imag / turn, low=each[0], high=each[-1])
+                say("a capacitor of %s (%s to %s over the pairs, %d), from how far its voltage runs behind the generator's at %s "
+                    "with %s in series" % (_eng(out["farads"], "F"), _eng(each[0], "F"), _eng(each[-1], "F"), m["pairs"],
+                                           _eng(m["tone"], "Hz"), _eng(ohms, "ohm")))
+                if inv.real - 1 > 0.15:
+                    say("and it lets a steady current through as %s across it would: a resistor beside it, or a capacitor that "
+                        "leaks" % _eng(ohms / (inv.real - 1), "ohm"))
+        else:
+            good = sorted(t for t in m["tau"] if t)
+            if len(good) < len(m["tau"]) or m["left"] > 0.35:
+                out.update(kind="memory")
+                say("its voltage depends on which way the sweep goes, and a capacitor alone does not fit it (%d %% of its swing "
+                    "left). CH1 is not one tone: with the generator's sine this tool can say more" % round(100 * m["left"]))
+            elif good[len(good) // 2] < COMPONENT_TAU_SAMPLES * m["period"]:
+                out.update(kind="memory")
+                say("its voltage runs behind the generator's by less than %d samples (%s), too little to fit a capacitor to with a "
+                    "signal that is not one tone: with the generator's sine this tool measures it" % (
+                        COMPONENT_TAU_SAMPLES, _eng(COMPONENT_TAU_SAMPLES * m["period"], "s")))
+            else:
+                farads = good[len(good) // 2] / ohms
+                out.update(kind="capacitor", farads=farads, low=good[0] / ohms, high=good[-1] / ohms)
+                say("a capacitor of %s (%s to %s over the pairs, %d), from the current that flows into it sample by sample with %s "
+                    "in series; the fit leaves %d %% of its swing" % (_eng(farads, "F"), _eng(out["low"], "F"), _eng(out["high"], "F"),
+                                                                     m["pairs"], _eng(ohms, "ohm"), round(100 * m["left"])))
+        return out
+    slope, zero, left = component_line(points, ohms)
+    drop, held_v, gen = component_top(points, ohms)
+    limit = COMPONENT_OPEN_BASE if match else COMPONENT_OPEN
+    if drop < limit:
+        out.update(kind="open", at_least=ohms * (gen - limit) / limit)
+        say("nothing flows that this can tell: %s across the resistor at the top of the sweep. An open circuit, more than %s, or "
+            "a diode or an LED the wrong way round (turn the part round and capture again)" % (_eng(drop, "V"), _eng(out["at_least"], "ohm")))
+    elif held_v < COMPONENT_SHORT:
+        out.update(kind="short", at_most=ohms * COMPONENT_SHORT / (gen - COMPONENT_SHORT))
+        say("nothing across it that this can tell: %s at the top of the sweep. A short circuit, or less than %s" % (
+            _eng(held_v, "V"), _eng(out["at_most"], "ohm")))
+    elif (left < COMPONENT_LINE and abs(zero) < COMPONENT_LINE_AT_ZERO and 0 < slope < 1
+          and component_current_at(points, top_v / 2) > COMPONENT_KNEE * top_i):
+        value = ohms * slope / (1 - slope)
+        low, high = (ohms * k / (1 - k) for k in (max(slope - 0.02, 1e-3), min(slope + 0.02, 0.999)))
+        out.update(kind="resistor", ohms=value, low=low, high=high)
+        say("a resistor of %s (%s to %s if the two channels differ by 2 %% of the screen): its voltage is %.3f of the generator's "
+            "all along the sweep, with %s rms left by the straight line" % (_eng(value, "ohm"), _eng(low, "ohm"), _eng(high, "ohm"),
+                                                                          slope, _eng(left, "V")))
+    else:
+        reached = [(a, curve_voltage_at(points, a)) for a in CURVE_CURRENTS if a >= CURVE_SLOPE_FROM]
+        reached = [(a, v) for a, v in reached if v is not None]
+        at = [(a, v) for a, v in reached if a <= 1e-3]
+        if at and component_current_at(points, top_v / 2) <= COMPONENT_KNEE * top_i:
+            amperes, volts = at[-1]
+            at_1ma = volts + COMPONENT_DECADE * math.log10(1e-3 / amperes)
+            family = next((k for k, (low, high, _) in enumerate(COMPONENT_KNEES) if low <= at_1ma < high), None)
+            out.update(kind="knee", volts=volts, amperes=amperes, family=family)
+            if family is None:
+                say("it conducts with a knee, %.3f V at %s, which is under any junction this tool knows" % (volts, _eng(amperes, "A")))
+            else:
+                say("%s, by its %.3f V at %s%s" % (COMPONENT_KNEES[family][2], volts, _eng(amperes, "A"),
+                                                   "" if amperes == 1e-3 else " (the sweep does not reach 1 mA)"))
+            say("which part of that kind it is, this does not tell: `curve` has its voltage at each current")
+        else:
+            out.update(kind="unknown")
+            say("it conducts, up to %s at %.3f V, neither as a resistor (a straight line leaves %s rms and crosses zero at %+.3f V) "
+                "nor with a knee this tool knows: see `curve`" % (_eng(top_i, "A"), top_v, _eng(left, "V"), zero))
+    return out
+
+
+def cmd_component(args) -> int:
+    """What kind of part is between CH2's point and ground, from records of both channels taken as for `curve`."""
+    match = channel_match(args.base) if args.base else None
+    if match and match["left"] > CURVE_REFERENCE_LEFT:
+        raise LinkError("%s is not the same signal on both channels: CH2 is %s rms away from its line on CH1, where the two "
+                        "channels on one point leave about 35 mV. Records of two captures in one folder?"
+                        % (args.base, _eng(match["left"], "V")))
+    found = component_verdict(args.folder, args.ohms, match)
+    m, points = found["measure"], found["points"]
+    print("records      %d pair%s in %s, %s a sample, %s between the probes%s" % (
+        m["pairs"], "" if m["pairs"] == 1 else "s", args.folder, _eng(m["period"], "s"), _eng(args.ohms, "ohm"),
+        "; CH2 against itself in %s" % args.base if match else "; the two channels taken to agree (no --base)"))
+    print("generator    %.2f to %.2f V before the resistor, %s" % (
+        m["generator"][0], m["generator"][1], "one tone of %s" % _eng(m["tone"], "Hz") if m["tone"] else "not one tone"))
+    print("sweep        up to %.3f V across the part; up to %s through it" % (max(v for v, _, _ in points), _eng(max(i for _, i, _ in points), "A")))
+    print("up and down  %s rms between the part's voltage with the sweep going up and coming down, over %d levels (%s)" % (
+        _eng(m["loop"], "V"), m["loop_levels"],
+        "more than %s: it remembers" % _eng(COMPONENT_LOOP, "V") if m["loop"] > COMPONENT_LOOP
+        else "a part with no memory leaves under %s" % _eng(COMPONENT_LOOP, "V")))
+    for k, line in enumerate(found["lines"]):
+        print("%-12s %s" % ("component" if k == 0 else "", line))
+    return 0
+
+
 # How many levels on each side the ramp's own density is averaged over. The patterns seen on the unit repeat
 # every 4, 15 and 21 or 22 levels (2026-12-09), so 23 levels hold one of the longest.
 LEVELS_HALF = 11
@@ -4180,6 +4470,69 @@ def cmd_channel_row(link: Link, args) -> int:
     return 0 if at["settings"] == after else 1
 
 
+# The oscilloscope's display mode, the first entry of its menu: stock's byte ms[0x34] and its two values
+# (on the unit, 2026-12-10: 1 with the screen drawing CH2 against CH1).
+DISPLAY_OFFSET, DISPLAY_MODES = 0x34, {"yt": 0, "xy": 1}
+
+
+def display_state(link: Link) -> dict:
+    scope, ui = link.read(SCOPE_STATE_ADDR, SCOPE_STATE_LEN), link.read(UI_ADDR, UI_LEN)
+    return {"mode": ui[8], "level": ui[9], "panel": ui[10], "row": ui[11], "display": scope[DISPLAY_OFFSET], "settings": bytes(scope[:12])}
+
+
+def display_where(s: dict) -> str:
+    return "mode %d, the menu's bytes %d, 0x%02X and 0x%02X (level, panel, row), the display's byte %d, the channels' twelve bytes %s" % (
+        s["mode"], s["level"], s["panel"], s["row"], s["display"], s["settings"].hex())
+
+
+def cmd_display(link: Link, args) -> int:
+    """Set the oscilloscope's screen to Y-T (the channels against time) or X-Y (CH2 against CH1) with the
+    instrument's own keys: MENU puts the menu's list up, the blue key goes into its first entry, the blue
+    key again changes the mode, which has two values, and MENU twice closes the panel and the list."""
+    said = {0: "Y-T", 1: "X-Y"}
+    if args.value is None:
+        now = display_state(link)["display"]
+        print("display      %s" % said.get(now, "byte %d, which this tool does not know" % now))
+        return 0
+    wanted = DISPLAY_MODES[args.value.lower()]
+    info = named_order(link, 2, "the display's mode", "`press scope` goes there; with a panel or the menu up, `press menu` closes it")
+    if not info.get("features2", 0) & FEATURE2_MENU:
+        raise LinkError("this image does not take MENU in the oscilloscope: it needs --key-menu. Nothing was sent")
+    taps = Taps(link, lambda: display_state(link), display_where)
+    at = start = taps.state()
+    now, settings = start["display"], start["settings"]
+    if now not in said:
+        raise LinkError("the display's byte is %d, which this tool does not know. Nothing was sent" % now)
+    print("display      %s, to be %s" % (said[now], said[wanted]))
+    if now == wanted:
+        print("keys         none: it is that already")
+        return 0
+    link.hold()                                     # the menu is mode 9, where the link stays only for a host that asks
+
+    def up(level, entry, display):
+        return lambda s: ((s["mode"], s["level"], s["panel"] & 0x0F) == (9, level, entry) and s["display"] == display
+                          and s["settings"] == settings)
+    try:
+        at = taps.tap("menu", lambda s: (s["mode"], s["level"]) == (9, 0) and s["panel"] & 0x0F <= 7 and s["display"] == now
+                      and s["settings"] == settings, "with the menu's list up and nothing changed")
+        while at["panel"] & 0x0F:
+            entry = (at["panel"] & 0x0F) - 1
+            at = taps.tap("up", up(0, entry, now), "with the list's cursor on entry %d and nothing changed" % entry)
+        at = taps.tap("ok", up(1, 0, now), "in the panel of the display's mode with nothing changed")
+        at = taps.tap("ok", up(1, 0, wanted), "with the display's mode changed, and nothing of the two channels")
+        at = taps.tap("menu", up(0, 0, wanted), "back on the menu's list")
+        at = taps.tap("menu", lambda s: s["mode"] == 2 and s["display"] == wanted and s["settings"] == settings,
+                      "back in the oscilloscope with the menu closed")
+    except LinkError as error:
+        if link.info()["mode"] == 9:
+            raise LinkError("%s. The menu or a panel is up: `press menu` closes it" % str(error).rstrip(".")) from None
+        raise
+    print("\n".join(taps.lines()))
+    print("display      %s" % said[at["display"]])
+    print("\n".join(status_line(link, info, ("scope",))))
+    return 0 if at["display"] == wanted else 1
+
+
 def cmd_press(link: Link, args) -> int:
     """Have the instrument's own key scan send one key, or list what it would take."""
     info = link.info()
@@ -4545,6 +4898,12 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("--base", type=Path, help="records of the same signal on both channels, to put CH2 on CH1's scale")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write the points: volts, amperes, samples")
     p.set_defaults(fn=cmd_curve, offline=True)
+    p = sub.add_parser("component", help="what kind of part a capture taken as for `curve` has in it: a resistor, a capacitor, a "
+                                          "diode, an LED, nothing or a short, with its value (no device needed)")
+    p.add_argument("folder", help="folder written by `scope` with both channels on: CH1 on the generator's side of the resistor, CH2 on the part")
+    p.add_argument("--ohms", type=float, required=True, help="the resistor between the two probes, in ohms")
+    p.add_argument("--base", metavar="FOLDER", help="folder taken with both probes on one point, as for `curve`")
+    p.set_defaults(fn=cmd_component, offline=True)
     p = sub.add_parser("levels", help="how wide each level of the records is, from records saved by `scope` of a slow smooth ramp (no device needed)")
     p.add_argument("folder", type=Path, help="records of a triangle of a few hertz after a resistor and a capacitor, on one channel or both")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: channel, level, samples, width, how far its centre is from an even scale")
@@ -4602,6 +4961,10 @@ def main(argv=None, transport=None) -> int:
         p.add_argument("channel", choices=("ch1", "ch2", "1", "2"), type=str.lower)
         p.add_argument("value", nargs="?", choices=values, type=str.lower)
         p.set_defaults(fn=cmd_channel_row, setting=setting)
+    p = sub.add_parser("display", help="set the oscilloscope's screen to yt (the channels against time) or xy (CH2 against CH1), in its "
+                                        "menu with the instrument's own keys (an image built with --key-menu), or show which it is")
+    p.add_argument("value", nargs="?", choices=("yt", "xy"), type=str.lower)
+    p.set_defaults(fn=cmd_display)
     p = sub.add_parser("function", help="choose the multimeter's function with the instrument's own keys (--key-orders), under the "
                                         "rules of `press`; alone, it shows it")
     p.add_argument("name", nargs="?", choices=sorted(METER_NAMES))

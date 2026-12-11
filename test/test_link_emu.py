@@ -4688,6 +4688,10 @@ def main() -> int:
             r_mode = scoped(["fft", "ch1", "on"], mode=3)
             r_deaf = scoped(["probe", "ch1", "x10"], deaf=(K_OK,))
             r_alone = (scoped(["coupling", "ch1", "dc"], on=2), scoped(["coupling", "ch2", "dc"], on=2))
+            d_out, d_codes, d_tr = session(["display", "display xy", "display xy", "display", "display yt"])
+            d_low, d_low_codes, d_low_tr = session(["press menu", "press down", "press down", "press menu", "display xy"])
+            d_mode = scoped(["display", "xy"], mode=3)
+            d_deaf = scoped(["display", "xy"], deaf=(K_OK,))
             r_stays = scoped(["press", "ch1"], on=2)[4]
             r_stays.kb.scan(40)
             r_down = io_all(lambda: fnlink.main(["press", "down"], transport=r_stays))
@@ -4787,6 +4791,32 @@ def main() -> int:
                           for r, at in ((p_x10, 6), (c_dc, 1), (f_on, 10)))
                   and not any(r[4].reached for r in (p_x10, p_x1, c_dc, f_on)),
                   str([(r[0], r[2], bytes(r[4].h.mu.mem_read(STATE_BASE, 12)).hex()) for r in (p_x10, p_x1, c_dc, f_on)]) + p_x10[1] + f_on[1])
+            d_keys = [K_MENU, K_OK, K_OK, K_MENU, K_MENU]
+            check("fnlink display, with stock's own handler run for every key ordered: alone it shows Y-T and sends nothing; `display "
+                  "xy` orders MENU, the blue key twice and MENU twice, stock's byte ms[0x34] is 1 and the oscilloscope is back in "
+                  "mode 2; asked again, nothing; `display yt` the same five keys, and the byte is 0; the channels' twelve bytes do "
+                  "not change, and no handler reaches the save, the flash routine, the power function or the calibration",
+                  [rc for rc, _ in d_out] == [0] * 5 and d_codes == d_keys * 2
+                  and d_out[0][1] == "display      Y-T\n" and "display      Y-T, to be X-Y" in d_out[1][1]
+                  and "keys         5 of the instrument's own: menu ok ok menu menu" in d_out[1][1] and "display      X-Y\n" in d_out[1][1]
+                  and "none: it is that already" in d_out[2][1] and d_out[3][1] == "display      X-Y\n"
+                  and "display      X-Y, to be Y-T" in d_out[4][1] and "display      Y-T\n" in d_out[4][1]
+                  and d_tr.h.r8(STATE_BASE + 0x34) == 0 and d_tr.h.r8(STATE_BASE + 0xF68) == 2
+                  and bytes(d_tr.h.mu.mem_read(STATE_BASE, 12)) == base12 and not d_tr.reached,
+                  str(([rc for rc, _ in d_out], d_codes)) + "".join(said for _, said in d_out))
+            check("fnlink display, after the menu's list was left with its cursor two entries down: where stock's MENU leaves the "
+                  "cursor when the list comes up again, the order gets to the first entry and sets X-Y; in the generator it is "
+                  "refused with nothing sent; and with the blue key not doing what it does (its handler not run) the tool stops "
+                  "after it and says that the menu is up and how to close it",
+                  d_low[4][0] == 0 and "display      X-Y\n" in d_low[4][1] and d_low_tr.h.r8(STATE_BASE + 0x34) == 1
+                  and d_low_tr.h.r8(STATE_BASE + 0xF68) == 2 and not d_low_tr.reached
+                  and d_low_codes[:4] == [K_MENU, K_DOWN, K_DOWN, K_MENU] and d_low_codes[4] == K_MENU and d_low_codes[-4:] == d_keys[1:]
+                  and all(code == K_UP for code in d_low_codes[5:-4])
+                  and d_mode[0] == 2 and d_mode[2] == [] and "Nothing was sent" in d_mode[1]
+                  and d_deaf[0] == 2 and d_deaf[2] == [K_MENU, K_OK]
+                  and "after `ok` (key 2 of this command) the instrument is not in the panel of the display's mode" in d_deaf[1]
+                  and "`press menu` closes it" in d_deaf[1],
+                  str((d_low[4][0], d_low_codes, d_mode[0], d_mode[2], d_deaf[0], d_deaf[2])) + d_low[4][1] + d_deaf[1])
             check("fnlink probe, coupling and fft: alone each shows the setting and sends nothing; asked for what it is, nothing; in "
                   "the generator it is refused with nothing sent; with the blue key not doing what it does (its handler not run) "
                   "the tool stops after it, says that the setting has not changed and that a panel is up, and how to close it; "
@@ -4843,6 +4873,10 @@ def main() -> int:
                   and not any("reference " in said for _, said in ref_said[2:]),
                   str(ref_bytes) + str(ref_codes) + str(ref_reached) + "".join(said for _, said in ref_said))
         else:
+            check("fnlink display, an image without the third list: alone it shows the mode; `display xy` is refused by the tool, "
+                  "which says what it takes, and no key is sent",
+                  d_out[0] == (0, "display      Y-T\n") and d_out[1][0] == 2 and "--key-menu" in d_out[1][1] and d_codes == []
+                  and d_deaf[0] == 2 and d_deaf[2] == [], str((d_out[:2], d_codes, d_deaf[:3])))
             check("fnlink, an image without the third list: `press menu` and `press prm` in the oscilloscope, `probe ch1 x10`, "
                   "`coupling ch2 dc`, `fft 1 on` and `press prm` in the multimeter are refused by the tool, or by the image, and "
                   "no key is sent for any; alone, the three still show the setting",
