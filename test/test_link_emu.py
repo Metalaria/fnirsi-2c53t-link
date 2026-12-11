@@ -280,6 +280,9 @@ def main() -> int:
     stock = args.stock.read_bytes()
     image = args.image.read_bytes()
     manifest = json.loads(args.image.with_suffix(".json").read_text(encoding="utf-8"))
+    # --key-watch and --generator-off-at-start: INFO's byte 52, and with either the flash size register after it
+    FEATURES3 = (1 if manifest.get("key_watch") else 0) | (2 if manifest.get("generator_off_at_start") else 0)
+    INFO_LEN = 48 if FEATURES3 else 44
     sym = {k: int(v, 16) for k, v in manifest["symbols"].items()}
     vid, pid = (int(x, 16) for x in manifest["usb_vid_pid"].split(":"))
     has_scope = "0x0803e49a" in manifest["hooks"]
@@ -388,8 +391,45 @@ def main() -> int:
 
     # INFO
     rs = request(e, 0x01, seq=0x5A)
-    check("INFO: header", rs[0] == 0x81 and rs[1] == 0x5A and rs[2] == 0 and rs[3] == 44, rs[:8].hex())
+    check("INFO: header", rs[0] == 0x81 and rs[1] == 0x5A and rs[2] == 0 and rs[3] == INFO_LEN, rs[:8].hex())
     check("INFO: tag 2C53LINK, proto 1, patch 9", rs[8:16] == b"2C53LINK" and rs[16] == 1 and rs[17] == 9)
+
+    # ---- --generator-off-at-start: the instruction of stock's start-up code that stores the output's byte
+    def gen_restore(img, word):
+        """Stock's start-up code from 0x0802CE26 to 0x0802CE40, which stores the generator's settings out of the
+        page's word in r2 and its frequency in r3: (ms[0xE58], [0xE59], [0xE60], [0xE61], the frequency stored,
+        r0 to r7, the stack pointer and the flags after it)."""
+        from unicorn import arm_const as AC
+        g = make(img, ram)
+        mu = g.mu
+        regs = (AC.UC_ARM_REG_R0, AC.UC_ARM_REG_R1, AC.UC_ARM_REG_R2, AC.UC_ARM_REG_R3, AC.UC_ARM_REG_R4, AC.UC_ARM_REG_R5,
+                AC.UC_ARM_REG_R6, AC.UC_ARM_REG_R7, AC.UC_ARM_REG_SP)
+        for reg, val in zip(regs, (0x11111111, 0x22222222, word, 4321, 0x44444444, 0x55555555, 0x66666666, 0x77777777, usbemu.STACK_TOP)):
+            mu.reg_write(reg, val)
+        mu.reg_write(AC.UC_ARM_REG_R10, STATE_BASE)
+        for off in (0xE58, 0xE59, 0xE60, 0xE61):
+            g.w8(STATE_BASE + off, 0xEE)
+        below = bytes(mu.mem_read(usbemu.STACK_TOP - 16, 16))
+        mu.emu_start(0x0802CE26 | 1, 0x0802CE40, count=100)
+        return (tuple(g.r8(STATE_BASE + off) for off in (0xE58, 0xE59, 0xE60, 0xE61)), g.r32(STATE_BASE + 0xE5C),
+                tuple(mu.reg_read(reg) for reg in regs), mu.reg_read(AC.UC_ARM_REG_CPSR) >> 28,
+                mu.reg_read(AC.UC_ARM_REG_PC), below == bytes(mu.mem_read(usbemu.STACK_TOP - 16, 16)))
+
+    WORDS = (0x1E320701, 0x1E320700, 0x0A6411FF, 0x00000001)
+    by_stock_gen = [gen_restore(stock, w) for w in WORDS]
+    by_image_gen = [gen_restore(image, w) for w in WORDS]
+    if manifest.get("generator_off_at_start"):
+        check("generator off at start: through stock's start-up instructions with the hook in them, the output's byte is stored "
+              "as 0 whatever the page's word has, and the waveform, the duty, the amplitude and the frequency as stock stores "
+              "them; r0 to r7, the stack pointer and the flags come out as from stock's own instructions, at the same address",
+              all(i[0] == (0,) + s[0][1:] and i[1:5] == s[1:5] for i, s in zip(by_image_gen, by_stock_gen))
+              and [s[0][0] for s in by_stock_gen] == [w & 0xFF for w in WORDS] and by_image_gen[0][4] == 0x0802CE40,
+              "%s %s" % (by_image_gen[0], by_stock_gen[0]))
+    else:
+        check("generator off at start: an image without the option has stock's start-up instructions there, and they store "
+              "the output's byte that the page has",
+              by_image_gen == by_stock_gen and image[0x0802CE2C - 0x08007000:0x0802CE30 - 0x08007000] == bytes.fromhex("8af8582e"),
+              str(by_image_gen[0]))
     check("INFO: reports system mode, not subscribed", rs[18] == 2 and rs[19] == 0)
     check("INFO: reports tick count", struct.unpack_from("<I", rs, 20)[0] == e.r32(X_TICK_COUNT))
 
@@ -741,7 +781,7 @@ def main() -> int:
 
     check("INFO: 44 bytes, feature bits 0, 1, 3 and 4 say the status stream, WAVE, FREQ and the hold bit exist, bit 2 only with a menu, "
           "bits 5 and 6 only with the generator's played frequency and the AC note, bit 7 only with the key orders (%#04x here)" % FEATURES,
-          (lambda r: r[3] == 44 and r[44] == FEATURES and r[45] == len(menu) and r[16] == 1 and r[17] == 9)(request(e, 1, 0x60)))
+          (lambda r: r[3] == INFO_LEN and r[44] == FEATURES and r[45] == len(menu) and r[16] == 1 and r[17] == 9)(request(e, 1, 0x60)))
     check("status: nothing is sent before the host subscribes", status_events(350) == [])
     rs = request(e, 0x03, 0x61, STREAM_STATUS)
     check("STREAM: subscribe to the status blocks", rs[2] == 0 and rs[8] == STREAM_STATUS)
@@ -2416,13 +2456,146 @@ def main() -> int:
         info = request(Keyboard(image, 2).e, 1, 0x61)
         key_panels = bool(manifest.get("key_panels"))
         key_menu = bool(manifest.get("key_menu"))
+        key_watch = bool(manifest.get("key_watch"))
+        KEY_LEN = 46 if key_watch else 20 if cal_twice or boxes_reset else 16
+        WATCH_AT = LINK_RAM + (0xA7C if cal_twice or boxes_reset else 0xA74)   # the fields of --key-watch, after the gate's
         LISTS = (4 if key_panels else 0) | (8 if key_menu else 0)            # INFO's bits for the second list and the third
         WINDOW = 1000 * manifest.get("calibration_window_s", 3)
         check("gate: INFO's byte 47 says which of the two the image was built with, the second list of keys, the third and a window "
-              "that is not 3 s, and the KEY answer is %d bytes" % (20 if cal_twice or boxes_reset else 16),
+              "that is not 3 s, and the KEY answer is %d bytes" % KEY_LEN,
               info[47] == (1 if cal_twice else 0) | (2 if boxes_reset else 0) | LISTS
               | ((WINDOW // 1000) << 4 if WINDOW != 3000 else 0)
-              and key_request(Keyboard(image, 2).e, 0)[3] == (20 if cal_twice or boxes_reset else 16), "%#x" % info[47])
+              and key_request(Keyboard(image, 2).e, 0)[3] == KEY_LEN, "%#x" % info[47])
+
+        # ---- --key-watch: the keyboard's keys counted by code, and a host's lock on them
+        def watch(kb, flag=0):
+            """(the answer's length, whether a lock stands, keys dropped, {code: count} of those found) from a KEY request for no key."""
+            rs = key_request(kb.e, 0, flag)
+            return rs[3], rs[28], rs[29], {c: n for c, n in enumerate(rs[30:54]) if n}
+
+        def tap(kb, index, scans=6, rest=5):
+            return hold(kb, index, scans, rest)
+
+        POWER, MOVE, MENU_K = 0, 3, 9                    # the keys' numbers on the pins: their codes are one more
+        SCRIPT = ((MOVE, 6), (MOVE, 6), (MENU_K, 6), (AUTO_KEY, 6), (AUTO_KEY, 80), (POWER, 6))
+        ks = Keyboard(stock)
+        by_stock = [c for index, scans in SCRIPT for c in hold(ks, index, scans)]
+        kb = Keyboard(image, 2)
+        by_image = [c for index, scans in SCRIPT for c in hold(kb, index, scans)]
+        got = watch(kb)
+        info3 = request(Keyboard(image, 2).e, 1, 0x62)
+        if not key_watch:
+            check("watch: an image without --key-watch answers a KEY request for no key with %d bytes whatever its fourth byte, "
+                  "drops no key after one that asks for a lock, and INFO is %d bytes" % (KEY_LEN, INFO_LEN),
+                  got[0] == KEY_LEN and key_request(kb.e, 0, 0x4C)[3] == KEY_LEN and tap(kb, MOVE) == tap(ks, MOVE) != []
+                  and info3[3] == INFO_LEN and (INFO_LEN == 44 or info3[52] == FEATURES3), str(got))
+        else:
+            counted = {c: by_stock.count(c) for c in set(by_stock)}
+            check("watch, counting: for a script of six presses on the pins (MOVE twice, MENU, AUTO, AUTO held, power) the image "
+                  "counts by code the keys that stock's own scan sends for it, the AUTO held that the gate keeps back too, and "
+                  "the answer to a KEY request for no key is 46 bytes with no lock and no key dropped",
+                  got == (46, 0, 0, counted) and len(by_stock) >= 6 and 16 in counted and counted.get(1) == 1
+                  and (by_image == by_stock or (cal_twice and by_image == [c for c in by_stock if c != 16])), "%s %s %s" % (got, by_stock, by_image))
+            kb = Keyboard(image, 2)
+            kb.order(14)
+            kb.scan(60)
+            ordered = (kb.codes(), watch(kb)[3])
+            check("watch, counting: a key that a host orders is sent and is not counted as one of the keyboard's",
+                  ordered == ([14], {}), str(ordered))
+            kb = Keyboard(image, 2)
+            first = watch(kb, 0x4C)
+            dropped = [tap(kb, MOVE), tap(kb, MENU_K), hold(kb, AUTO_KEY, 80)]
+            power = tap(kb, POWER)
+            kb.order(14)
+            kb.scan(60)
+            under = (kb.codes(), watch(kb, 0x4C))
+            check("watch, the lock: after a KEY request for no key with 0x4C in its fourth byte the answer says a lock stands; "
+                  "MOVE, MENU and AUTO held on the pins send nothing and are counted, as found and as dropped; the power key "
+                  "is sent; and a key that the host orders is sent",
+                  first[:3] == (46, 1, 0) and dropped == [[], [], []] and power == [1] and under[0] == [1, 14]
+                  and under[1] == (46, 1, 3, {4: 1, 10: 1, 16: 1, 1: 1}), "%s %s %s %s" % (first, dropped, power, under))
+            kb = Keyboard(image, 2)
+            watch(kb, 0x4C)
+            kb.scan(250)                                 # 2500 ticks
+            held = tap(kb, MOVE)
+            watch(kb, 0x4C)                              # asked again: 3000 ticks more from here
+            kb.scan(250)
+            still = (tap(kb, MOVE), watch(kb)[1])
+            kb.scan(300)                                 # past 3000 ticks with no request
+            ran_out = (watch(kb)[1], tap(kb, MOVE), watch(kb)[1:3])
+            check("watch, the lock's end: asked again within its 3000 ticks it goes on and MOVE is still dropped; 3000 ticks "
+                  "after the last request the answer says no lock, MOVE on the pins is sent again, and the count of keys "
+                  "dropped stays",
+                  held == [] and still == ([], 1) and ran_out == (0, tap(ks, MOVE), (0, 2)), "%s %s %s" % (held, still, ran_out))
+            ka = Keyboard(image, 2)
+            watch(ka, 0x4C)
+            t0 = ka.e.r32(WATCH_AT + 4)                  # the tick the link took the request at
+            ka.scan(289)
+            inside = (tap(ka, MOVE), ka.e.r32(X_TICK_COUNT) - t0, ka.e.r8(WATCH_AT + 2), ka.e.r8(WATCH_AT + 3))
+            kc = Keyboard(image, 2)
+            watch(kc, 0x4C)
+            t0 = kc.e.r32(WATCH_AT + 4)
+            kc.scan(300)
+            outside = (tap(kc, MOVE), kc.e.r32(X_TICK_COUNT) - t0, kc.e.r8(WATCH_AT + 2), kc.e.r8(WATCH_AT + 3))
+            check("watch, the lock's 3000 ticks: MOVE pressed from tick 2900 to 2950 after the request and let go is dropped, "
+                  "with the lock's byte still set at tick 3000; pressed from 3010 to 3060 it is sent, by tick 3110, and the "
+                  "lock's byte is 0 after it",
+                  inside == ([], 3000, 1, 1) and outside == (tap(ks, MOVE), 3110, 0, 0), "%s %s" % (inside, outside))
+            both = []
+            for flag in (0x4C, 0):                       # a key on the keyboard while an order waits, under the lock and not
+                kd = Keyboard(image, 2)
+                watch(kd, flag)
+                kd.press(MOVE)
+                kd.scan(2)
+                rs = kd.order(14)
+                kd.scan(4)
+                kd.release()
+                kd.scan(60)
+                both.append((rs[9], kd.codes(), watch(kd)[2:4]))
+            check("watch, the lock while an order waits: MOVE on the keyboard with an order for the right arrow waiting is "
+                  "dropped and counted, and the order is sent after it; with no lock both are sent, MOVE first",
+                  both == [(K_WAITING, [14], (1, {4: 1})), (K_WAITING, [4, 14], (0, {4: 1}))], str(both))
+            kb = Keyboard(image, 2)
+            watch(kb, 0x4C)
+            off = (watch(kb, 0x55)[1], tap(kb, MOVE))
+            kb2 = Keyboard(image, 2)
+            watch(kb2, 0x4C)
+            tap(kb2, MOVE)
+            kb2.e.audit = False
+            kb2.e.w32(X_TICK_COUNT, 0)                   # a restart with the RAM kept: the ticks start again
+            kb2.e.tick(1)
+            kb2.e.w32(X_TICK_COUNT, 10000)
+            kb2.scan(1)
+            lock_byte = kb2.e.r8(WATCH_AT + 2)
+            kb2.e.tick(SETTLE + 5)
+            after = (lock_byte, tap(kb2, MOVE), kb2.e.r8(WATCH_AT + 3), kb2.e.r8(WATCH_AT + 8 + 4))
+            kb3 = Keyboard(image, 2)
+            watch(kb3, 0x4C)
+            kb3.e.audit = False
+            kb3.e.w32(UDEV + 4, STOCK_CLASS)             # the link without the bus: stock's class in its place
+            lost = tap(kb3, MOVE)
+            check("watch, the lock's other ends: 0x55 in the fourth byte takes it off and MOVE is sent; at a restart with the RAM "
+                  "kept the first scan of the new boot clears it, MOVE is sent, and the counts of the boot before are kept; and "
+                  "with the link off the bus MOVE is sent at once",
+                  off == (0, tap(ks, MOVE)) and after == (0, tap(ks, MOVE), 1, 2) and lost == tap(ks, MOVE), "%s %s %s" % (off, after, lost))
+            kb = Keyboard(image, 2)
+            kb.e.audit = False
+            kb.e.mu.mem_write(WATCH_AT, bytes([0x11, 0x22, 1, 9]) + struct.pack("<I", 10000) + bytes(range(100, 124)))
+            stale = tap(kb, MOVE)
+            fresh = watch(kb)
+            check("watch, a state left by an image without these fields (their place full of other bytes, a lock among them): "
+                  "the first scan sets them up, MOVE is sent and counted once, nothing else is counted and no lock stands",
+                  stale == tap(ks, MOVE) and fresh == (46, 0, 0, {4: 1}), "%s %s" % (stale, fresh))
+            sizes = []
+            for kb_flash in (1024, 0x0302):              # the second has its two bytes different, and neither is 0
+                e3 = Keyboard(image, 2).e
+                e3.mu.mem_write(0x1FFFF7E0, struct.pack("<H", kb_flash))
+                info3 = request(e3, 1, 0x63)
+                sizes.append(struct.unpack_from("<H", info3, 54)[0])
+            check("watch, INFO: 48 bytes, byte 52 with bit 0 for the keys counted (and bit 1 if the generator starts off), and "
+                  "the flash size register, 1024 and then 770 here, in bytes 54 and 55",
+                  info3[3] == 48 and info3[52] == FEATURES3 and info3[52] & 1 and sizes == [1024, 0x0302],
+                  "%s %s" % (bytes(info3[52:56]).hex(), sizes))
         check("gate, stock: AUTO held sends its code 16 at the 70th scan, and nothing else",
               by_stock_auto == [16], str(by_stock_auto))
 
@@ -2602,7 +2775,7 @@ def main() -> int:
                     key_request(kb.e, 15, KEY_BOXES)[9], boxes(kb), kb.scan(120).codes()]  # with an order: the order alone
             check("gate, by USB: a KEY request for no key with 0x42 in its fourth byte empties them; without it, with the wrong "
                   "word or with an order it does not, and the order goes as it would",
-                  usb == [0, FULL, 0, 20, 1, (EMPTY,) * 3, 2, FULL, K_WAITING, FULL, [15]], str(usb))
+                  usb == [0, FULL, 0, KEY_LEN, 1, (EMPTY,) * 3, 2, FULL, K_WAITING, FULL, [15]], str(usb))
             kb = Keyboard(image, 1)
             kb.e.w32(LINK_RAM, 0)
             boxes(kb, (1.5, 2.5, 3.5))
@@ -3654,7 +3827,7 @@ def main() -> int:
         k.writes.clear()
         first = kb.order(0)
         no_word = (kb.order(11, word=0), kb.order(11, word=KEY_WORD ^ 1), kb.order(0, word=0))
-        key_len = 20 if cal_twice or boxes_reset else 16         # four more with either of the two options
+        key_len = 46 if manifest.get("key_watch") else 20 if cal_twice or boxes_reset else 16   # four more with either of the two options, 30 with --key-watch
         check("keys: KEY with no order yet answers none, with %d bytes, eight of them the multimeter's looks (none); without the word "
               "\"KEY1\" in the address field it is a bad range and nothing is stored" % key_len,
               first[2] == 0 and first[3] == key_len and first[8:12] == bytes([0, K_NONE, 0, 2]) and struct.unpack_from("<I", first, 12)[0] == 0
@@ -4556,6 +4729,15 @@ def main() -> int:
                     ref_bytes.append(rt.h.r8(STATE_BASE + 0xF3D))
                 ref_codes += kb.codes()
                 ref_reached += rt.reached
+            kb = Keyboard(image, 2)
+            wt = KeyTransport(kb)
+            kb.press(3)                                  # MOVE on the pins, let go: one key for the count
+            kb.scan(6)
+            kb.release()
+            kb.scan(5)
+            watch_said = [io_all(lambda: fnlink.main(words.split(), transport=wt))
+                          for words in ("keyboard", "lock --seconds 1", "keyboard", "lock --off", "info", "press")]
+            watch_codes = kb.codes()
         finally:
             fnlink.time.sleep = real_sleep
         m_rc, m_text = [rc for rc, _ in m_out], [said for _, said in m_out]
@@ -4629,6 +4811,25 @@ def main() -> int:
                   and "result       sent by the instrument's key scan" in prm_said[1][1]
                   and "reference    not changed, still off" in prm_said[1][1]
                   and "refused: not a key the image's list has" in prm_said[3][1], str(prm_codes) + "".join(said for _, said in prm_said))
+            if manifest.get("key_watch"):
+                print(watch_said[0][1] + watch_said[1][1], end="")
+                check("fnlink keyboard and lock: `keyboard` lists MOVE, found once, and no lock; `lock --seconds 1` says the keys "
+                      "are dropped, takes the lock off at its end and says none was dropped; `keyboard` then has no lock; "
+                      "`lock --off` says so too; `info` has the line of the keys counted and the flash's size; `press` alone "
+                      "ends with the keyboard's lines; and none of them sends a key",
+                      [rc for rc, _ in watch_said] == [0] * 6 and watch_codes == [4]
+                      and "  MOVE            1   (code 4)" in watch_said[0][1] and "lock         none: the keyboard's keys go through; 0 keys dropped" in watch_said[0][1]
+                      and "lock         the keyboard's keys are dropped for 1 s, all but power" in watch_said[1][1]
+                      and "lock         taken off; 0 keys were dropped under it" in watch_said[1][1]
+                      and "lock         none" in watch_said[2][1] and "lock         none" in watch_said[3][1]
+                      and "keys         the keyboard's keys are counted by code (keyboard)" in watch_said[4][1]
+                      and "flash        " in watch_said[4][1] and "keyboard     1 keys found on it" in watch_said[5][1],
+                      "".join(said for _, said in watch_said))
+            else:
+                check("fnlink keyboard and lock, an image without --key-watch: both are refused by the tool, which says what "
+                      "they take, and `press` alone has no line of the keyboard",
+                      [rc for rc, _ in watch_said[:4]] == [2] * 4 and all("--key-watch" in said for _, said in watch_said[:4])
+                      and "keyboard " not in watch_said[5][1] and watch_codes == [4], "".join(said for _, said in watch_said))
             print(ref_said[0][1] + ref_said[2][1], end="")
             check("fnlink press, PRM in the multimeter with stock's handler run for it: with the screen's byte at 1 or at 2 the key "
                   "is sent, ms[0xF3D] stays 0, and the tool says the reference is not changed, with the byte it read, and "

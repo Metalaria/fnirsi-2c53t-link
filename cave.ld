@@ -21,6 +21,7 @@ SECTIONS
         KEEP(*(.text.langmenu))
         KEEP(*(.text.screens))
         KEEP(*(.text.keys))
+        KEEP(*(.text.boot))
         *(.text*)
         *(.rodata*)
         . = ALIGN(4);

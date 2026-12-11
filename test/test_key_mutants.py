@@ -34,7 +34,19 @@ after the code as it is built that way. A key more or a key less on the menu's l
 panel or on the grid of the measurements, a row or a cell more, PRM in a function of the
 multimeter it is not for.
 
+WATCH_MUTANTS are for --key-watch: built with --key-orders, the gate's two options and
+--key-watch, after the code as it is built that way. The power key dropped too, the lock
+with no end or a tick short, the bus not looked at, a restart that leaves it, a count on
+the wrong code, the keyboard not looked at while an order waits, the two flags, the fields not set up, the answer.
+
 Changes that are not in the list because no test can tell them from the code as it is:
+  - taking watch_setup() out of key_watch(): state_check(), which every tick and every
+    request runs first, has set the fields up before any scan of these tests;
+  - the saturation of the two counts at 255: it takes 255 presses in one run;
+  - a lock one tick long, 3001 for 3000: the scans of these tests are 10 ticks apart;
+  - the fields set up without clearing the lock: the set-up puts the lock's tick at 0, so
+    a lock left in those bytes by another image could stand only in a boot's first 3000
+    ticks, and the first scan of a boot clears it as a restart's;
   - taking `physical != 0u` out of the scan's wait: a key in the scan has already put the
     count of quiet scans to 0 two lines above, and that makes the order wait too;
   - raising the bound on the code from 23 to 31: the list has no bit set from 24 up, so
@@ -503,6 +515,92 @@ MENU_MUTANTS = [
 ]
 
 
+WATCH = GATE + ("--key-watch",)
+WATCH_MUTANTS = [
+    ('watch: not said in INFO',
+     '#define LINK_FEATURE3_WATCH  0x01u ', '#define LINK_FEATURE3_WATCH  0u ', 'link.c'),
+    ('watch: the power key is dropped too',
+     '    if (S->lock != 0u && physical != KEY_POWER) {', '    if (S->lock != 0u) {', 'link.c'),
+    ('watch: the wrong key is the one never dropped',
+     '#define KEY_POWER            1u', '#define KEY_POWER            2u', 'link.c'),
+    ('watch: the lock has no end',
+     '        if ((uint32_t)(X_TICK_COUNT - S->lock_tick) <= LOCK_TICKS && UDEV_CLASS == (uint32_t)link_class_table) {',
+     '        if (UDEV_CLASS == (uint32_t)link_class_table) {', 'link.c'),
+    ('watch: the lock ends 100 ticks early',
+     '#define LOCK_TICKS           3000u', '#define LOCK_TICKS           2900u', 'link.c'),
+    ('watch: the lock lasts 100 ticks more',
+     '#define LOCK_TICKS           3000u', '#define LOCK_TICKS           3100u', 'link.c'),
+    ('watch: the bus is not looked at',
+     '        if ((uint32_t)(X_TICK_COUNT - S->lock_tick) <= LOCK_TICKS && UDEV_CLASS == (uint32_t)link_class_table) {',
+     '        if ((uint32_t)(X_TICK_COUNT - S->lock_tick) <= LOCK_TICKS) {', 'link.c'),
+    ('watch: a restart leaves the lock',
+     '    watch_setup();\n    if (boot != 0u) {\n', '    watch_setup();\n    if (boot > 0xFFu) {\n', 'link.c'),
+    ('watch: the lock is cleared at every scan',
+     '    watch_setup();\n    if (boot != 0u) {\n', '    watch_setup();\n    if (boot < 0x100u) {\n', 'link.c'),
+    ('watch: a lock that has run out is not cleared',
+     '            return 0u;\n        }\n        S->lock = 0u;\n    }\n    return physical;',
+     '            return 0u;\n        }\n    }\n    return physical;', 'link.c'),
+    ('watch: a key under the lock is sent all the same',
+     '                S->n_locked = (uint8_t)(S->n_locked + 1u);\n            }\n            return 0u;',
+     '                S->n_locked = (uint8_t)(S->n_locked + 1u);\n            }\n            return physical;', 'link.c'),
+    ('watch: keys dropped are not counted',
+     '                S->n_locked = (uint8_t)(S->n_locked + 1u);', '                S->n_locked = S->n_locked;', 'link.c'),
+    ('watch: keys found are not counted',
+     '        S->n_seen[physical] = (uint8_t)(S->n_seen[physical] + 1u);', '        S->n_seen[physical] = S->n_seen[physical];', 'link.c'),
+    ('watch: counted under the code before',
+     '        S->n_seen[physical] = (uint8_t)(S->n_seen[physical] + 1u);',
+     '        S->n_seen[physical - 1u] = (uint8_t)(S->n_seen[physical - 1u] + 1u);', 'link.c'),
+    ('watch: codes from 16 up are not counted',
+     '    if (physical < KEY_COUNTS && S->n_seen[physical] < 0xFFu) {', '    if (physical < 16u && S->n_seen[physical] < 0xFFu) {', 'link.c'),
+    ('watch: a key under the lock is not counted as found',
+     '    if (physical == 0u) {\n        return 0u;\n    }\n    if (physical < KEY_COUNTS',
+     '    if (physical == 0u || S->lock != 0u) {\n        return S->lock != 0u && physical != KEY_POWER ? 0u : physical;\n    }\n    if (physical < KEY_COUNTS', 'link.c'),
+    ('watch: the keyboard not looked at while an order waits',
+     '#ifdef LINK_KEY_WATCH\n    physical = key_watch(physical, boot);\n#endif\n    code = S->key_code;\n    if (code == 0u) {\n        return physical;',
+     '    code = S->key_code;\n    if (code == 0u) {\n        return key_watch(physical, boot);', 'link.c'),
+    ('watch: the scan does not call it',
+     '#ifdef LINK_KEY_WATCH\n    physical = key_watch(physical, boot);\n#endif\n', '    (void)key_watch;\n', 'link.c'),
+    ('watch: the lock\'s flag is another byte',
+     '#define KEY_LOCK             0x4Cu', '#define KEY_LOCK             0x4Du', 'link.c'),
+    ('watch: the flag that takes it off is another byte',
+     '#define KEY_UNLOCK           0x55u', '#define KEY_UNLOCK           0x54u', 'link.c'),
+    ('watch: any fourth byte locks',
+     '                if (rq[3] == KEY_LOCK) {', '                if (rq[3] != KEY_UNLOCK) {', 'link.c'),
+    ('watch: a request for the lock does not store its tick',
+     '                    S->lock_tick = X_TICK_COUNT;\n', '', 'link.c'),
+    ('watch: a request for it does not lock',
+     '                    S->lock = 1u;                   /* last: the scan goes by it */', '                    S->lock = 0u;', 'link.c'),
+    ('watch: 0x55 does not take it off',
+     '                } else if (rq[3] == KEY_UNLOCK) {\n                    S->lock = 0u;', '                } else if (rq[3] == KEY_UNLOCK) {\n                    S->lock = 1u;', 'link.c'),
+    ('watch: the fields are never set up',
+     '    if (S->watch_magic != WATCH_MAGIC) {\n        S->lock = 0u;\n        S->n_locked = 0u;',
+     '    if (0) {\n        S->lock = 0u;\n        S->n_locked = 0u;', 'link.c'),
+    ('watch: set up without clearing the count of keys dropped',
+     '        S->n_locked = 0u;\n        S->lock_tick = 0u;', '        S->lock_tick = 0u;', 'link.c'),
+    ('watch: set up without clearing the counts of keys found',
+     '        for (i = 0; i < KEY_COUNTS; ++i) {\n            S->n_seen[i] = 0u;\n        }\n        S->watch_magic = WATCH_MAGIC;',
+     '        (void)i;\n        S->watch_magic = WATCH_MAGIC;', 'link.c'),
+    ('watch: set up at every call',
+     '        S->watch_magic = WATCH_MAGIC;\n    }\n}', '        S->watch_magic = 0u;\n    }\n}', 'link.c'),
+    ('watch: the answer says a lock that has run out still stands',
+     '                rs[28] = (uint8_t)(S->lock != 0u && (uint32_t)(X_TICK_COUNT - S->lock_tick) <= LOCK_TICKS);',
+     '                rs[28] = (uint8_t)(S->lock != 0u);', 'link.c'),
+    ('watch: the answer never says a lock',
+     '                rs[28] = (uint8_t)(S->lock != 0u && (uint32_t)(X_TICK_COUNT - S->lock_tick) <= LOCK_TICKS);',
+     '                rs[28] = 0u;', 'link.c'),
+    ('watch: the answer has the count of keys found for the dropped ones',
+     '                rs[29] = S->n_locked;', '                rs[29] = S->n_seen[4];', 'link.c'),
+    ('watch: the answer\'s counts start one code late',
+     '                    rs[30u + i] = S->n_seen[i];', '                    rs[31u + i] = S->n_seen[i];', 'link.c'),
+    ('watch: the answer is the gate\'s 20 bytes',
+     '            n = 46u;\n#endif', '            n = 20u;\n#endif', 'link.c'),
+    ('watch: INFO without the flash\'s size',
+     '        rs[54] = (uint8_t)FLASH_SIZE_KB; ', '        rs[54] = 0u; ', 'link.c'),
+    ('watch: INFO with the size\'s two bytes the other way round',
+     '        rs[55] = (uint8_t)(FLASH_SIZE_KB >> 8);', '        rs[55] = (uint8_t)FLASH_SIZE_KB;', 'link.c'),
+]
+
+
 def key_section(test_source: str) -> str:
     """test_link_emu.py with everything between the start of main() and the key orders cut out,
     but for what that section uses from it, and a check() that ends the run at the first failure."""
@@ -560,9 +658,9 @@ def main() -> int:
     ap.add_argument("names", nargs="*", help="only these")
     args = ap.parse_args()
     if args.list:
-        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS))
+        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS))
         return 0
-    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS}]
+    unknown = [n for n in args.names if n not in {m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS}]
     if unknown:
         ap.error("no such mutant: %s" % ", ".join(unknown))
     # the code as it is goes first: it has to pass, or a "killed" would mean nothing
@@ -576,6 +674,9 @@ def main() -> int:
     menu = [m + MENU for m in MENU_MUTANTS if not args.names or m[0] in args.names]
     if menu:
         todo += [("the code as it is, with the third list too", None, None, "link.c") + MENU] + menu
+    watch = [m + WATCH for m in WATCH_MUTANTS if not args.names or m[0] in args.names]
+    if watch:
+        todo += [("the code as it is, with the keys counted and the lock", None, None, "link.c") + WATCH] + watch
     stock = args.stock.resolve()
     counts = {}
     with tempfile.TemporaryDirectory() as tmp:

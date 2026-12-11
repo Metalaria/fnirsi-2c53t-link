@@ -62,6 +62,22 @@ GEN1HZ_FACTS = (
     (0x08029DBC, bytes.fromhex("bceec00a84ed0a0a"), "generator timer: the divider converted and stored after the hook"),
 )
 
+# Only with --generator-off-at-start, in the same form as HOOKS. Stock's start-up code takes the
+# generator's settings from one word of the settings page (0x0802CE1C: ldm r3, {r0, r1, r2, r3}):
+#     0802ce26: lsrs r0, r2, #8 ; lsrs r1, r2, #16 ; lsrs r7, r2, #24
+#     0802ce2c: strb.w r2, [sl, #0xe58]                 <- the output's byte: the hook
+#     0802ce30: strb.w r0, [sl, #0xe59]                 the waveform; then the duty and the amplitude
+# so the instrument starts with the output as it was when it was switched off. The stub stores 0
+# there and goes on (boot.S): the state stock itself starts in after a power-off with the output
+# off, which was seen on the unit (2026-12-10). Nothing else of the word is touched, and the page
+# is not written.
+GENOFF_HOOK = (0x0802CE2C, bytes.fromhex("8af8582e"), "link_stub_gen_off", 0x0802CE30)
+GENOFF_FACTS = (
+    (0x0802CE1C, bytes.fromhex("0fcb"), "start-up: four words of the settings page"),
+    (0x0802CE26, bytes.fromhex("100a110c170e"), "start-up: the generator's word taken apart"),
+    (0x0802CE30, bytes.fromhex("8af8590e"), "start-up: the waveform's byte stored after the hook"),
+)
+
 # Only with --meter-stack: one byte of data in an instruction, no code added. Stock creates the
 # task that handles the meter chip's frames, dvom_RX, with 128 words (512 bytes) of stack:
 #     0802cd5c: movw r0, #0xdac1 ... movt r0, #0x803    the task's function, 0x0803DAC0
@@ -673,6 +689,7 @@ def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts
                              + (KEY_FACTS if keys else ())
                              + (LANGMENU_FACTS if langmenu else ()) + (TEXT_FACTS if texts else ())
                              + (GEN1HZ_FACTS if gen1hz else ())
+                             + (GENOFF_FACTS if GENOFF_HOOK in hooks else ())
                              + (METER_STACK_FACTS if meter_stack else ())):
         off = addr - APP_BASE
         if stock[off:off + len(want)] != want:
@@ -736,6 +753,9 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
         if keys:                                        # ... and the key orders
             run([tools["gcc"], *CFLAGS, *(["-DLINK_GATE"] if gate else []), "-c", str(HERE / "keys.S"), "-o", str(t / "keys.o")])
             objects.append(str(t / "keys.o"))
+        if "LINK_GEN_OFF" in more:                      # ... and the generator's output off at power-on
+            run([tools["gcc"], *CFLAGS, "-c", str(HERE / "boot.S"), "-o", str(t / "boot.o")])
+            objects.append(str(t / "boot.o"))
         run([tools["ld"], "-T", str(HERE / "cave.ld"), "--gc-sections", "-o", str(t / "cave.elf"), *objects])
         run([tools["objcopy"], "-O", "binary", str(t / "cave.elf"), str(t / "cave.bin")])
         syms = {}
@@ -757,6 +777,8 @@ def build_cave(tools: dict[str, str], vid: int, pid: int, calls=(), menu=(), lan
         cave = cave[:at] + enc_bw(CAVE_ADDR + at, MENU_BUILDER_RESUME) + cave[at + 4:]
     if gen1hz:
         needed += [GEN1HZ_HOOK[2]]
+    if "LINK_GEN_OFF" in more:
+        needed += [GENOFF_HOOK[2]]
     if keys:
         needed += [KEY_HOOK[2], "link_stub_key_resume", "link_key_scan"] + (["link_key_gate"] if gate else [])
         at = syms.get("link_stub_key_resume", 0) - CAVE_ADDR
@@ -929,6 +951,15 @@ def main() -> int:
     ap.add_argument("--boxes-reset", action="store_true",
                     help="with --key-orders: SAVE in the multimeter empties its MAX, MEAN and MIN boxes, and so "
                          "does `fnlink.py boxes`")
+    ap.add_argument("--key-watch", action="store_true",
+                    help="with --key-orders: count by code the keys stock's scan finds on the keyboard, in the link's state, "
+                         "which a restart does not clear (`fnlink.py keyboard`); and let a host ask that the keyboard's keys "
+                         "be dropped while it works, all but the power key (`fnlink.py lock`). The lock ends by itself 3 s "
+                         "after the host's last request, at a restart and when the link loses the bus")
+    ap.add_argument("--generator-off-at-start", action="store_true",
+                    help="restore the generator's output as off at power-on, whatever it was at power-off: the waveform, the "
+                         "frequency, the duty and the amplitude are restored as stock restores them (one instruction of the "
+                         "start-up code hooked; the settings page is not written)")
     ap.add_argument("--meter-stack", action="store_true",
                     help="give stock's dvom_RX task 768 bytes of stack where it has 512: with the reference of PRM on, "
                          "stock goes under its own stack (one byte of an instruction; no code)")
@@ -967,6 +998,8 @@ def main() -> int:
     gen1hz = args.generator_1hz
     if gen1hz:
         hooks = hooks + (GEN1HZ_HOOK,)
+    if args.generator_off_at_start:
+        hooks = hooks + (GENOFF_HOOK,)
     calls = LANGUAGE_CALLS if args.languages else ()
     if args.generator_real_frequency:
         calls = calls + GENFREQ_CALLS
@@ -984,12 +1017,15 @@ def main() -> int:
         if args.key_menu and not args.meter_stack:
             raise BuildError("--key-menu has PRM in the multimeter, with whose reference on stock's dvom_RX task runs out of its stack: "
                              "give --meter-stack too")
+        if args.key_watch and not args.key_orders:
+            raise BuildError("--key-watch stands in the hook of --key-orders: give it too")
         if args.calibration_window != 3 and not args.calibration_twice:
             raise BuildError("--calibration-window is the window of --calibration-twice: give it too")
         if not 3 <= args.calibration_window <= 9:
             raise BuildError("--calibration-window is 3 to 9 seconds")
         more = (("LINK_KEY_PANELS",) if args.key_panels else ()) + (("LINK_KEY_MENU",) if args.key_menu else ()) + (
-            ("LINK_CAL_WINDOW=%d" % args.calibration_window,) if args.calibration_window != 3 else ())
+            ("LINK_CAL_WINDOW=%d" % args.calibration_window,) if args.calibration_window != 3 else ()) + (
+            ("LINK_KEY_WATCH",) if args.key_watch else ()) + (("LINK_GEN_OFF",) if args.generator_off_at_start else ())
         if langmenu and args.languages:
             raise BuildError("--language-menu and --languages are two ways of choosing the language: give one")
         menu = parse_menu(args.menu_wave, args.menu_usb_wave)
@@ -1046,6 +1082,11 @@ def main() -> int:
         manifest["key_panels"] = {str(panel): {k: list(v) for k, v in rows.items()} for panel, rows in KEY_PANELS.items()}
     if args.key_menu:                           # only then, so that an image without it has the manifest it had
         manifest["key_menu"] = True
+    if args.key_watch:                          # only then, so that an image without it has the manifest it had
+        manifest["key_watch"] = True
+    if args.generator_off_at_start:
+        manifest["generator_off_at_start"] = True
+        manifest["generator_off_site"] = "%#010x" % GENOFF_HOOK[0]
     if args.meter_stack:                        # only then, so that an image without it has the manifest it had
         manifest["meter_stack_words"] = METER_STACK[2]
         manifest["meter_stack_site"] = "%#010x" % METER_STACK[0]

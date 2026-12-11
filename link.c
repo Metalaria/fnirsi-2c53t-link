@@ -316,6 +316,39 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #define LINK_FEATURES2       (LINK_FEATURE2_CAL | LINK_FEATURE2_BOXES | LINK_FEATURE2_PANELS | LINK_FEATURE2_MENU | LINK_FEATURE2_WINDOW)
 #define KEY_SAVE             9u
 #define KEY_AUTO_HELD        16u
+/* Two more things an image with the key orders can be built with, each on request; an image
+ * without them is byte for byte the one it was.
+ *   LINK_KEY_WATCH: the keys stock's scan finds on the keyboard are counted by code, in the
+ *     link's state, which a restart does not clear: what was pressed, and when nobody is
+ *     sure that anything was. And a host can ask that the keyboard's keys be dropped while
+ *     it works (KEY_LOCK), all but the power key. The lock ends by itself LOCK_TICKS after
+ *     the host's last request, at a restart, and whenever the link does not have the bus,
+ *     so a host that goes away cannot leave the instrument without its keys.
+ *   LINK_GEN_OFF: nothing in this file but its bit in INFO; the image restores the
+ *     generator's output as off at power-on (boot.S, build_link_image.py). */
+#ifdef LINK_KEY_WATCH
+#ifndef LINK_KEYS
+#error "LINK_KEY_WATCH stands in the hook of the key orders: build with LINK_KEYS"
+#endif
+#define LINK_FEATURE3_WATCH  0x01u                         /* INFO, byte 52: bit 0                 */
+#define WATCH_BYTES          0x20u
+#else
+#define LINK_FEATURE3_WATCH  0u
+#define WATCH_BYTES          0u
+#endif
+#ifdef LINK_GEN_OFF
+#define LINK_FEATURE3_GEN_OFF 0x02u                        /* ... bit 1                            */
+#else
+#define LINK_FEATURE3_GEN_OFF 0u
+#endif
+#define LINK_FEATURES3       (LINK_FEATURE3_WATCH | LINK_FEATURE3_GEN_OFF)
+#define KEY_POWER            1u
+#define KEY_COUNTS           24u                           /* codes 1 to 22 are stock's keys       */
+#define KEY_LOCK             0x4Cu                         /* rq[3] of a KEY request for no key    */
+#define KEY_UNLOCK           0x55u
+#define LOCK_TICKS           3000u                         /* a lock lasts this long unasked       */
+#define WATCH_MAGIC          0x574Bu
+#define FLASH_SIZE_KB        (*(volatile uint16_t *)0x1FFFF7E0u)   /* the MCU's flash size register */
 #define CAL_TWICE_TICKS      (1000u * LINK_CAL_WINDOW)     /* the second long press, within 3 s    */
 #define KEY_BOXES            0x42u                         /* rq[3] of a KEY request for no key    */
 #define METER_BOX(n)         (*(volatile uint32_t *)(0x20001040u + 4u * (n)))   /* state[0xF48..]: MAX, MEAN, MIN */
@@ -538,6 +571,13 @@ typedef struct {
     uint8_t  n_cal_let;             /* ... and let through                                      */
     uint8_t  n_boxes;               /* times the three boxes were emptied                       */
 #endif
+#ifdef LINK_KEY_WATCH
+    uint16_t watch_magic;           /* WATCH_MAGIC once the fields below have been set up       */
+    volatile uint8_t lock;          /* 1 while a host asks for the keyboard's keys to be dropped */
+    uint8_t  n_locked;              /* keys dropped under it, up to 255                         */
+    volatile uint32_t lock_tick;    /* xTickCount at the host's last request for it             */
+    uint8_t  n_seen[KEY_COUNTS];    /* keys the scan found on the keyboard, by code, up to 255  */
+#endif
 } link_state_t;
 
 _Static_assert(sizeof(link_state_t) % 4u == 0u, "state is cleared word by word");
@@ -554,9 +594,9 @@ _Static_assert(__builtin_offsetof(link_state_t, key_code) == 0xA52u && __builtin
 #ifdef LINK_GATE
                && __builtin_offsetof(link_state_t, cal_tick) == 0xA74u && __builtin_offsetof(link_state_t, cal_mode) == 0xA78u
                && __builtin_offsetof(link_state_t, n_cal_kept) == 0xA79u && __builtin_offsetof(link_state_t, n_cal_let) == 0xA7Au
-               && __builtin_offsetof(link_state_t, n_boxes) == 0xA7Bu && sizeof(link_state_t) == 0xA7Cu,
+               && __builtin_offsetof(link_state_t, n_boxes) == 0xA7Bu && sizeof(link_state_t) == 0xA7Cu + WATCH_BYTES,
 #else
-               && sizeof(link_state_t) == 0xA74u,
+               && sizeof(link_state_t) == 0xA74u + WATCH_BYTES,
 #endif
                "test/test_link_emu.py knows where an order's fields are");
 _Static_assert(LINK_RAM + sizeof(link_state_t) <= LINK_RAM_LIMIT, "state must end below the IAP RAM magic");
@@ -661,6 +701,24 @@ static void irq_restore(uint32_t m) {
  * counts and the records' numbers went on where they were, the tick count started again),
  * so nothing here may be read as "since power-on", and what must not outlive a restart
  * has to be cleared by the code that owns it. */
+#ifdef LINK_KEY_WATCH
+/* The fields of LINK_KEY_WATCH have a mark of their own: the state can be one that an image
+ * without them left in the RAM, with its magic right and anything at all where they are. */
+static void watch_setup(void) {
+    uint32_t i;
+
+    if (S->watch_magic != WATCH_MAGIC) {
+        S->lock = 0u;
+        S->n_locked = 0u;
+        S->lock_tick = 0u;
+        for (i = 0; i < KEY_COUNTS; ++i) {
+            S->n_seen[i] = 0u;
+        }
+        S->watch_magic = WATCH_MAGIC;
+    }
+}
+#endif
+
 static void state_check(void) {
     if (S->magic != LINK_MAGIC) {
         volatile uint32_t *p = (volatile uint32_t *)LINK_RAM;
@@ -671,6 +729,9 @@ static void state_check(void) {
         S->cur_ch = NO_CHANNEL;
         S->magic = LINK_MAGIC;
     }
+#ifdef LINK_KEY_WATCH
+    watch_setup();
+#endif
 }
 
 static void put32(uint8_t *p, uint32_t v) {
@@ -1172,6 +1233,37 @@ uint32_t link_key_gate(uint32_t code) {
 
 #endif
 
+#ifdef LINK_KEY_WATCH
+/* What the scan found on the keyboard, counted, and dropped while a host's lock stands. The
+ * fields are set up where the state is (state_check), which is before any request, and here
+ * too, for a scan that comes first. The power key is never dropped, and neither is anything
+ * once the host has gone LOCK_TICKS without asking, the instrument has restarted or the
+ * link has lost the bus. The interrupt writes lock_tick and then lock; the scan only ever
+ * clears lock, so a request that comes as a lock runs out is at worst asked again. */
+static uint32_t key_watch(uint32_t physical, uint32_t boot) {
+    watch_setup();
+    if (boot != 0u) {
+        S->lock = 0u;
+    }
+    if (physical == 0u) {
+        return 0u;
+    }
+    if (physical < KEY_COUNTS && S->n_seen[physical] < 0xFFu) {
+        S->n_seen[physical] = (uint8_t)(S->n_seen[physical] + 1u);
+    }
+    if (S->lock != 0u && physical != KEY_POWER) {
+        if ((uint32_t)(X_TICK_COUNT - S->lock_tick) <= LOCK_TICKS && UDEV_CLASS == (uint32_t)link_class_table) {
+            if (S->n_locked < 0xFFu) {
+                S->n_locked = (uint8_t)(S->n_locked + 1u);
+            }
+            return 0u;
+        }
+        S->lock = 0u;
+    }
+    return physical;
+}
+#endif
+
 uint32_t link_key_scan(uint32_t physical) {
     uint32_t code, queue, reason, boot;
 
@@ -1195,6 +1287,9 @@ uint32_t link_key_scan(uint32_t physical) {
     } else if (S->key_quiet < 0xFFu) {
         S->key_quiet = (uint8_t)(S->key_quiet + 1u);
     }
+#ifdef LINK_KEY_WATCH
+    physical = key_watch(physical, boot);
+#endif
     code = S->key_code;
     if (code == 0u) {
         return physical;
@@ -1264,6 +1359,12 @@ static void handle_request(uint32_t rx_len) {
         put32(rs + 48, (uint32_t)menu_wave_name);   /* MENU_EXTRA pointers to their names       */
 #endif
         n = 44u;
+#if LINK_FEATURES3 != 0u
+        rs[52] = LINK_FEATURES3;                    /* the keys counted and locked, the generator off at power-on */
+        rs[54] = (uint8_t)FLASH_SIZE_KB;            /* the flash, in KB, as the MCU's register has it */
+        rs[55] = (uint8_t)(FLASH_SIZE_KB >> 8);
+        n = 48u;
+#endif
     } else if (rq[0] == CMD_READ) {
         n = rq[2];
         if (n == 0u || n > PAYLOAD_MAX) {
@@ -1370,6 +1471,14 @@ static void handle_request(uint32_t rx_len) {
                     boxes_empty();
                 }
 #endif
+#ifdef LINK_KEY_WATCH
+                if (rq[3] == KEY_LOCK) {
+                    S->lock_tick = X_TICK_COUNT;
+                    S->lock = 1u;                   /* last: the scan goes by it */
+                } else if (rq[3] == KEY_UNLOCK) {
+                    S->lock = 0u;
+                }
+#endif
             } else if (S->key_code != 0u) {
                 result = KEY_PENDING;               /* the one waiting is left as it is */
             } else {
@@ -1406,6 +1515,16 @@ static void handle_request(uint32_t rx_len) {
             rs[26] = S->n_cal_let;
             rs[27] = S->n_boxes;
             n = 20u;
+#endif
+#ifdef LINK_KEY_WATCH
+            if (S->watch_magic == WATCH_MAGIC) {
+                rs[28] = (uint8_t)(S->lock != 0u && (uint32_t)(X_TICK_COUNT - S->lock_tick) <= LOCK_TICKS);
+                rs[29] = S->n_locked;
+                for (i = 0; i < KEY_COUNTS; ++i) {
+                    rs[30u + i] = S->n_seen[i];
+                }
+            }
+            n = 46u;
 #endif
         }
 #endif

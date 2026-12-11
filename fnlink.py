@@ -58,6 +58,14 @@ FEATURE2_BOXES = 0x02                   # ... SAVE in the multimeter, and `boxes
 FEATURE2_PANELS = 0x04                  # ... the second list of keys: the panels of CH1, CH2 and the trigger, the output (--key-panels)
 FEATURE2_MENU = 0x08                    # ... the third list: the oscilloscope's menu and all its panels, PRM (--key-menu)
 KEY_BOXES = 0x42                        # fourth byte of a KEY request for no key: empty the multimeter's boxes
+KEY_LOCK, KEY_UNLOCK = 0x4C, 0x55       # ... drop the keyboard's keys for the next 3 s; stop dropping them (--key-watch)
+KEY_LOCK_SECONDS = 3.0                  # how long a lock lasts with no request (link.c, LOCK_TICKS)
+FEATURE3_WATCH = 0x01                   # INFO, features3: the keyboard's keys counted by code, and the lock (--key-watch)
+FEATURE3_GEN_OFF = 0x02                 # ... the generator's output off at every power-on (--generator-off-at-start)
+# Stock's key codes (docs/stock_v120_notes.md): what its key scan sends for a key pressed, and for one held
+KEY_CODE_NAMES = {1: "power", 2: "AUTO", 3: "CH1", 4: "MOVE", 5: "SELECT", 6: "TRIGGER", 7: "PRM", 8: "CH2", 9: "SAVE", 10: "MENU",
+                  11: "up", 12: "down", 13: "left", 14: "right", 15: "the blue key", 16: "AUTO held", 17: "MOVE held",
+                  18: "SELECT held", 19: "TRIGGER held", 20: "PRM held", 22: "MENU held"}
 # The keys an order may be: the name `press` takes, stock's code, and what the key is on the instrument.
 KEYS = {"auto": (2, "AUTO"), "move": (4, "MOVE"), "select": (5, "SELECT"), "menu": (10, "MENU"),
         "up": (11, "the up arrow"), "down": (12, "the down arrow"), "left": (13, "the left arrow"),
@@ -1592,6 +1600,8 @@ class Link:
         # plays what `wave` sent, and where the pointers to their names are
         d["menu_count"], d["menu_usb_index"] = (p[37], p[38]) if len(p) >= 44 else (0, 0)
         d["menu_names_addr"] = struct.unpack_from("<I", p, 40)[0] if len(p) >= 44 else 0
+        # an image with --key-watch or --generator-off-at-start: which of the two, and the MCU's flash size register
+        d["features3"], d["flash_kb"] = (p[44], struct.unpack_from("<H", p, 46)[0]) if len(p) >= 48 else (0, 0)
         return d
 
     def menu_names(self, info: dict) -> dict:
@@ -1682,13 +1692,17 @@ class Link:
         and how many orders the instrument's scan has sent so far: since the link's state was set
         up, which is not at every power-on (the RAM can keep it through a power-off)."""
         p = self._request(CMD_KEY, int(code), KEY_WORD, flag=flag)
-        if len(p) not in (16, 20):
+        if len(p) not in (16, 20, 46):
             raise LinkError("unexpected answer to a key request")
         dc, ac = struct.unpack_from("<HH", p, 8)
         # an image with --calibration-twice or --boxes-reset adds four bytes: the mode a long press
         # of AUTO is waiting for its second in (0: none), how many were kept back and let through,
         # and how many times the boxes were emptied, each since the state was set up and up to 255
-        gate = {"cal_waiting": p[16], "cal_kept": p[17], "cal_let": p[18], "boxes": p[19]} if len(p) == 20 else {}
+        gate = {"cal_waiting": p[16], "cal_kept": p[17], "cal_let": p[18], "boxes": p[19]} if len(p) >= 20 else {}
+        # an image with --key-watch adds 26: whether a host's lock on the keyboard stands, how many keys were
+        # dropped under one, and how many times the scan found each code on the keyboard, each up to 255
+        if len(p) == 46:
+            gate.update(locked=bool(p[20]), dropped=p[21], seen=list(p[22:46]))
         # the multimeter's two looks: seconds each still counts for (0: none), the voltage function
         # being watched (1 DC, 2 AC, 0 none), and of the run under 1 V it is in: scans, frames of the
         # meter chip in them, and scans since the last frame
@@ -1869,6 +1883,13 @@ def cmd_info(link: Link, args) -> int:
     if i.get("features2", 0) & FEATURE2_MENU:
         print("keys         a third list: MENU and PRM in the oscilloscope, its menu and all its panels, PRM in the multimeter's "
               "DC volts and resistance (press, probe, coupling, fft)")
+    if i.get("features3", 0) & FEATURE3_WATCH:
+        print("keys         the keyboard's keys are counted by code (keyboard), and a host can have them dropped while it works, "
+              "all but the power key (lock)")
+    if i.get("features3", 0) & FEATURE3_GEN_OFF:
+        print("generator    its output starts off at every power-on, whatever it was at power-off")
+    if i.get("features3", 0):
+        print("flash        %d KB by the MCU's own register: an application of up to %d bytes" % (i["flash_kb"], i["flash_kb"] * 1024 - 0x7000))
     if i["features"] & FEATURE_AC_NOTE:
         print("screen       AC volts: the frequency in orange from 1000 Hz up, \"? Hz\" for stock's \"0 Hz\" beside a reading")
     for index, label in link.menu_names(i).items():
@@ -4188,6 +4209,8 @@ def cmd_press(link: Link, args) -> int:
                     if last["cal_waiting"] else "none waiting for a second"))
             if info.get("features2", 0) & FEATURE2_BOXES:
                 print("boxes        emptied %d so far" % last["boxes"])
+        if "seen" in last:
+            print("\n".join(keyboard_lines(last)))
         return 0
     if args.code is not None:
         # for testing the image's own refusals: the tool's copy of the list is not consulted, and
@@ -4268,6 +4291,59 @@ def cmd_press(link: Link, args) -> int:
         level, _, cursor = link.read(GENERATOR_LEVEL_ADDR, 3)
         print("  rows       level %d (%s), row %d, digit %d" % (
             level, {0: "the list of waveforms", 1: "a row chosen", 2: "a row's digits being set"}.get(level, "?"), cursor & 0x0F, cursor >> 4))
+    return 0
+
+
+def keyboard_lines(last: dict) -> list:
+    """What an image with --key-watch says of the keyboard, from the answer to a key request for no key."""
+    seen = [(code, n) for code, n in enumerate(last["seen"]) if n]
+    out = ["keyboard     %s" % ("no key found on it since the link's state was set up" if not seen else
+                              "%d keys found on it by stock's scan since the link's state was set up (each count stops at 255)"
+                              % sum(n for _, n in seen))]
+    out += ["  %-13s %3d   (code %d)" % (KEY_CODE_NAMES.get(code, "code %d" % code), n, code) for code, n in seen]
+    out.append("lock         %s; %d keys dropped under a lock so far" % (
+        "a host's lock stands: the keyboard's keys are dropped, all but power" if last["locked"] else "none: the keyboard's keys go through",
+        last["dropped"]))
+    return out
+
+
+def watch_answer(link: Link, flag: int = 0) -> dict:
+    info = link.info()
+    if not info.get("features3", 0) & FEATURE3_WATCH:
+        raise LinkError("this image does not count the keyboard's keys: it takes patch 9 built with --key-watch")
+    return link.key(0, flag=flag)
+
+
+def cmd_keyboard(link: Link, args) -> int:
+    """The keys stock's scan has found on the keyboard, by code, and whether a host's lock stands."""
+    print("\n".join(keyboard_lines(watch_answer(link))))
+    return 0
+
+
+def cmd_lock(link: Link, args) -> int:
+    """Have the image drop the keyboard's keys, all but power, for some seconds; or take a lock off."""
+    if args.off:
+        last = watch_answer(link, KEY_UNLOCK)
+        print("\n".join(keyboard_lines(last)[-1:]))
+        return 0
+    if not 1 <= args.seconds <= 3600:
+        raise LinkError("--seconds takes 1 to 3600")
+    before = watch_answer(link, KEY_LOCK)
+    print("lock         the keyboard's keys are dropped for %g s, all but power; it ends by itself %g s after this stops asking"
+          % (args.seconds, KEY_LOCK_SECONDS))
+    end = time.time() + args.seconds
+    try:
+        while time.time() < end:
+            time.sleep(min(1.0, max(0.0, end - time.time())))
+            link.key(0, flag=KEY_LOCK)                  # asked again every second: it lasts three
+    except KeyboardInterrupt:
+        print("stopped")
+    finally:
+        last = link.key(0, flag=KEY_UNLOCK)
+    print("lock         taken off; %d keys were dropped under it" % ((last["dropped"] - before["dropped"]) % 256))
+    seen = [(code, n - m) for code, (m, n) in enumerate(zip(before["seen"], last["seen"])) if n != m]
+    for code, n in seen:
+        print("  %-13s %3d   (code %d)" % (KEY_CODE_NAMES.get(code, "code %d" % code), n, code))
     return 0
 
 
@@ -4486,6 +4562,14 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("--code", type=int, metavar="N", help="send stock's key code N instead of a name, without consulting the tool's "
                                                          "copy of the list: for testing that the image refuses what its list does not have")
     p.set_defaults(fn=cmd_press)
+    p = sub.add_parser("keyboard", help="the keys stock's scan has found on the keyboard, by code, since the link's state was "
+                                      "set up, which a restart does not clear (an image built with --key-watch)")
+    p.set_defaults(fn=cmd_keyboard)
+    p = sub.add_parser("lock", help="have the image drop the keyboard's keys, all but the power key, while this runs (an image "
+                                  "built with --key-watch); the lock ends by itself 3 s after this stops, and at a restart")
+    p.add_argument("--seconds", type=float, default=30.0, metavar="S", help="how long, 1 to 3600 (default 30)")
+    p.add_argument("--off", action="store_true", help="take off a lock that another host left, and say how many keys it dropped")
+    p.set_defaults(fn=cmd_lock)
     p = sub.add_parser("boxes", help="empty the multimeter's MAX, MEAN and MIN boxes (an image built with --boxes-reset)")
     p.set_defaults(fn=cmd_boxes)
     p = sub.add_parser("amplitude", help="set the signal generator's amplitude, 0.1 to 3.0 V, with the instrument's own keys ordered one "

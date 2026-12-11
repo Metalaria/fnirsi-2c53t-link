@@ -30,6 +30,8 @@ that can stream what it measures.
 | SAVE in the multimeter empties its MAX, MEAN and MIN boxes (`--boxes-reset`, with `--key-orders`), and so does `fnlink.py boxes` | yes: in DC volts, with 1.9520 V in MAX and the signal taken off, SAVE left the three at the readings that followed (MAX 72.600 mV three seconds later); `fnlink.py boxes` left -0.0171 V in the three; in the generator it is refused |
 | A second list of key orders (`--key-panels`, with `--key-orders`): CH1, CH2 and TRIGGER in the oscilloscope, up, down and the blue key inside their panels, the blue key held in the generator | yes: 38 orders sent, through CH1's panel and the trigger's and to the generator's output, each doing what the key does by hand; the blue key on the probe's row and the keys that put a panel up while one is up refused; orders given by separate runs of the tool while a panel was up ([results](docs/hardware_results_2026-12-05.md)). Each key had been pressed by hand first, with the bytes it changes logged ([results](docs/hardware_results_2026-12-04.md)) |
 | A third list of key orders (`--key-menu`, with `--key-panels` and `--meter-stack`): MENU and PRM in the oscilloscope, its menu's list and every panel of it, the blue key on every row of a channel's panel, PRM in the multimeter's DC volts and resistance; and `fnlink.py probe`, `coupling` and `fft`, which use it | by hand, yes: each key pressed on the unit with `fnlink.py keys` logging what it changes ([2026-12-04](docs/hardware_results_2026-12-04.md), [2026-12-10](docs/hardware_results_2026-12-10.md#the-oscilloscopes-menu-and-the-rest-of-its-panels-by-hand)). As orders, yes ([2026-12-10](docs/hardware_results_2026-12-10.md#the-third-list-as-orders-on-the-unit)): the menu's list and the panel of the persistence, the grid of the measurements, `probe`, `coupling` and `fft`, PRM in the multimeter's DC volts, and the refusals. The other panels and the other cells of the grid as orders, in emulation |
+| The keyboard's keys counted by code, and dropped while a host asks for it (`--key-watch`, with `--key-orders`); the MCU's flash size register in `INFO` | in emulation; not on the unit yet |
+| The generator's output off at every power-on, whatever stock saved (`--generator-off-at-start`) | in emulation; not on the unit yet |
 | The generator's amplitude set from the host (`fnlink.py amplitude VOLTS`; nothing new in the image, it needs `--key-orders`): the tool orders stock's own keys one by one and reads stock's bytes after each | yes: 3.0, 2.0, 0.1, 1.5 and 3.0 V asked for, 124 keys ordered in six runs, the amplitude stock shows right after each and a second meter on the output within 1.5 mV of what stock's table gives, but for one reading that did not repeat ([results](docs/hardware_results_2026-12-09.md#the-generators-amplitude-set-from-the-host)) |
 | A setting asked for by its value (`fnlink.py timebase`, `volts`, `waveform`, `duty` and `function`; nothing new in the image, they need `--key-orders`): the same way, for the oscilloscope's two scales, the generator's waveform and duty and the multimeter's function | yes (2026-12-10): the log has 21 orders with 77 keys, each key followed by stock's bytes saying what it does: the duty to 25 % and back, the sine and the square, the time base at 50 us, 20 ms and 2 ms, CH1 at 100 mV, 5 V and 1 V, CH2 at 500 mV and 1 V, and the multimeter to AC volts, temperature, resistance and the diode and back to DC volts. With the leads in the air the look in AC volts was not made and nothing was sent; with them joined it was. The ends of each scale, one channel alone, SELECT and an order given again only in emulation ([results](docs/hardware_results_2026-12-10.md)) |
 
@@ -298,6 +300,40 @@ no setting from it (the image goes by the level `ms[0xF69]`, the low four bits o
 MENU is the only key); the keys that put a panel up while one is up, as before; and PRM
 in the multimeter's other functions (in AC volts stock's handler also writes the byte of
 the function, in emulation, which the unit has not been seen to do).
+
+**The keyboard's keys counted, and a host's lock on them (`--key-watch`; optional, needs
+`--key-orders`).** Two things in the place where the image already sees every key stock's
+scan finds, before stock's handlers get it.
+A count by key code, 1 to 23, of the keys the scan found on the keyboard: the power key
+(1), the fifteen short presses, the long ones (16 to 22). A key a host orders is not
+counted: it never was on the keyboard. An AUTO held that `--calibration-twice` keeps back
+is: it was. Each count stops at 255, and they last as the link's state does, which can
+be through a power-off (Known limits), so a host that reads them before and after knows
+which keys the instrument took in between, and how many of each. It is there for what the
+unit's logs of 2026-12-10 could not explain: the mode found changed twice, and two long
+presses of AUTO counted within a minute of a restart
+(`docs/hardware_results_2026-12-10.md`).
+And a lock: while it stands the image drops every key of the keyboard but the power key,
+so that a hand on the instrument does not change what a host is in the middle of setting
+or measuring. Keys the host orders go on as before. The host asks for it with a `KEY`
+request for no key with `0x4C` in byte 3, and has to ask again within 3000 ticks (3 s):
+past that with no request the next key ends the lock and is sent. It also ends with
+`0x55` in byte 3, at a restart, and as soon as the link is not on the bus. Keys dropped
+are counted too, as found and as dropped. Nothing of it is saved, and nothing is shown on
+the screen: a person who presses a key under the lock sees it do nothing.
+
+**The generator's output off at power-on (`--generator-off-at-start`; optional).** Stock
+saves the generator's output with its other settings when it is switched off, and puts
+it back at the next power-on (`docs/stock_v120_notes.md`): a unit switched off with the
+output on starts with its signal on the clips. With this option the image puts 0 in the
+byte of the output where stock's start-up restores it, and nothing else: the waveform,
+the duty, the amplitude and the frequency come back as saved, and the blue key and
+`press output` turn the output on as they do. The saved page is not touched: it is the
+copy in RAM that starts at 0. One instruction of stock's start-up is replaced by a jump
+to six of the image's own, and the builder refuses a stock file that does not have that
+instruction there. It is the restore of saved settings that changes: a unit whose page
+has no saved settings does not go through that instruction, and takes stock's defaults
+as stock sets them.
 What a host has to know. MENU closes a panel that a key put up, from its grid too, and
 goes back one level in one that the list led to (`ms[0x355]`). With the probe's factor at
 X10, stock's volts and the link's are the tip's times ten; `fnlink.py volts` goes by it.
@@ -687,6 +723,10 @@ and its key scan is stock's, byte for byte.
 image is the one `--key-orders` alone gives.
 `--key-panels` and `--key-menu` add the second list of keys and the third (above); the
 third needs the second and `--meter-stack`.
+`--key-watch` adds the counts of the keyboard's keys and the lock (above; it needs
+`--key-orders`), and `--generator-off-at-start` the output off at power-on. Either makes
+`INFO` four bytes longer (Protocol). Without them the image is byte for byte the one the
+other options give.
 `--languages` adds the language call described above, `--language-menu` the list of
 languages (one or the other), `--texts texts/es.txt` the Spanish texts (and
 `--texts texts/es-english-rows.txt` after it, if the unit is to stay in Spanish), and the menu entries
@@ -749,6 +789,10 @@ With `--key-menu`: `*_patch9_keys_meter_stack_panels_menu.json` with `--key-orde
 `--meter-stack`, `--key-panels` and it, and
 `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_window5_boxes_reset_panels_menu.json`
 with every option and `--calibration-window 5`.
+With `--key-watch` and `--generator-off-at-start`: `*_patch9_keys_watch.json` with
+`--key-orders` and the first, `*_patch9_generator_off.json` with the second alone, and
+`*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_window5_boxes_reset_panels_menu_watch_generator_off.json`
+with every option and `--calibration-window 5`.
 Every one with `--key-orders` is of the code as it is now, in which a restart ends an
 order, the multimeter's looks and, with `--calibration-twice`, the first long press. The
 image on the unit is the one with every option but `--key-menu` as the code was before
@@ -803,6 +847,10 @@ CH1 in the multimeter or with the menu up, the window left at 3 s...), the same 
 And thirty-seven with `--key-menu` on top of those (a key more or a key less on the menu's
 list, in each panel and on the grid, a row, a place or a cell more, the panel told by the
 whole byte, PRM with a panel up or in a function of the multimeter it is not for...).
+And thirty-five with `--key-watch` (the power key dropped too, the lock with no end, 100
+ticks short or 100 long, the bus not looked at, a restart that leaves it, a key counted
+under the wrong code, the keyboard not looked at while an order waits, the two flags, the
+fields not set up, the answer's bytes...).
 Eight of the 87 are for a restart: the boot never said young to the scan, said so one
 tick short or one long, at every tick or only in the link's modes, the scan not taking
 what it was told, and the order or the looks left standing.
@@ -898,6 +946,11 @@ python fnlink.py press prm                       # --key-menu: the panel of the 
                                                  # DC volts and resistance, the reading relative to the one it has, and again, as it was
 python fnlink.py press output                    # --key-panels, in the generator: the output off, and on again
 python fnlink.py press --code 14                 # a key by stock's code, with no help from the tool: to see the image refuse
+python fnlink.py keyboard                        # --key-watch: the keys found on the keyboard since the link's state was set up, by code,
+                                                 # how many were dropped under a lock, and whether one stands
+python fnlink.py lock --seconds 30               # --key-watch: the keyboard's keys dropped for that long, all but power; Ctrl-C ends it
+                                                 # too, and so does unplugging: the instrument takes them again 3 s after the last request
+python fnlink.py lock --off                      # --key-watch: a lock taken off
 python fnlink.py sweep frequency --second-meter --out f.txt   # patch 7: one sine at 15 frequencies from 20 Hz to 10 kHz
 python fnlink.py sweep-read dc.txt --csv dc.csv  # what such a log says, again (no device)
 python fnlink.py scope captures/                 # one file per record: 56 state bytes + 1024 samples; at its end, the link's count and any record that did not arrive.
@@ -1064,6 +1117,15 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   Bit 2 = the image has the second list of keys (`--key-panels`), bit 3 = the third
   (`--key-menu`). The high nibble is the
   window of bit 0 in seconds when it is not 3 (`--calibration-window`), and 0 when it is.
+- INFO in an image built with `--key-watch` or `--generator-off-at-start` is 48 bytes
+  where it was 44. Byte 52: bit 0 = the keyboard's keys are counted and can be locked,
+  bit 1 = the generator's output starts off. Bytes 54 and 55: the MCU's flash size
+  register (`0x1FFFF7E0`), in KB, as the chip has it. An image with the first answers KEY
+  with forty-six bytes: after the twenty (the gate's four are 0 without its options),
+  whether a lock stands, how many keys were dropped under one, and twenty-four counts of
+  the keys found on the keyboard, the one of code *n* at byte 30 + *n*, each up to 255.
+  A KEY request for no key with `0x4C` in byte 3 starts a lock, or renews it, for 3000
+  ticks; with `0x55` it ends it.
 - `0x06` KEY (patch 9, and only an image built with `--key-orders`: feature bit 7): byte 2
   is one of stock's key codes, or 0 to ask how the last order stands; bytes 4–7 have to be
   `0x3159454B` (`"KEY1"`), or the answer is status 2. The response carries sixteen bytes:
@@ -1130,6 +1192,9 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   in the image on the unit, where the order and the looks end by tick counts compared
   and the long press does not end: what that leaves open there is in the
   [results of 2026-12-09](docs/hardware_results_2026-12-09.md#the-links-state-after-a-restart-gone-through).
+- Under a lock of `--key-watch` the keyboard does nothing but power, and the screen does
+  not say so. A host that stops asking, or a cable pulled, gives the keys back within 3 s,
+  at the first key pressed after that.
 - The meter's MIN box, the generator's settings and the scope's own measurements are not in
   the meter and scope streams. A host reads them with `READ` (`fnlink.py status`) or, from
   patch 3, subscribes to the status stream. Part of their layout is still assumed, see

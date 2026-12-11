@@ -554,6 +554,33 @@ builder. The amplitude is held at 30 (3.0 V) by the handler (`0x0800A592`), and 
 `table * amplitude / 33 + 20` (`0x0802A1CE`). Patch 4's `WAVE` request stores into this table
 with the same scaling; what it stores lasts until one of those five calls.
 
+### The output's byte at power-on (code)
+
+Stock's start-up restores the generator from the settings page. With `r4` at the page's
+copy and `sl` at the main state (`0x200000F8`):
+
+```
+0802ce18: add.w  r3, r4, #0x1c
+0802ce1c: ldm    r3, {r0, r1, r2, r3}       the page's words at 0x1C, 0x20, 0x24 and 0x28
+0802ce26: lsrs   r0, r2, #8
+0802ce28: lsrs   r1, r2, #16
+0802ce2a: lsrs   r7, r2, #24
+0802ce2c: strb.w r2, [sl, #0xe58]           the output, from the page's byte 0x24
+0802ce30: strb.w r0, [sl, #0xe59]           the waveform, 0x25
+0802ce34: strb.w r1, [sl, #0xe60]           the duty, 0x26
+0802ce38: strb.w r7, [sl, #0xe61]           the amplitude in tenths of a volt, 0x27
+0802ce3c: str.w  r3, [sl, #0xe5c]           the frequency, 0x28
+```
+
+Three instructions of the image write `ms[0xE58]`: that one, the blue key's handler in
+the generator (`0x0800D9F8`) and the routine that sets the defaults (`0x0802954C`, with
+the waveform's byte in the same half-word). The power key's handler (`0x08009FE0`) calls
+the settings-save function with `0x55`, and that function stores the byte as it is in
+RAM. So a unit switched off with the output on starts with the output on.
+`--generator-off-at-start` replaces the instruction at `0x0802CE2C` with a branch to a
+stub that stores 0 there and returns to `0x0802CE30`; the builder checks the bytes of
+`0x0802CE1C`, `0x0802CE26`, `0x0802CE2C` and `0x0802CE30` before it does.
+
 ### The generator's screen and its keys (stock's handlers run in emulation on RAM of the unit)
 
 `ms[0xF69]` is the level: 0 with the list of waveforms open, where up and down change the
@@ -1092,6 +1119,9 @@ SysTick handler `0x0802A994`, `xTaskIncrementTick` `0x0804278C`, `xTickCount`
 |---|---|
 | Code cave | from `0x080BE700`, first 0x100-aligned address after the image |
 | RAM | `0x20037000`-`0x20037A73`, above stock's stack top (`0x20036F90`) and below the factory bootloader's RAM magic at `0x20037FE0` |
+
+With `--calibration-twice` or `--boxes-reset` the link's state is 8 bytes longer, and with
+`--key-watch` 32 more: to `0x20037A9B` with all of them.
 
 ## Factory bootloader
 
