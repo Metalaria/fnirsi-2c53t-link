@@ -1,0 +1,4 @@
+display      Y-T, to be X-Y
+keys         5 of the instrument's own: menu ok ok menu menu
+display      X-Y
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0001000000

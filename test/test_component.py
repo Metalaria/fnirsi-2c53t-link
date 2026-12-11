@@ -85,7 +85,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # ---- parts with no memory
     for ohms, within in ((47.0, 0.25), (100.0, 0.12), (330.0, 0.06), (1000.0, 0.04), (2200.0, 0.04), (10000.0, 0.10), (22000.0, 0.25)):
         for base in (True, False):
-            got = verdict("r%d" % ohms, base, part=lambda v, r=ohms: v * r / (r + OHMS))
+            seen = ohms * 1e6 / (ohms + 1e6)                 # with CH2's megohm across it
+            got = verdict("r%d" % ohms, base, part=lambda v, r=seen: v * r / (r + OHMS))
             loose = within if base else 2.5 * within + 0.05
             if ohms == 47.0 and not base:
                 check("a resistor of 47 ohm, with no --base: under what it tells from a short", got["kind"] == "short", got["kind"])
@@ -98,7 +99,7 @@ with tempfile.TemporaryDirectory() as tmp:
         got = verdict("open", base, part=lambda v: v)
         check("nothing in the part's place%s: open, and it says more than how many ohms" % ("" if base else ", with no --base"),
               got["kind"] == "open" and got["at_least"] > (40e3 if base else 15e3), "%s %s" % (got["kind"], got.get("at_least")))
-        got = verdict("r1m", base, part=lambda v: v * 1e6 / (1e6 + OHMS))
+        got = verdict("r1m", base, part=lambda v: v * 5e5 / (5e5 + OHMS))
         check("1 Mohm%s is open to it" % ("" if base else ", with no --base"), got["kind"] == "open")
         got = verdict("short", base, part=lambda v: 0.0)
         check("a wire in the part's place%s: a short, and it says less than how many ohms" % ("" if base else ", with no --base"),
@@ -153,6 +154,57 @@ with tempfile.TemporaryDirectory() as tmp:
     check("parts with no memory leave under 10 mV between the sweep going up and coming down, and a capacitor of 63.6 nF over 50 mV",
           max(loops) < 0.010 and verdict("c6.36e-08")["measure"]["loop"] > 0.050,
           "%s %.1f" % ([round(1e3 * x, 1) for x in loops], 1e3 * verdict("c6.36e-08")["measure"]["loop"]))
+
+    # ---- what was added on 2026-12-11: the series' values, the junction's size, the best frequency, both ways round
+    got = verdict("r2200")
+    check("a resistor of 2.2 kohm: 2.2 kohm is the nearest of the E24 series, and the series' values it lists are the ones between "
+          "the two ends it gives", got["e24"] == fnlink.e24_between(got["low"], got["high"]) and 2200.0 in got["e24"]
+          and "2.2kohm is the nearest" in got["lines"][1] and 2 <= len(got["e24"]) <= 4, str(got["e24"]))
+    check("the E24 series between two values: 4.7 and 5.1 kohm from 4.38 to 5.32 kohm, 330 ohm alone from 320 to 350, none from "
+          "5.2 to 5.5 kohm", fnlink.e24_between(4380, 5320) == [4700.0, 5100.0] and fnlink.e24_between(320, 350) == [330.0]
+          and fnlink.e24_between(5200, 5500) == [])
+    got = verdict("r10000")
+    check("10 kohm with CH2's megohm across it reads within 3 %: the megohm is taken off", abs(got["ohms"] / 10000 - 1) < 0.03,
+          "%.0f" % got["ohms"])
+    sizes = {name: (verdict(name).get("size"), verdict(name, False).get("size")) for name in ("silicon", "rectifier")}
+    check("a silicon junction's size is told with --base only: small for the one of 0.62 V at 1 mA, and not small for the one of "
+          "0.48 V", sizes["silicon"] == ("small", None) and sizes["rectifier"][0] in ("medium", "large") and sizes["rectifier"][1] is None,
+          str(sizes))
+    best = {name: verdict(name).get("best_hertz") for name in ("c1e-06", "c1e-07", "c2.2e-05", "c0.0001")}
+    check("a capacitor read where its voltage is about 0.7 of the generator's has no other frequency proposed; 100 nF is sent up, "
+          "to within a third of 1.6 kHz; 22 uF and the 100 uF it only bounds are sent down, to 10 Hz or less",
+          best["c1e-06"] is None and 1000 <= best["c1e-07"] <= 2200 and best["c2.2e-05"] <= 10 and best["c0.0001"] == 10, str(best))
+    check("the time base proposed puts about five divisions to a period: 2 ms at 100 Hz, 20 ms at 10 Hz, 200 us at 800 Hz",
+          [fnlink.capacitor_advice(f) for f in (100, 10, 800, 0.2, 99999)] == [(100, 2e-3), (10, 2e-2), (800, 2e-4), (1, 0.2), (50000, 5e-6)],
+          str([fnlink.capacitor_advice(f) for f in (100, 10, 800, 0.2, 99999)]))
+    zener = junction(1e-22, 0.045)                               # a knee at about 2 V
+    two = {"diode": ("silicon", "open"), "diode turned": ("open", "silicon"), "led": ("red", "open"), "zener": ("silicon", "zener"),
+           "zener turned": ("zener", "silicon"), "back to back": ("red", "red"), "resistor": ("r2200", "r2200"), "nothing": ("open", "r1m"),
+           "wire": ("short", "r10"), "capacitor": ("c1e-06", "c1e-06"), "polarised": ("c1e-06", "leaky"), "mixed": ("r2200", "silicon")}
+    verdict("zener", part=zener)
+    both = {name: fnlink.component_both(verdict(a), verdict(b)) for name, (a, b) in two.items()}
+    check("both ways round: a junction one way and nothing the other is a diode, and it says which way it conducts; a silicon "
+          "junction one way and a knee 0.3 V or more over it the other is a zener, whichever way it was placed first; the same "
+          "knee both ways is two junctions back to back",
+          [both[n]["kind"] for n in ("diode", "diode turned", "led", "zener", "zener turned", "back to back")]
+          == ["diode", "diode", "diode", "zener", "zener", "knees"]
+          and (both["diode"]["way"], both["diode turned"]["way"]) == ("as placed", "turned round")
+          and both["led"]["family"] == 3 and both["diode"]["size"] == "small" and "its size" in both["diode"]["lines"][1]
+          and (both["zener"]["way"], both["zener turned"]["way"]) == ("turned round", "as placed")
+          and 1.8 < both["zener"]["volts"] < 2.2 and 0.55 < both["zener"]["forward"] < 0.7,
+          str({n: (v["kind"], v.get("way"), v.get("volts")) for n, v in both.items()}))
+    check("both ways round: a resistor is one resistor, nothing is nothing and no longer `or a diode the wrong way round`, a wire is "
+          "a short, a capacitor is a capacitor, one that lets a steady current through one way only is said to have a polarity, "
+          "and a part that is one kind of thing one way and another the other is left as its two verdicts",
+          [both[n]["kind"] for n in ("resistor", "nothing", "wire", "capacitor", "polarised", "mixed")]
+          == ["resistor", "open", "short", "capacitor", "capacitor", "two"]
+          and abs(both["resistor"]["ohms"] / 2200 - 1) < 0.04 and "Not a diode" in both["nothing"]["lines"][0]
+          and "leaks" not in both["capacitor"] and both["polarised"]["leaks"] == "turned round" and len(both["polarised"]["lines"]) == 2,
+          str({n: (v["kind"], v["lines"]) for n, v in both.items() if n in ("polarised", "mixed")}))
+    text = said(tmp / "silicon", "--ohms", OHMS, "--base", tmp / "same", "--reverse", tmp / "open")
+    check("the command with --reverse: a line for the part as placed, one for it turned round, and the component's",
+          text.count("\nas placed    a silicon junction") == 1 and text.count("\nturned round nothing flows") == 1
+          and "\ncomponent    it conducts one way only, as placed: a silicon junction" in text, text)
 
     # ---- the command
     text = said(tmp / "c1e-06", "--ohms", OHMS, "--base", tmp / "same")
@@ -209,6 +261,55 @@ for folder in ("2026-12-01_response/same_signal", "2026-12-01_low_frequency/odd_
     got = fnlink.component_verdict(S / folder, 995.9)
     check("kept: both probes on one point under several tones (%s): open" % folder, got["kind"] == "open",
           "%s loop %.1f mV" % (got["kind"], 1e3 * got["measure"]["loop"]))
+
+# ---- the bench of 2026-12-11: a sine of 100 Hz through a resistor marked 2 kohm, its value not measured
+B = S / "2026-12-11_component"
+bench_base = fnlink.channel_match(B / "same_signal")
+bench = {f.name: fnlink.component_verdict(f, 2000.0, bench_base) for f in B.iterdir() if f.is_dir() and f.name != "same_signal"}
+bare = fnlink.component_verdict(B / "same_signal", 2000.0)
+check("bench: with no part, nothing flows, in the reference alone and in a second capture against it; 1 Mohm is nothing to it",
+      bare["kind"] == "open" and bench["nothing"]["kind"] == "open" and bench["r1m"]["kind"] == "open"
+      and bench["nothing"]["at_least"] > 80e3, str((bare["kind"], bench["nothing"]["kind"], bench["r1m"]["kind"])))
+check("bench: the resistors marked 330 ohm, 5K1 and 10 kohm are resistors of 326 ohm, 4.82 kohm and 9.32 kohm, each within 8 % of "
+      "its marking and with its marking among the E24 values it lists",
+      [bench[n]["kind"] for n in ("r330", "r5k1", "r10k")] == ["resistor"] * 3
+      and [round(bench[n]["ohms"]) for n in ("r330", "r5k1", "r10k")] == [326, 4818, 9324]
+      and all(abs(bench[n]["ohms"] / marked - 1) < 0.08 and float(marked) in bench[n]["e24"]
+              for n, marked in (("r330", 330), ("r5k1", 5100), ("r10k", 10000))),
+      str({n: (bench[n]["kind"], bench[n].get("ohms"), bench[n].get("e24")) for n in ("r330", "r5k1", "r10k")}))
+check("bench: the ceramic marked 104 is a capacitor of 101 nF (99.5 to 105 over the pairs), and a higher frequency is proposed for it",
+      bench["c104"]["kind"] == "capacitor" and abs(bench["c104"]["farads"] - 101e-9) < 1e-9 and 99e-9 < bench["c104"]["low"]
+      and bench["c104"]["high"] < 106e-9 and 500 <= bench["c104"]["best_hertz"] <= 1000,
+      str({k: v for k, v in bench["c104"].items() if k in ("kind", "farads", "low", "high", "best_hertz")}))
+first = bench["c2u2_first"]
+check("bench: the electrolytic marked 2.2 uF, in the capture where the generator's end of the resistor only swings to 1.68 V: a "
+      "capacitor of 2.09 uF, and no other frequency proposed",
+      first["kind"] == "capacitor" and abs(first["farads"] - 2.09e-6) < 0.01e-6 and first["measure"]["generator"][1] < 1.7
+      and "best_hertz" not in first, str({k: v for k, v in first.items() if k in ("kind", "farads")}))
+check("bench: the 1N4148 is a small silicon junction of 0.629 V at 1 mA; turned round, nothing flows; the two together are a diode "
+      "that conducts as placed; the red LED is of the LEDs' first row, read at 500 uA because the sweep stops at 0.6 mA",
+      (bench["1n4148"]["kind"], bench["1n4148"]["family"], bench["1n4148"]["size"]) == ("knee", 1, "small")
+      and abs(bench["1n4148"]["volts"] - 0.629) < 0.0006 and bench["1n4148_reversed"]["kind"] == "open"
+      and fnlink.component_both(bench["1n4148"], bench["1n4148_reversed"])["kind"] == "diode"
+      and fnlink.component_both(bench["1n4148_reversed"], bench["1n4148"])["way"] == "turned round"
+      and (bench["led_red"]["kind"], bench["led_red"]["family"], bench["led_red"]["amperes"]) == ("knee", 3, 500e-6)
+      and abs(bench["led_red"]["volts"] - 1.796) < 0.0006,
+      str({n: (bench[n]["kind"], bench[n].get("family"), bench[n].get("volts")) for n in ("1n4148", "1n4148_reversed", "led_red")}))
+loops = {n: 1e3 * v["measure"]["loop"] for n, v in bench.items()}
+check("bench: the eight captures of parts with no memory leave 4.2 to 8.2 mV between the sweep going up and coming down, and the two "
+      "capacitors 261 and 389 mV",
+      all(4.1 < loops[n] < 8.2 for n in ("nothing", "r1m", "r330", "r5k1", "r10k", "1n4148", "1n4148_reversed", "led_red"))
+      and round(loops["c104"]) == 261 and round(loops["c2u2_first"]) == 389, str({n: round(v, 1) for n, v in loops.items()}))
+LOGS = {f.stem: f.read_text() for f in B.glob("*.txt")}
+check("bench: the generator, started with its output off and switched on with the key, plays 2.99 V peak to peak on CH1 with "
+      "the clip on the probe, before and after switching it off and on again; `display xy` and `display yt` each order five keys "
+      "and end in what they were asked; and with the screen in X-Y `scope` gets no record in its ten seconds",
+      LOGS["generator_direct"].count("Vpp 2.99V") + LOGS["generator_direct"].count("Vpp 3V") == 4
+      and "byte0 0" in LOGS["generator_direct"] and LOGS["generator_direct"].count("byte0 1") == 3
+      and all("keys         5 of the instrument's own: menu ok ok menu menu" in LOGS[n] for n in ("display_xy", "display_yt"))
+      and LOGS["display_xy"].rstrip().endswith("ff0001000000") and LOGS["display_yt"].rstrip().endswith("ff0000000000")
+      and "display      X-Y\n" in LOGS["display_xy"] and "display      Y-T\n" in LOGS["display_yt"]
+      and "link         0 copied and 0 skipped while this ran" in LOGS["scope_in_xy"], LOGS["generator_direct"])
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

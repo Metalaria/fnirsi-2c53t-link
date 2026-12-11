@@ -87,6 +87,31 @@ A first try of that last step is not evidence of anything: between `lock_1` and
 `keyboard_4` the counts say MOVE twice and the right arrow once, two of the three dropped,
 which is not what the step asked to press, and what was pressed was not written down.
 
+## The generator's signal after a start with the output off
+
+The same afternoon, with the red clip on CH1's hook and nothing else: after a power-on,
+which leaves the output off with this image, `press output` had switched it on, and stock
+measured 2.99 V peak to peak at 100 Hz on CH1. Switched off and on again with the same
+order, 2.99 and 3 V; after `freq 100` again, 2.99 V
+([`generator_direct.txt`](../sessions/2026-12-11_component/generator_direct.txt)). So the
+output comes back with the key after a start that left it off. Three captures taken just
+before on a breadboard had a CH1 that did not move; that was a contact, not the generator.
+
+## `component` at the bench, `display` on the unit
+
+`fnlink.py component` on captures of eleven parts through a resistor marked 2 kohm, and
+`fnlink.py display xy` and `yt`, are in [`component.md`](component.md#at-the-bench-2026-12-11),
+with their records in [`sessions/2026-12-11_component`](../sessions/2026-12-11_component).
+Two things about stock came out of it:
+
+- **With the screen in X-Y, stock hands no record over.** `scope --count 4` waited its ten
+  seconds and the link had copied none, where it copies some twenty a second in Y-T. Back
+  in Y-T the captures went on as before.
+- **X-Y and back by five keys each**, MENU, the blue key twice and MENU twice, ordered by
+  one command: stock's byte `ms[0x34]` read 1 and then 0, and the owner's photograph of
+  the screen in between shows one curve, a straight rise and then flat, with a red LED
+  behind 2 kohm.
+
 ## Not done
 
 - The lock with a key ordered by the host while it stands, the lock when the link

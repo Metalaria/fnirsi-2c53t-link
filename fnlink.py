@@ -1180,6 +1180,33 @@ COMPONENT_KNEES = ((0.12, 0.42, "a Schottky or a germanium diode"),
                    (1.45, 2.30, "an LED: red, orange, yellow or an older green"),
                    (2.30, 9.99, "an LED: blue, white or a newer green; or a zener of under 3 V the wrong way round"))
 COMPONENT_DECADE = 0.1          # volts a tenfold of current, to bring a voltage read at another current to 1 mA
+# A silicon junction's size, by its voltage at 1 mA read with --base: the kept small diodes and transistors
+# (two 1N4148 in four captures, a 1N4007, a BC547B) gave 0.616 to 0.635 V, a 1N5408 (3 A) 0.569 V and a 6A6
+# (6 A) 0.495 V. The limits are half way between; one part stands behind each of the two lower bands.
+COMPONENT_SIZES = ((0.593, "small", "as the small diodes and the transistors kept read (1N4148, 1N4007, BC547B: 0.616 to 0.635 V)"),
+                   (0.532, "medium", "under the small diodes kept: a rectifier of a few amperes reads there (a 1N5408 read 0.569 V)"),
+                   (0.0, "large", "well under the small diodes kept: a large rectifier reads there (a 6A6 read 0.495 V)"))
+COMPONENT_PROBE_OHMS = 1e6      # what CH2's own input puts across the part
+COMPONENT_BEST = (0.3, 3.0)     # 2 pi f R C outside this: another frequency would read the capacitor better
+E24 = (1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1)
+TIME_BASES = [float("%de%d" % (m, e)) for e in range(-6, 1) for m in (1, 2, 5)]     # seconds per division, 1 us to 5 s
+
+
+def e24_between(low: float, high: float) -> list:
+    """The values of the E24 series from LOW to HIGH ohms."""
+    out = []
+    for decade in range(-1, 8):
+        out += [round(m * 10.0 ** decade, 6) for m in E24 if low <= m * 10.0 ** decade <= high]
+    return out
+
+
+def capacitor_advice(hertz: float) -> tuple:
+    """(whole hertz within what the generator plays, the time base in seconds per division that puts about five
+    divisions to a period, as 2 ms does at 100 Hz) for a capture at about HERTZ."""
+    hertz = float(min(50000, max(1, hertz)))
+    digits = 10 ** max(0, len(str(int(hertz))) - 1)
+    hertz = max(1, int(round(hertz / digits) * digits))
+    return hertz, min(TIME_BASES, key=lambda s: abs(math.log(s * 5 * hertz)))
 
 
 def sweep_direction(volts, span: int) -> list:
@@ -1325,7 +1352,7 @@ def component_current_at(points, volts: float) -> float:
     return by_volts[0][1] if volts < by_volts[0][0] else by_volts[-1][1]
 
 
-def component_verdict(folder, ohms: float, match=None) -> dict:
+def component_verdict(folder, ohms: float, match=None, probe: float = COMPONENT_PROBE_OHMS) -> dict:
     """What the part between CH2's point and ground is, with OHMS between CH1's point and CH2's.
 
     {"kind": "capacitor", "holds", "memory", "open", "short", "resistor", "knee" or "unknown"; "lines": what
@@ -1345,10 +1372,12 @@ def component_verdict(folder, ohms: float, match=None) -> dict:
             each = sorted(z.imag / turn for z in m["inverse"])
             if sum(m["amplitude"]) / len(m["amplitude"]) < COMPONENT_FLAT:
                 least = math.sqrt(max(0.0, ((m["generator"][1] - m["generator"][0]) / 2 / COMPONENT_FLAT) ** 2 - 1)) / turn
-                out.update(kind="holds", at_least=least)
+                best, base = capacitor_advice(m["tone"] / 10)
+                out.update(kind="holds", at_least=least, best_hertz=best)
                 say("it holds %.2f of the generator's mean voltage while the generator sweeps, and moves less than %s with it: "
-                    "a capacitor of more than %s (a lower frequency or a larger resistor would measure it), or something that "
-                    "keeps a charge, like a battery" % (m["mean"], _eng(COMPONENT_FLAT, "V"), _eng(least, "F")))
+                    "a capacitor of more than %s, or something that keeps a charge, like a battery. A capture at %s would "
+                    "measure a capacitor ten times that (`freq %d`, `timebase %s`)" % (
+                        m["mean"], _eng(COMPONENT_FLAT, "V"), _eng(least, "F"), _eng(best, "Hz"), best, _eng(base, "s").replace(" ", "")))
             elif inv.imag <= 0:
                 out.update(kind="memory")
                 say("its voltage depends on which way the sweep goes, and it runs ahead of the generator's: not a capacitor. An "
@@ -1359,8 +1388,14 @@ def component_verdict(folder, ohms: float, match=None) -> dict:
                     "with %s in series" % (_eng(out["farads"], "F"), _eng(each[0], "F"), _eng(each[-1], "F"), m["pairs"],
                                            _eng(m["tone"], "Hz"), _eng(ohms, "ohm")))
                 if inv.real - 1 > 0.15:
+                    out.update(leak=ohms / (inv.real - 1))
                     say("and it lets a steady current through as %s across it would: a resistor beside it, or a capacitor that "
-                        "leaks" % _eng(ohms / (inv.real - 1), "ohm"))
+                        "leaks" % _eng(out["leak"], "ohm"))
+                if not COMPONENT_BEST[0] <= inv.imag <= COMPONENT_BEST[1]:
+                    best, base = capacitor_advice(m["tone"] / inv.imag)
+                    out.update(best_hertz=best)
+                    say("its voltage is %.2f of the generator's here; with this resistor it would be read best near %s (`freq %d`, "
+                        "`timebase %s`)" % (1 / abs(inv), _eng(best, "Hz"), best, _eng(base, "s").replace(" ", "")))
         else:
             good = sorted(t for t in m["tau"] if t)
             if len(good) < len(m["tau"]) or m["left"] > 0.35:
@@ -1392,12 +1427,20 @@ def component_verdict(folder, ohms: float, match=None) -> dict:
             _eng(held_v, "V"), _eng(out["at_most"], "ohm")))
     elif (left < COMPONENT_LINE and abs(zero) < COMPONENT_LINE_AT_ZERO and 0 < slope < 1
           and component_current_at(points, top_v / 2) > COMPONENT_KNEE * top_i):
-        value = ohms * slope / (1 - slope)
-        low, high = (ohms * k / (1 - k) for k in (max(slope - 0.02, 1e-3), min(slope + 0.02, 0.999)))
-        out.update(kind="resistor", ohms=value, low=low, high=high)
+        def alone(k):
+            """The part's own ohms from its part of the generator's voltage: CH2's input is across it."""
+            seen = ohms * k / (1 - k)
+            return seen / (1 - seen / probe) if probe and seen < 0.9 * probe else seen
+        value, low, high = alone(slope), alone(max(slope - 0.02, 1e-3)), alone(min(slope + 0.02, 0.999))
+        series = e24_between(low, high)
+        out.update(kind="resistor", ohms=value, low=low, high=high, e24=series)
         say("a resistor of %s (%s to %s if the two channels differ by 2 %% of the screen): its voltage is %.3f of the generator's "
             "all along the sweep, with %s rms left by the straight line" % (_eng(value, "ohm"), _eng(low, "ohm"), _eng(high, "ohm"),
                                                                           slope, _eng(left, "V")))
+        if series:
+            nearest = min(series, key=lambda r: abs(math.log(r / value)))
+            say("of the E24 series, %s is the nearest; %s" % (_eng(nearest, "ohm"), "it is the only one in that range" if len(series) == 1
+                else "%s are in that range" % ", ".join(_eng(r, "ohm") for r in series)))
     else:
         reached = [(a, curve_voltage_at(points, a)) for a in CURVE_CURRENTS if a >= CURVE_SLOPE_FROM]
         reached = [(a, v) for a, v in reached if v is not None]
@@ -1412,11 +1455,81 @@ def component_verdict(folder, ohms: float, match=None) -> dict:
             else:
                 say("%s, by its %.3f V at %s%s" % (COMPONENT_KNEES[family][2], volts, _eng(amperes, "A"),
                                                    "" if amperes == 1e-3 else " (the sweep does not reach 1 mA)"))
+            if family == 1 and match is not None and amperes == 1e-3:
+                size = next(s for s in COMPONENT_SIZES if volts >= s[0])
+                out.update(size=size[1])
+                say("its size: %s" % size[2])
+            elif family == 1:
+                say("its size is not told without --base and 1 mA: the kept diodes read 0.03 V lower with no --base")
             say("which part of that kind it is, this does not tell: `curve` has its voltage at each current")
         else:
             out.update(kind="unknown")
             say("it conducts, up to %s at %.3f V, neither as a resistor (a straight line leaves %s rms and crosses zero at %+.3f V) "
                 "nor with a knee this tool knows: see `curve`" % (_eng(top_i, "A"), top_v, _eng(left, "V"), zero))
+    return out
+
+
+COMPONENT_ZENER_OVER = 0.3      # volts: a second knee this far over a silicon junction's is not that junction again
+COMPONENT_AGREE = 0.15          # two values of one resistor or one capacitor, read both ways round, differ by less
+
+
+def component_both(first: dict, second: dict) -> dict:
+    """What a part is from its two verdicts, as placed and turned round: {"kind", "lines"} and what the kind
+    has. A part that conducts one way only is a "diode"; a silicon junction one way and a higher knee the
+    other, a "zener"; a knee both ways, "knees"; and a resistor, a capacitor, nothing or a short both ways is
+    that. Anything else is "two", and the two verdicts stand as they are."""
+    kinds = (first["kind"], second["kind"])
+    out = {"kind": "two", "lines": []}
+    say = out["lines"].append
+
+    def about(v):
+        return v["lines"][0].split(", by its ")[0]
+    if kinds == ("open", "open"):
+        out.update(kind="open", at_least=min(first["at_least"], second["at_least"]))
+        say("nothing flows either way round: an open circuit, or more than %s. Not a diode nor an LED the wrong way round"
+            % _eng(out["at_least"], "ohm"))
+    elif kinds == ("short", "short"):
+        out.update(kind="short", at_most=max(first["at_most"], second["at_most"]))
+        say("nothing across it either way round: a short circuit, or less than %s" % _eng(out["at_most"], "ohm"))
+    elif kinds == ("resistor", "resistor"):
+        a, b = first["ohms"], second["ohms"]
+        if abs(a - b) <= COMPONENT_AGREE * max(a, b):
+            out.update(kind="resistor", ohms=(a + b) / 2)
+            say("a resistor of %s: %s as placed and %s turned round" % (_eng(out["ohms"], "ohm"), _eng(a, "ohm"), _eng(b, "ohm")))
+        else:
+            say("it conducts both ways as a resistor would, but not the same: %s as placed and %s turned round" % (_eng(a, "ohm"), _eng(b, "ohm")))
+    elif "knee" in kinds and "open" in kinds:
+        knee, way = (first, "as placed") if kinds[0] == "knee" else (second, "turned round")
+        out.update(kind="diode", way=way, volts=knee["volts"], amperes=knee["amperes"], family=knee["family"], size=knee.get("size"))
+        say("it conducts one way only, %s: %s, by its %.3f V at %s" % (way, about(knee), knee["volts"], _eng(knee["amperes"], "A")))
+        out["lines"] += [line for line in knee["lines"][1:] if line.startswith("its size")]
+    elif kinds == ("knee", "knee"):
+        low, high = sorted((first, second), key=lambda v: v["volts"])
+        way = "as placed" if high is first else "turned round"
+        if low["family"] == 1 and high["volts"] - low["volts"] > COMPONENT_ZENER_OVER:
+            out.update(kind="zener", way=way, volts=high["volts"], amperes=high["amperes"], forward=low["volts"])
+            say("a zener diode: a silicon junction one way (%.3f V at %s) and, %s, a knee at %.3f V at %s. Its rated voltage is "
+                "given at several milliamperes and is higher than that" % (low["volts"], _eng(low["amperes"], "A"), way, high["volts"],
+                                                                         _eng(high["amperes"], "A")))
+        else:
+            out.update(kind="knees", volts=(first["volts"], second["volts"]))
+            say("it conducts both ways with a knee, %.3f V at %s as placed and %.3f V at %s turned round: two junctions back to "
+                "back, or a part made to conduct both ways" % (first["volts"], _eng(first["amperes"], "A"), second["volts"],
+                                                               _eng(second["amperes"], "A")))
+    elif kinds == ("capacitor", "capacitor"):
+        a, b = first["farads"], second["farads"]
+        out.update(kind="capacitor", farads=(a + b) / 2)
+        say("a capacitor of %s: %s as placed and %s turned round%s" % (
+            _eng(out["farads"], "F"), _eng(a, "F"), _eng(b, "F"),
+            "" if abs(a - b) <= COMPONENT_AGREE * max(a, b) else ", which is not the same"))
+        leaks = [("as placed", first), ("turned round", second)]
+        leaks = [(way, v["leak"]) for way, v in leaks if "leak" in v]
+        if len(leaks) == 1:
+            out.update(leaks=leaks[0][0])
+            say("it lets a steady current through %s only, as %s across it would: a capacitor with a polarity, and that is its "
+                "wrong way round" % (leaks[0][0], _eng(leaks[0][1], "ohm")))
+    else:
+        say("it is not the same kind of thing both ways round; the two lines above are what this tells of it")
     return out
 
 
@@ -1439,7 +1552,15 @@ def cmd_component(args) -> int:
         _eng(m["loop"], "V"), m["loop_levels"],
         "more than %s: it remembers" % _eng(COMPONENT_LOOP, "V") if m["loop"] > COMPONENT_LOOP
         else "a part with no memory leaves under %s" % _eng(COMPONENT_LOOP, "V")))
-    for k, line in enumerate(found["lines"]):
+    if not args.reverse:
+        for k, line in enumerate(found["lines"]):
+            print("%-12s %s" % ("component" if k == 0 else "", line))
+        return 0
+    turned = component_verdict(args.reverse, args.ohms, match)
+    for name, verdict in (("as placed", found), ("turned round", turned)):
+        for k, line in enumerate(verdict["lines"]):
+            print("%-12s %s" % (name if k == 0 else "", line))
+    for k, line in enumerate(component_both(found, turned)["lines"]):
         print("%-12s %s" % ("component" if k == 0 else "", line))
     return 0
 
@@ -4903,6 +5024,7 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("folder", help="folder written by `scope` with both channels on: CH1 on the generator's side of the resistor, CH2 on the part")
     p.add_argument("--ohms", type=float, required=True, help="the resistor between the two probes, in ohms")
     p.add_argument("--base", metavar="FOLDER", help="folder taken with both probes on one point, as for `curve`")
+    p.add_argument("--reverse", metavar="FOLDER", help="folder taken the same way with the part turned round: the two are told as one part")
     p.set_defaults(fn=cmd_component, offline=True)
     p = sub.add_parser("levels", help="how wide each level of the records is, from records saved by `scope` of a slow smooth ramp (no device needed)")
     p.add_argument("folder", type=Path, help="records of a triangle of a few hertz after a resistor and a capacitor, on one channel or both")

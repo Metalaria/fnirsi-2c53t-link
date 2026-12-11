@@ -1,0 +1,4 @@
+generator    Sine Wave (index 0), 100Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000064000000321e
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  CH1 shown   99Hz, period 10ms, duty +50.64 % / -49.36 %, width +5.07ms / -4.94ms, Vmax 3V, Vmin 0V, Vpp 3V, Amp 2.97V, Vrms 1.8V, Avg 1.48V
+  CH2 shown   99Hz, period 10ms, duty +48.47 % / -51.52 %, width +4.85ms / -5.15ms, Vmax 2.94V, Vmin 0V, Vpp 2.94V, Amp 2.92V, Vrms 1.74V, Avg 1.41V
