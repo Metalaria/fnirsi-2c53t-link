@@ -237,7 +237,7 @@ with tempfile.TemporaryDirectory() as tmp:
     res = fnlink.transistor_verdict(dict({way: verdict("open") for way in fnlink.TRANSISTOR_WAYS}, **{"12": verdict("r2200"), "21": verdict("r2200")}))
     check("three legs that are not a transistor: one junction alone is said to be one; nothing anywhere, two junctions with no "
           "leg in common and a resistor between two legs are not told as one",
-          lone["kind"] == "junction" and "from leg 3 to leg 1" in lone["lines"][0]
+          lone["kind"] == "junction" and "from leg 3 to leg 1" in lone["lines"][0] and "leg 2 makes no contact" in lone["lines"][0]
           and [v["kind"] for v in (none, odd, res)] == ["unknown"] * 3 and "no contact" in none["lines"][0]
           and "not two junctions with one leg in common" in odd["lines"][0] and "read as a resistor" in res["lines"][0],
           str([v["lines"] for v in (lone, none, odd, res)]))
@@ -357,6 +357,35 @@ check("bench: the generator, started with its output off and switched on with th
       and LOGS["display_xy"].rstrip().endswith("ff0001000000") and LOGS["display_yt"].rstrip().endswith("ff0000000000")
       and "display      X-Y\n" in LOGS["display_xy"] and "display      Y-T\n" in LOGS["display_yt"]
       and "link         0 copied and 0 skipped while this ran" in LOGS["scope_in_xy"], LOGS["generator_direct"])
+
+# ---- four transistors of the owner's, six ways each, 2026-12-11: the same sine through the same resistor marked 2 kohm
+T = S / "2026-12-11_transistors"
+t_base = fnlink.channel_match(T / "same_signal")
+parts = {}
+for name in ("bc547b", "bc557b", "bc517", "bc516", "bc547b_no_contact"):
+    ways = {way: fnlink.component_verdict(T / ("%s_%s" % (name, way)), 2000.0, t_base) for way in fnlink.TRANSISTOR_WAYS}
+    parts[name] = (fnlink.transistor_verdict(ways), ways)
+told = {name: tuple(v[0].get(k) for k in ("kind", "base", "darlington", "collector", "emitter")) for name, v in parts.items()}
+check("bench: a BC547B is an NPN and a BC557B a PNP, each with its base on leg 2 and its collector not told (their two junctions "
+      "are 11 and 2 mV apart); a BC517 is an NPN Darlington and a BC516 a PNP one, base on leg 2, collector on leg 1 and emitter "
+      "on leg 3",
+      told["bc547b"] == ("npn", "2", False, None, None) and told["bc557b"] == ("pnp", "2", False, None, None)
+      and told["bc517"] == ("npn", "2", True, "1", "3") and told["bc516"] == ("pnp", "2", True, "1", "3")
+      and [round(1e3 * abs(parts[n][0]["volts"]["1"] - parts[n][0]["volts"]["3"])) for n in ("bc547b", "bc557b")] == [11, 2], str(told))
+junctions = {name: {leg: round(v, 3) for leg, v in parts[name][0]["volts"].items()} for name in ("bc547b", "bc557b", "bc517", "bc516")}
+check("bench: the junctions read 0.702 and 0.713 V at 1 mA in the BC547B, 0.715 and 0.717 V in the BC557B, 0.715 and 0.703 V on "
+      "the collector's side of the two Darlingtons and 1.273 and 1.257 V at 500 uA on the emitter's; and in every one of the "
+      "four the other four ways are nothing",
+      junctions == {"bc547b": {"1": 0.702, "3": 0.713}, "bc557b": {"1": 0.715, "3": 0.717}, "bc517": {"1": 0.715, "3": 1.273},
+                    "bc516": {"1": 0.703, "3": 1.257}}
+      and all(sorted(v["kind"] for v in parts[n][1].values()) == ["knee"] * 2 + ["open"] * 4 for n in junctions)
+      and all(parts[n][1][way]["amperes"] == 500e-6 for n, way in (("bc517", "23"), ("bc516", "32"))), str(junctions))
+lost = parts["bc547b_no_contact"]
+check("bench: the first try of the BC547B, whose third leg made no contact: one junction, from leg 2 to leg 1, and the tool says "
+      "that leg 3 conducts to neither and may make no contact",
+      lost[0]["kind"] == "junction" and lost[0]["third"] == "3" and "leg 3 makes no contact" in lost[0]["lines"][0]
+      and sorted(v["kind"] for v in lost[1].values()) == ["knee"] + ["open"] * 5 and abs(lost[1]["21"]["volts"] - 0.699) < 0.0006,
+      str(lost[0]["lines"]))
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
