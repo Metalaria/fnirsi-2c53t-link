@@ -831,5 +831,68 @@ check("... and the sizes: stock's 751232 bytes are 367 sectors of 2048, which en
       and (last + 1 - APP) == 379 * SECTOR and (APP + IMAGE_LEN - 0x080BE800) // SECTOR == 3 and len(pages) == 8,
       "%d %x" % (stock_sectors, last))
 
+# ---- the keys counted, the lock and the generator off at power-on, on the unit, 2026-12-11
+WATCH = {f.stem: f.read_text() for f in (ROOT / "sessions" / "2026-12-11_key_watch").glob("*.txt")}
+
+
+def keyboard_log(name):
+    """(found, {code: count}, dropped, whether a lock stands) of a log of `fnlink.py keyboard`."""
+    text = WATCH[name]
+    found = int(re.search(r"^keyboard +(\d+) keys found", text, re.M).group(1))
+    seen = {int(code): int(n) for n, code in re.findall(r"^  .{13} +(\d+)   \(code (\d+)\)$", text, re.M)}
+    lock = re.search(r"^lock +(none|a host's lock stands).*; (\d+) keys dropped under a lock so far$", text, re.M)
+    return found, seen, int(lock.group(2)), lock.group(1) != "none"
+
+
+def generator_log(name):
+    """The output's byte in RAM and, if the log has the page's line, the one saved, with the bytes after each."""
+    ram = re.search(r"^20000F50  ((?:[0-9a-f]{2} ){12})", WATCH[name], re.M).group(1).split()
+    page = re.search(r"^08006020  ((?:[0-9a-f]{2} ){12})", WATCH[name], re.M)
+    return ram[0], ram[1:10], page.group(1).split()[4] if page else None, page.group(1).split()[5:] if page else None
+
+
+logs = [keyboard_log(n) for n in ("keyboard_1", "keyboard_2", "keyboard_3", "keyboard_4", "keyboard_5", "lapse_before", "lapse_after")]
+check("the keys counted, on the unit: every log's counts add up to the keys it says were found, none says a lock stands, "
+      "and no count ever goes down; the first three logs are equal (no key by hand between the first two, two keys ordered "
+      "by USB between the second and the third); power is counted once across each of the two power-offs, and the counts "
+      "go on across them; code 23 is found once, in the stretch where the output was turned on",
+      all(found == sum(seen.values()) and not locked for found, seen, _, locked in logs)
+      and all(b[1].get(code, 0) >= n for a, b in zip(logs, logs[1:]) for code, n in a[1].items())
+      and all(b[2] >= a[2] for a, b in zip(logs, logs[1:]))
+      and logs[0] == logs[1] == logs[2] == (3, {14: 1, 15: 1, 22: 1}, 0, False)
+      and [seen.get(1, 0) for _, seen, _, _ in logs] == [0, 0, 0, 0, 1, 2, 2]
+      and [found for found, _, _, _ in logs] == [3, 3, 3, 10, 17, 25, 27]
+      and [seen.get(23, 0) for _, seen, _, _ in logs] == [0, 0, 0, 0, 0, 1, 1]
+      and WATCH["generator_on"].startswith("20000F50  01 01 "), str(logs))
+lock_1 = WATCH["lock_1"].splitlines()
+check("the lock, on the unit: MOVE three times and the right arrow once under it are the four it says it dropped; the "
+      "power key under it took the unit off the bus and one key more was dropped, not two; and with the tool killed "
+      "under a lock, MOVE before and the left arrow six seconds after are both found and one of the two is dropped",
+      lock_1[1:] == ["lock         taken off; 4 keys were dropped under it", "  MOVE            3   (code 4)",
+                     "  right           1   (code 14)"]
+      and "device offline" in WATCH["lock_power"] and "taken off" not in WATCH["lock_power"]
+      and logs[4][2] - logs[3][2] == 1 and logs[4][1][4] - logs[3][1][4] == 1 and logs[4][1][1] == 1
+      and {code: n - logs[5][1].get(code, 0) for code, n in logs[6][1].items() if n != logs[5][1].get(code, 0)} == {4: 1, 13: 1}
+      and logs[6][2] - logs[5][2] == 1, "%s %s" % (lock_1, logs[3:]))
+gens = {n: generator_log(n) for n in ("generator_before", "generator_after_flash", "generator_after_restart", "generator_on",
+                                      "generator_off")}
+check("the generator off at power-on, on the unit: before flashing the output is 1 in RAM and in the page; after each of "
+      "the three starts with the image it is 0 in RAM, and 1 in the page the two times the page was read; turned on, it is "
+      "1; and the waveform, the frequency, the duty and the amplitude are the saved ones in every read",
+      [gens[n][0] for n in gens] == ["01", "00", "00", "01", "00"]
+      and [gens[n][2] for n in gens] == ["01", "01", None, None, "01"]
+      and all(g[1] == "01 00 00 88 13 00 00 32 1e".split() for g in gens.values())
+      and all(g[3] == "01 32 1e 88 13 00 00".split() for g in gens.values() if g[3]), str(gens))
+info_new = WATCH["info_after"].splitlines()
+check("the image on the unit: verify reads its 759468 bytes back and they are the image's; info has the three lines that "
+      "the image of the day before had not, and the flash size register reads 1024 KB, 1019904 bytes less 0x7000",
+      "read     759468 bytes" in WATCH["verify"] and WATCH["verify"].rstrip().endswith("is exactly this image")
+      and len(set(re.findall(r"^(?:image|flash)    ([0-9a-f]{64})$", WATCH["verify"], re.M))) == 1
+      and [line for line in info_new if line not in WATCH["info_before"].splitlines() and not line.startswith(("uptime", "link count", "seen"))]
+      == [line for line in info_new if line.startswith(("keys         the keyboard's keys are counted", "generator    its output starts off", "flash  "))]
+      and "flash        1024 KB by the MCU's own register: an application of up to 1019904 bytes" in info_new
+      and 1024 * 1024 - 0x7000 == 1019904 and IMAGE_LEN + 368 == 759468
+      and (APP + 759468 - 1) // SECTOR == (APP + IMAGE_LEN - 1) // SECTOR == 0x080C0000 // SECTOR, WATCH["verify"])
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

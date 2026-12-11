@@ -65,7 +65,8 @@ FEATURE3_GEN_OFF = 0x02                 # ... the generator's output off at ever
 # Stock's key codes (docs/stock_v120_notes.md): what its key scan sends for a key pressed, and for one held
 KEY_CODE_NAMES = {1: "power", 2: "AUTO", 3: "CH1", 4: "MOVE", 5: "SELECT", 6: "TRIGGER", 7: "PRM", 8: "CH2", 9: "SAVE", 10: "MENU",
                   11: "up", 12: "down", 13: "left", 14: "right", 15: "the blue key", 16: "AUTO held", 17: "MOVE held",
-                  18: "SELECT held", 19: "TRIGGER held", 20: "PRM held", 22: "MENU held"}
+                  18: "SELECT held", 19: "TRIGGER held", 20: "PRM held", 21: "SAVE held", 22: "MENU held",
+                  23: "blue key held"}
 # The keys an order may be: the name `press` takes, stock's code, and what the key is on the instrument.
 KEYS = {"auto": (2, "AUTO"), "move": (4, "MOVE"), "select": (5, "SELECT"), "menu": (10, "MENU"),
         "up": (11, "the up arrow"), "down": (12, "the down arrow"), "left": (13, "the left arrow"),

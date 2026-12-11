@@ -580,6 +580,9 @@ RAM. So a unit switched off with the output on starts with the output on.
 `--generator-off-at-start` replaces the instruction at `0x0802CE2C` with a branch to a
 stub that stores 0 there and returns to `0x0802CE30`; the builder checks the bytes of
 `0x0802CE1C`, `0x0802CE26`, `0x0802CE2C` and `0x0802CE30` before it does.
+On the unit ([2026-12-11](hardware_results_2026-12-11.md)) three starts with that image
+left the output's byte at 0 and the other four as saved, twice with the page read
+afterwards and its byte `0x24` at 1.
 
 ### The generator's screen and its keys (stock's handlers run in emulation on RAM of the unit)
 
