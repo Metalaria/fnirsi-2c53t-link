@@ -831,6 +831,35 @@ check("... and the sizes: stock's 751232 bytes are 367 sectors of 2048, which en
       and (last + 1 - APP) == 379 * SECTOR and (APP + IMAGE_LEN - 0x080BE800) // SECTOR == 3 and len(pages) == 8,
       "%d %x" % (stock_sectors, last))
 
+# ---- the generator's output across a power-off, and the screen in X-Y, 2026-12-10
+SAVE = {f.stem: f.read_text() for f in (ROOT / "sessions" / "2026-12-10_xy_and_save").glob("*.txt")}
+
+
+def reads(name, address):
+    """The bytes of each `read` of an address in a log, in order."""
+    return [m.split() for m in re.findall(r"^%s  ((?:[0-9a-f]{2} )+)" % address, SAVE[name], re.M)]
+
+
+check("the output across a power-off: turned off with the blue key held and nothing else, the next start has it on, in the "
+      "multimeter at 5.4 s; with the waveform changed to the sine as well, the page, which had on and square, has off and sine "
+      "after the next start, and so has the RAM, in the multimeter at 5.3 s",
+      [r[:2] for r in reads("output_off_before", "20000F50")] == [["01", "01"], ["00", "01"]]
+      and "system mode  1 (multimeter)\nuptime       5.4 s" in SAVE["output_off_after"]
+      and reads("output_off_after", "20000F50")[0][:2] == ["01", "01"]
+      and reads("sine_off_before", "20000F50")[-1][:2] == ["00", "00"] and reads("sine_off_before", "08006020")[0][4:6] == ["01", "01"]
+      and "system mode  1 (multimeter)\nuptime       5.3 s" in SAVE["sine_off_after"]
+      and reads("sine_off_after", "08006020")[0][4:6] == ["00", "00"] and reads("sine_off_after", "20000F50")[0][:2] == ["00", "00"]
+      and reads("sine_off_after", "20000F50")[-1][:2] == ["01", "01"], str(reads("sine_off_after", "20000F50")))
+xy_keys = [re.findall(r"^order        number \d+: (MENU|the blue key) \(code \d+\), in mode (\d)", SAVE[n], re.M) for n in ("xy_on", "xy_off")]
+check("the screen in X-Y: MENU, the blue key twice and MENU twice, ordered one at a time; stock's byte ms[0x34] reads 1 after "
+      "the second blue key the first time and 0 the second, and it is the fourth from the end of the scope's state bytes",
+      all(keys[-5:] == [("MENU", "2"), ("the blue key", "9"), ("the blue key", "9"), ("MENU", "9"), ("MENU", "9")] for keys in xy_keys)
+      and reads("xy_on", "2000012C") == [["01"]] and reads("xy_off", "2000012C") == [["00"]]
+      and re.findall(r"state [0-9a-f]{104}(..)000000$", SAVE["xy_on"], re.M)[-3:] == ["01", "01", "01"]
+      and re.findall(r"state [0-9a-f]{104}(..)000000$", SAVE["xy_off"], re.M)[-3:] == ["00", "00", "00"]
+      and "mode         2 (oscilloscope), from 9" in SAVE["xy_on"] and "mode         2 (oscilloscope), from 9" in SAVE["xy_off"],
+      "%s %s %s" % (xy_keys, reads("xy_on", "2000012C"), reads("xy_off", "2000012C")))
+
 # ---- the keys counted, the lock and the generator off at power-on, on the unit, 2026-12-11
 WATCH = {f.stem: f.read_text() for f in (ROOT / "sessions" / "2026-12-11_key_watch").glob("*.txt")}
 

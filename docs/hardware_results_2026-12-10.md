@@ -239,6 +239,41 @@ when the last order had left it in the oscilloscope and the owner had not touche
 no restart had been asked for, and the up time was not read at either. Those two are
 from the terminal: the logs that were kept do not have them.
 
+## The generator's output across a power-off
+
+In the afternoon, with nothing on the instrument but the USB cable, the unit was switched
+off and on twice from the generator
+([`sessions/2026-12-10_xy_and_save`](../sessions/2026-12-10_xy_and_save)):
+
+| Before the power-off | Saved page afterwards (output, waveform) | RAM afterwards |
+|---|---|---|
+| the square playing; the output turned off with the blue key held (RAM `00 01`) | not read then | `01 01`: the output on |
+| the waveform changed to the sine and the output turned off (RAM `00 00`; the page still `01 01`) | `00 00` | `00 00`: the output off |
+
+So the second power-off saved the output as it was and the next start restored it, as the
+code has it (`docs/stock_v120_notes.md`). The first did not carry the output over: it came
+back on. The page was not read before or after that one, so whether it was not saved or
+was saved with the output on is not known, nor why; the one difference between the two in
+the logs is that the waveform was changed before the second.
+
+Both starts ended in the multimeter: mode 1 at 5.4 s and at 5.3 s of the new boot, with
+the generator the last mode used. On [2026-12-11](hardware_results_2026-12-11.md) the
+keys counted after each of three more starts were MENU held, the right arrow and the blue
+key, which go through the screen of the modes. A unit that had restarted by itself would be found in the multimeter,
+which is where it was found twice that morning (above); the up time was not read then,
+so whether it had restarted is not known.
+
+## The screen in X-Y
+
+MENU, the blue key, the blue key again, MENU and MENU, each ordered by `press` in the
+oscilloscope: stock's byte `ms[0x34]` read 1 after the second blue key, and after the same
+five keys once more it read 0. In between the screen drew CH2 against CH1 (the owner's
+photograph: one curve from the lower left, a short rise and then flat at about 0.6 V, with
+a 1N4148 behind 2 kohm on the generator's sine). The last of the scope's 56 state bytes
+but three is that byte: `...ff0001000000` and `...ff0000000000` in the logs' `scope`
+lines. `fnlink.py display` does the five keys by name since 2026-12-11
+([`component.md`](component.md#the-curve-on-the-instruments-own-screen)).
+
 ## The bootloader's code and the flash behind the image
 
 Asked before letting the image grow: what the factory bootloader takes, and what is in the

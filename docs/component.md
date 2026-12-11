@@ -153,6 +153,31 @@ What that does and does not show:
 - The first three captures of the day had a CH1 that did not move, and `component` refused
   them: the clips and hooks were on the parts' own leads, and it was a contact.
 
+## A part of three legs
+
+`fnlink.py transistor PREFIX --ohms R [--base FOLDER]` takes six captures of one part,
+each pair of its legs both ways round, in folders `PREFIX_12`, `_21`, `_13`, `_31`, `_23`
+and `_32`: the first digit is the leg on the resistor's side, the second the leg on the
+generator's ground; the third leg is left in the air. Each is read as `component` reads
+it, and the six together:
+
+- **A bipolar transistor** is two junctions with one leg in common and nothing between
+  the other two either way. The common leg is the base. It is the positive leg of both
+  junctions in an NPN and the negative one in a PNP.
+- **A Darlington** has two junctions in series on one side (the third row of the table
+  above) and one on the other: the first is the emitter's.
+- **The collector of a plain transistor**: its junction is the larger of the two and reads
+  a little lower at one current. The leg is named only when the two are 15 mV or more
+  apart, read at the same current; two captures of one junction have differed by up to
+  11 mV ([`curve.md`](curve.md)). Under that it says that it is not told.
+- One junction alone and a leg that conducts to neither is said to be that. Anything else
+  (a resistor between two legs, two junctions with no leg in common, nothing anywhere) is
+  not told as a transistor.
+
+As of 2026-12-11 this has run on built records only (`test/test_component.py`). The kept
+captures have one junction of a BC547B and one of a BC517, not their six ways. It does not
+give a gain, and with 3 V it does not reach a junction's reverse breakdown.
+
 ## The curve on the instrument's own screen
 
 `fnlink.py display xy` puts the oscilloscope's screen in X-Y, CH2 against CH1, with the

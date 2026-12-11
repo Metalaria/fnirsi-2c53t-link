@@ -1533,6 +1533,100 @@ def component_both(first: dict, second: dict) -> dict:
     return out
 
 
+# ---- `transistor`: a part of three legs from six captures, each pair of legs both ways round
+TRANSISTOR_WAYS = ("12", "21", "13", "31", "23", "32")      # the leg on the resistor's side, then the one on the ground's
+# Volts between a transistor's two junctions at one current, over which the lower is taken for the collector's.
+# Two captures of one junction against one --base were up to 11 mV apart in the kept halves (docs/curve.md).
+TRANSISTOR_APART = 0.015
+
+
+def transistor_verdict(ways: dict) -> dict:
+    """What a part of three legs is, from `component_verdict` of each of its six ways: {"12": verdict, ...},
+    the first digit the leg on the resistor's side (the positive one), the second the leg on the ground's.
+
+    {"kind": "npn", "pnp", "junction" or "unknown", "lines"}; for a transistor also "base", "darlington",
+    "collector" and "emitter" (None where the two junctions are too near to say) and "volts", the two
+    junctions' voltages by the other leg. A bipolar transistor is two junctions with one leg in common, the
+    base: the positive leg of both in an NPN, the negative one in a PNP, and nothing between the other two
+    either way. In a Darlington the emitter's side is two junctions in series. In a plain transistor the
+    collector's junction is the larger and reads a little lower at one current."""
+    out = {"kind": "unknown", "lines": []}
+    say = out["lines"].append
+    knees = {way: v for way, v in ways.items() if v["kind"] == "knee"}
+    rest = {way: v["kind"] for way, v in ways.items() if v["kind"] not in ("knee", "open")}
+    if rest:
+        say("not told: %s. A transistor has a junction or nothing between two legs" % ", ".join(
+            "legs %s and %s read as %s" % (way[0], way[1], {"resistor": "a resistor", "short": "a short", "capacitor": "a capacitor"}.get(kind, "something else"))
+            for way, kind in sorted(rest.items())))
+        return out
+    if not knees:
+        say("nothing flows between any two legs either way: not a transistor as it stands, or no contact")
+        return out
+    if len(knees) == 1:
+        (way, v), = knees.items()
+        out.update(kind="junction")
+        say("one junction only, from leg %s to leg %s (%.3f V at %s), and the third leg conducts to neither: a diode with a "
+            "leg to spare, or a MOSFET's own diode, not a bipolar transistor" % (way[0], way[1], v["volts"], _eng(v["amperes"], "A")))
+        return out
+    shared = None
+    if len(knees) == 2:
+        (a, b) = sorted(knees)
+        if a[0] == b[0] and a[1] != b[1]:
+            shared, kind, others = a[0], "npn", (a[1], b[1])
+        elif a[1] == b[1] and a[0] != b[0]:
+            shared, kind, others = a[1], "pnp", (a[0], b[0])
+    if shared is None:
+        say("not told: it conducts with a knee %s, which is not two junctions with one leg in common" % ", ".join(
+            "from leg %s to leg %s" % (way[0], way[1]) for way in sorted(knees)))
+        return out
+    volts = {}
+    for way, v in knees.items():
+        other = way[1] if kind == "npn" else way[0]
+        volts[other] = (v["volts"], v["amperes"], v["family"])
+    low, high = sorted(others, key=lambda leg: volts[leg][0])
+    darlington = volts[high][2] == 2 and volts[low][2] == 1
+    out.update(kind=kind, base=shared, darlington=darlington, volts={leg: volts[leg][0] for leg in others}, collector=None, emitter=None)
+    each = ["leg %s (%.3f V at %s)" % (leg, volts[leg][0], _eng(volts[leg][1], "A")) for leg in others]
+    say("%s %s transistor, its base on leg %s: junctions %s, and nothing between legs %s and %s either way" % (
+        "an" if kind == "npn" else "a", kind.upper() + (" Darlington" if darlington else ""), shared,
+        "from it to %s and to %s" % tuple(each) if kind == "npn" else "to it from %s and from %s" % tuple(each), others[0], others[1]))
+    apart = volts[high][0] - volts[low][0]
+    same_current = volts[high][1] == volts[low][1]
+    if darlington:
+        out.update(collector=low, emitter=high)
+        say("the emitter is leg %s, behind two junctions in series, and the collector leg %s" % (high, low))
+    elif same_current and apart >= TRANSISTOR_APART:
+        out.update(collector=low, emitter=high)
+        say("the junction to leg %s reads %.0f mV lower: the collector's is the larger of the two, so leg %s is the "
+            "collector and leg %s the emitter" % (low, 1e3 * apart, low, high))
+    else:
+        say("which of legs %s and %s is the collector is not told: their junctions are %.0f mV apart%s, and two captures of "
+            "one junction differ by up to 11 mV" % (others[0], others[1], 1e3 * apart, "" if same_current else ", read at two currents"))
+    return out
+
+
+def cmd_transistor(args) -> int:
+    """A part of three legs: its base, whether it is NPN or PNP, and its other two legs where that can be told."""
+    match = channel_match(args.base) if args.base else None
+    if match and match["left"] > CURVE_REFERENCE_LEFT:
+        raise LinkError("%s is not the same signal on both channels: CH2 is %s rms away from its line on CH1" % (args.base, _eng(match["left"], "V")))
+    folders = {way: Path("%s_%s" % (args.prefix, way)) for way in TRANSISTOR_WAYS}
+    missing = [str(f) for f in folders.values() if not f.is_dir()]
+    if missing:
+        raise LinkError("it takes six captures, PREFIX_12, _21, _13, _31, _23 and _32 (the leg on the resistor's side, then the one on "
+                        "the ground's); not there: %s" % ", ".join(missing))
+    ways = {way: component_verdict(folder, args.ohms, match) for way, folder in folders.items()}
+    print("captures     six of %s_*, %s between the probes%s" % (args.prefix, _eng(args.ohms, "ohm"),
+                                                               "; CH2 against itself in %s" % args.base if match else "; no --base"))
+    for way in TRANSISTOR_WAYS:
+        v = ways[way]
+        print("leg %s to %s   %s" % (way[0], way[1], "a knee, %.3f V at %s" % (v["volts"], _eng(v["amperes"], "A")) if v["kind"] == "knee"
+                                    else "nothing flows" if v["kind"] == "open" else v["lines"][0]))
+    for k, line in enumerate(transistor_verdict(ways)["lines"]):
+        print("%-12s %s" % ("transistor" if k == 0 else "", line))
+    return 0
+
+
 def cmd_component(args) -> int:
     """What kind of part is between CH2's point and ground, from records of both channels taken as for `curve`."""
     match = channel_match(args.base) if args.base else None
@@ -5026,6 +5120,13 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("--base", metavar="FOLDER", help="folder taken with both probes on one point, as for `curve`")
     p.add_argument("--reverse", metavar="FOLDER", help="folder taken the same way with the part turned round: the two are told as one part")
     p.set_defaults(fn=cmd_component, offline=True)
+    p = sub.add_parser("transistor", help="a part of three legs from six captures taken as for `component`, each pair of legs both "
+                                           "ways round: its base, NPN or PNP, and its other legs where that can be told (no device needed)")
+    p.add_argument("prefix", help="what the six folders' names begin with: PREFIX_12 has leg 1 on the resistor's side and leg 2 on the "
+                                  "ground's, and so on for _21, _13, _31, _23 and _32")
+    p.add_argument("--ohms", type=float, required=True, help="the resistor between the two probes, in ohms")
+    p.add_argument("--base", metavar="FOLDER", help="folder taken with no part, as for `component`")
+    p.set_defaults(fn=cmd_transistor, offline=True)
     p = sub.add_parser("levels", help="how wide each level of the records is, from records saved by `scope` of a slow smooth ramp (no device needed)")
     p.add_argument("folder", type=Path, help="records of a triangle of a few hertz after a resistor and a capacitor, on one channel or both")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: channel, level, samples, width, how far its centre is from an even scale")

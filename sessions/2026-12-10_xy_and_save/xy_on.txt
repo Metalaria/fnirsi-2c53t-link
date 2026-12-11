@@ -1,0 +1,67 @@
+order        number 15: TRIGGER held: to the signal generator (code 19), in mode 2 (oscilloscope)
+result       sent by the instrument's key scan
+mode         3 (signal generator), from 2
+generator    Square Wave (index 1), 5kHz, duty 50 %, 3.0 V, byte0 1   raw 0101000088130000321e
+  rows       level 0 (the list of waveforms), row 0, digit 0
+rc=0
+waveform     1 (Square Wave), to be 0 (Sine Wave)
+keys         1 of the instrument's own: up
+waveform     0 (Sine Wave)
+generator    Sine Wave (index 0), 5kHz, duty 50 %, 3.0 V, byte0 1   raw 0100000088130000321e
+rc=0
+order        number 17: SELECT held: to the oscilloscope (code 18), in mode 3 (signal generator)
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 3
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   5kHz, period 200us, duty +33.33 % / -66.66 %, width +66.7us / -133us, Vmax 2.96V, Vmin 0V, Vpp 2.96V, Amp 2.96V, Vrms 1.37V, Avg 973mV
+  CH2 shown   5kHz, period 200us, duty +33.33 % / -66.66 %, width +66.7us / -133us, Vmax 613mV, Vmin 0V, Vpp 613mV, Amp 600mV, Vrms 267mV, Avg 187mV
+rc=0
+generator    100 Hz (it had 5000): divider 11999, period 1, which a clock of 240 MHz makes 100 Hz
+screen       the instrument's own screen keeps the number it drew last until it draws the generator again
+rc=0
+system mode  2 (oscilloscope)
+generator    Sine Wave (index 0), 100Hz, duty 50 %, 3.0 V, byte0 1   raw 0100000064000000321e
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   5kHz, period 200us, duty +50.00 % / -50.00 %, width +100us / -100us, Vmax 2.88V, Vmin 30mV, Vpp 2.85V, Amp 2.81V, Vrms 2.01V, Avg 1.45V
+     words    5000 200000 5000 5000 100000 100000 2880000 30000 2850000 2810000 2010000 1450000
+  CH2 shown   5kHz, period 200us, duty +50.00 % / -50.00 %, width +100us / -100us, Vmax 600mV, Vmin 20mV, Vpp 580mV, Amp 580mV, Vrms 400mV, Avg 310mV
+     words    5000 200000 5000 5000 100000 100000 600000 20000 580000 580000 400000 310000
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 1, screen byte 1, unit code 255, HOLD off
+  buzzer     the meter chip's tone does not reach the buzzer (stock's gate on menu and variant)
+  boxes      MAX empty (unit code 0: mV), MEAN empty (unit code 0: mV), MIN empty (unit code 0: mV)
+     state    e3060000000000000000000000010100ff0000000000000000000000000000000000c07f0000c07f0000c07f000000000000000000000000
+order        number 18: MENU (code 10), in mode 2 (oscilloscope)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up), from 2
+menu         the oscilloscope's list, the cursor on entry 0 (the display's mode): the blue key goes into it
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+rc=0
+order        number 19: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        of the display's mode (entry 0 of the menu), the cursor's byte 0x00
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+rc=0
+order        number 20: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        of the display's mode (entry 0 of the menu), the cursor's byte 0x00
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0001000000
+rc=0
+2000012C  01                                               .
+order        number 21: MENU (code 10), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+menu         the oscilloscope's list, the cursor on entry 0 (the display's mode): the blue key goes into it
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0001000000
+rc=0
+order        number 22: MENU (code 10), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 9
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0001000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   99Hz, period 10ms, duty +50.00 % / -50.00 %, width +5ms / -5ms, Vmax 2.94V, Vmin 0V, Vpp 2.94V, Amp 2.72V, Vrms 1.76V, Avg 1.46V
+  CH2 shown   100Hz, period 10ms, duty +39.76 % / -60.23 %, width +3.98ms / -6.02ms, Vmax 600mV, Vmin 0V, Vpp 600mV, Amp 400mV, Vrms 460mV, Avg 420mV
+rc=0

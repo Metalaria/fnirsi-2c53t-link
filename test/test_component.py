@@ -206,6 +206,50 @@ with tempfile.TemporaryDirectory() as tmp:
           text.count("\nas placed    a silicon junction") == 1 and text.count("\nturned round nothing flows") == 1
           and "\ncomponent    it conducts one way only, as placed: a silicon junction" in text, text)
 
+    # ---- a part of three legs, from its six ways
+    def three(prefix, **knees):
+        """Six folders PREFIX_ab: a junction where `knees` has "ab", nothing elsewhere."""
+        for way in fnlink.TRANSISTOR_WAYS:
+            if not (tmp / ("%s_%s" % (prefix, way))).exists():
+                write(tmp / ("%s_%s" % (prefix, way)), part=knees.get("w" + way, lambda v: v), seed=int(way))
+        return fnlink.transistor_verdict({way: fnlink.component_verdict(tmp / ("%s_%s" % (prefix, way)), OHMS, match)
+                                          for way in fnlink.TRANSISTOR_WAYS})
+
+    be, bc, near = junction(1e-13, 0.0283), junction(1e-12, 0.0283), junction(1.3e-13, 0.0283)     # 0.652, 0.587 and 0.644 V at 1 mA
+    npn = three("npn", w21=bc, w23=be)
+    pnp = three("pnp", w12=bc, w32=be)
+    check("three legs, an NPN with its base on leg 2: the two junctions from leg 2, nothing else; the lower junction's leg is the "
+          "collector. A PNP: the two junctions to leg 2, and the same of its legs",
+          (npn["kind"], npn["base"], npn["darlington"], npn["collector"], npn["emitter"]) == ("npn", "2", False, "1", "3")
+          and (pnp["kind"], pnp["base"], pnp["collector"], pnp["emitter"]) == ("pnp", "2", "1", "3")
+          and abs(npn["volts"]["3"] - 0.652) < 0.006 and abs(npn["volts"]["1"] - 0.587) < 0.006
+          and "an NPN transistor, its base on leg 2" in npn["lines"][0] and "a PNP transistor, its base on leg 2" in pnp["lines"][0],
+          str((npn, pnp)))
+    close = three("close", w31=near, w32=be)
+    check("three legs, the base on leg 3 and the two junctions 8 mV apart: an NPN, and which leg is the collector is not told",
+          (close["kind"], close["base"], close["collector"], close["emitter"]) == ("npn", "3", None, None)
+          and "is not told" in close["lines"][1], str(close))
+    dar = three("dar", w13=junction(1e-12, 0.060), w12=bc)
+    check("three legs, a Darlington with its base on leg 1: the leg behind two junctions is the emitter",
+          (dar["kind"], dar["base"], dar["darlington"], dar["collector"], dar["emitter"]) == ("npn", "1", True, "2", "3")
+          and "NPN Darlington" in dar["lines"][0], str(dar))
+    lone, none, odd = three("lone", w31=be), three("none"), three("odd", w12=be, w23=be)
+    res = fnlink.transistor_verdict(dict({way: verdict("open") for way in fnlink.TRANSISTOR_WAYS}, **{"12": verdict("r2200"), "21": verdict("r2200")}))
+    check("three legs that are not a transistor: one junction alone is said to be one; nothing anywhere, two junctions with no "
+          "leg in common and a resistor between two legs are not told as one",
+          lone["kind"] == "junction" and "from leg 3 to leg 1" in lone["lines"][0]
+          and [v["kind"] for v in (none, odd, res)] == ["unknown"] * 3 and "no contact" in none["lines"][0]
+          and "not two junctions with one leg in common" in odd["lines"][0] and "read as a resistor" in res["lines"][0],
+          str([v["lines"] for v in (lone, none, odd, res)]))
+    out = io.StringIO()
+    with redirect_stdout(out), contextlib.redirect_stderr(out):
+        rcs = (fnlink.main(["transistor", str(tmp / "npn"), "--ohms", str(OHMS), "--base", str(tmp / "same")]),
+               fnlink.main(["transistor", str(tmp / "nowhere"), "--ohms", str(OHMS)]))
+    text = out.getvalue()
+    check("the command: a line for each of the six ways and the transistor's; with a folder missing it says which six it takes",
+          rcs[0] == 0 and rcs[1] != 0 and text.count("\nleg ") == 6 and "leg 2 to 1   a knee, 0.58" in text and "leg 1 to 2   nothing flows" in text
+          and "\ntransistor   an NPN transistor, its base on leg 2" in text and "it takes six captures" in text, text)
+
     # ---- the command
     text = said(tmp / "c1e-06", "--ohms", OHMS, "--base", tmp / "same")
     check("the command on 1 uF: the records, one tone of 100 Hz, the up and down over the limit and a capacitor's line",
@@ -281,11 +325,14 @@ check("bench: the ceramic marked 104 is a capacitor of 101 nF (99.5 to 105 over 
       bench["c104"]["kind"] == "capacitor" and abs(bench["c104"]["farads"] - 101e-9) < 1e-9 and 99e-9 < bench["c104"]["low"]
       and bench["c104"]["high"] < 106e-9 and 500 <= bench["c104"]["best_hertz"] <= 1000,
       str({k: v for k, v in bench["c104"].items() if k in ("kind", "farads", "low", "high", "best_hertz")}))
-first = bench["c2u2_first"]
+first, second = bench["c2u2_first"], bench["c2u2_second"]
 check("bench: the electrolytic marked 2.2 uF, in the capture where the generator's end of the resistor only swings to 1.68 V: a "
-      "capacitor of 2.09 uF, and no other frequency proposed",
+      "capacitor of 2.09 uF; put back and captured again with the whole 3 V, 2.24 uF (2.23 to 2.24 over the pairs); no other "
+      "frequency is proposed for either",
       first["kind"] == "capacitor" and abs(first["farads"] - 2.09e-6) < 0.01e-6 and first["measure"]["generator"][1] < 1.7
-      and "best_hertz" not in first, str({k: v for k, v in first.items() if k in ("kind", "farads")}))
+      and second["kind"] == "capacitor" and abs(second["farads"] - 2.24e-6) < 0.01e-6 and second["measure"]["generator"][1] > 2.9
+      and 2.22e-6 < second["low"] <= second["high"] < 2.25e-6 and "best_hertz" not in first and "best_hertz" not in second,
+      str({k: (first[k], second[k]) for k in ("kind", "farads", "low", "high")}))
 check("bench: the 1N4148 is a small silicon junction of 0.629 V at 1 mA; turned round, nothing flows; the two together are a diode "
       "that conducts as placed; the red LED is of the LEDs' first row, read at 500 uA because the sweep stops at 0.6 mA",
       (bench["1n4148"]["kind"], bench["1n4148"]["family"], bench["1n4148"]["size"]) == ("knee", 1, "small")
@@ -297,9 +344,9 @@ check("bench: the 1N4148 is a small silicon junction of 0.629 V at 1 mA; turned 
       str({n: (bench[n]["kind"], bench[n].get("family"), bench[n].get("volts")) for n in ("1n4148", "1n4148_reversed", "led_red")}))
 loops = {n: 1e3 * v["measure"]["loop"] for n, v in bench.items()}
 check("bench: the eight captures of parts with no memory leave 4.2 to 8.2 mV between the sweep going up and coming down, and the two "
-      "capacitors 261 and 389 mV",
+      "capacitors 261, 389 and, in the second capture of the electrolytic, 611 mV",
       all(4.1 < loops[n] < 8.2 for n in ("nothing", "r1m", "r330", "r5k1", "r10k", "1n4148", "1n4148_reversed", "led_red"))
-      and round(loops["c104"]) == 261 and round(loops["c2u2_first"]) == 389, str({n: round(v, 1) for n, v in loops.items()}))
+      and [round(loops[n]) for n in ("c104", "c2u2_first", "c2u2_second")] == [261, 389, 611], str({n: round(v, 1) for n, v in loops.items()}))
 LOGS = {f.stem: f.read_text() for f in B.glob("*.txt")}
 check("bench: the generator, started with its output off and switched on with the key, plays 2.99 V peak to peak on CH1 with "
       "the clip on the probe, before and after switching it off and on again; `display xy` and `display yt` each order five keys "

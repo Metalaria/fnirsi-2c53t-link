@@ -1,0 +1,33 @@
+order        number 23: MENU (code 10), in mode 2 (oscilloscope)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up), from 2
+menu         the oscilloscope's list, the cursor on entry 0 (the display's mode): the blue key goes into it
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0001000000
+rc=0
+order        number 24: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        of the display's mode (entry 0 of the menu), the cursor's byte 0x00
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0001000000
+rc=0
+order        number 25: the blue key (code 15), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+panel        of the display's mode (entry 0 of the menu), the cursor's byte 0x00
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+rc=0
+2000012C  00                                               .
+order        number 26: MENU (code 10), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         9 (oscilloscope with a panel or its menu up)
+menu         the oscilloscope's list, the cursor on entry 0 (the display's mode): the blue key goes into it
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+rc=0
+order        number 27: MENU (code 10), in mode 9 (oscilloscope with a panel or its menu up)
+result       sent by the instrument's key scan
+mode         2 (oscilloscope), from 9
+scope        RUN, 2ms/div, CH1 1V/div X1 DC, CH2 1V/div X1 DC, channels CH1+CH2, trigger Auto rising CH1   state 010106069c9c00000000000000000000000000000302000100000000a0ff0000000000000000000000000000001001000000ff0000000000
+  arrows     scale: left/right change the time base, up/down the volts per division (byte 0x00; SELECT changes it)
+  CH1 shown   99Hz, period 10ms, duty +50.55 % / -49.44 %, width +5.06ms / -4.94ms, Vmax 2.96V, Vmin 0V, Vpp 2.96V, Amp 2.92V, Vrms 1.76V, Avg 1.44V
+  CH2 shown   100Hz, period 9.98ms, duty +62.58 % / -37.41 %, width +6.25ms / -3.74ms, Vmax 608mV, Vmin 0V, Vpp 608mV, Amp 600mV, Vrms 472mV, Avg 432mV
+rc=0
