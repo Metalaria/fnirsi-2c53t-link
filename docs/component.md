@@ -12,9 +12,13 @@ The circuit and the capture are [`curve`'s](curve.md): the generator's sine of 3
 where the part goes to the generator's ground; 2 ms and 1 V per division. `--base` is a
 capture taken with both probes on one point, as for `curve`, and can be left out.
 
-As of 2026-12-11 it has been run on kept captures and on built records
-(`test/test_component.py`), and not at a bench with the command in hand. What each of its
-answers rests on is under "What stands behind each answer".
+It was written against kept captures and built records, and run at a bench the same day,
+2026-12-11. What each of its answers rests on is under "What stands behind each answer".
+
+With `--reverse FOLDER`, a second capture of the same part turned round, the two are told
+as one part: one that conducts one way only is a diode, and it says which way; a silicon
+junction one way and a higher knee the other is a zener; nothing both ways is no longer
+"or a diode the wrong way round".
 
 ## How it decides
 
@@ -48,6 +52,18 @@ answers rests on is under "What stands behind each answer".
    Where the sweep does not reach 1 mA the voltage is read at 500, 200 or 100 uA and 0.1 V
    is added for each tenfold up to 1 mA, to choose the row; the line printed has the
    voltage as read and says so.
+
+Three things are added to an answer:
+
+- **A resistor's value** has the megohm of CH2's own input taken off it, and the values of
+  the E24 series between the two ends of its range are listed, the nearest first.
+- **A silicon junction's size**, with `--base` and 1 mA reached: 0.593 V or more at 1 mA
+  reads as the small diodes and transistors kept do, 0.532 to 0.593 V as a rectifier of a
+  few amperes, less as a large one. The limits are half way between the kept parts, and
+  one part stands behind each of the two lower bands.
+- **A capacitor's best frequency**, when `2 pi f R C` is under 0.3 or over 3: the frequency
+  at which it would be 1, and the time base that goes with it, as `freq` and `timebase`
+  take them. A capture at another frequency than 100 Hz has not been tried.
 
 ## What it can and cannot tell, with 1 kohm, 3 V and 100 Hz
 
@@ -92,11 +108,50 @@ to 22 kohm (within 4 % from 1 to 2.2 kohm with `--base`, 12 % at 100 ohm, 25 % a
 ends); a wire, 10 ohm, nothing, 1 Mohm; junctions of each row of the table; capacitors of
 22 nF to 22 uF under the sine (within 5 % from 470 nF to 4.7 uF, 15 % at 63.6 nF, 35 % at
 22 nF, 20 % at 22 uF), 100 uF and 1000 uF, which it bounds, 4.7 nF, which is open to it,
-and 1 uF with 2.2 kohm across it. No capture of a real resistor, of a real capacitor under
-the sine, of a Schottky or a germanium diode or of a blue LED is kept, so those answers
-and the first and last rows of the table have no real part behind them yet. The unit's
+and 1 uF with 2.2 kohm across it; and, for `--reverse`, a zener, two junctions back to
+back, and a capacitor that leaks one way. Real resistors and real capacitors under the
+sine came with the bench below. No capture of a Schottky or a germanium diode, of a
+zener or of an LED that is not red is kept, so the first and last rows of the table, the
+split of the LEDs by colour and the zener have no real part behind them yet. The unit's
 levels are not of equal width ([`curve.md`](curve.md)); what that does to a capacitor read
 from a sine is not known.
+
+## At the bench, 2026-12-11
+
+One unit, the sine of 100 Hz and 3.0 V through a resistor marked 2 kohm whose value was
+not measured, and for `--base` a capture with no part: CH2 behind the resistor with only
+its own probe after it. The records are in
+[`sessions/2026-12-11_component`](../sessions/2026-12-11_component/README.md).
+
+| Part | It says | Up and down |
+|---|---|---|
+| none, twice | nothing flows (more than 88.9 kohm against the reference) | 7.6, 8.1 mV |
+| a resistor marked 1 Mohm | nothing flows | 7.6 mV |
+| a 1N4148 | a silicon junction, 0.629 V at 1 mA, small | 4.7 mV |
+| the same turned round | nothing flows; with `--reverse`, the two are a diode that conducts as placed | 6.6 mV |
+| a resistor marked 330 ohm | 326 ohm; E24: 330 the nearest of 300, 330, 360 | 4.2 mV |
+| a resistor marked 5K1 | 4.82 kohm; E24: 4.7 the nearest of 4.7 and 5.1 kohm | 6.7 mV |
+| a resistor marked 10 kohm | 9.32 kohm; E24: 9.1 the nearest of 8.2, 9.1 and 10 kohm | 5.9 mV |
+| a ceramic capacitor marked 104 | 101 nF (99.5 to 105 over the pairs); best read near 800 Hz | 261 mV |
+| an electrolytic marked 2.2 uF 50 V | 2.09 uF (2.03 to 2.15) in a first capture, 2.24 uF (2.23 to 2.24) in a second | 389, 611 mV |
+| a red LED | an LED of the red to green row, 1.796 V at 500 uA (the sweep stops at 0.6 mA) | 4.5 mV |
+
+What that does and does not show:
+
+- Every kind was the right one. The three resistors are 1 %, 6 % and 7 % under their
+  markings; the series resistor's own value is in each of those, and neither it nor they
+  were measured with anything else, so the E24 line names the marking's neighbour for two
+  of them.
+- In the electrolytic's first capture the generator's end of the resistor swings from 0 to
+  1.68 V, a clean sine; the owner changed nothing for it and stock's generator read 3.0 V
+  before and after. Why is not known. In the second, with 2.96 V peak to peak there, the
+  value is 7 % higher.
+- Nothing else measured the two capacitors that day. A ceramic disc marked 104 read 63.6 nF
+  on a Brymen BM869s on 2026-12-01; whether this is that capacitor was not checked.
+- A part with a knee was read with 2 kohm at up to 1.2 mA, where the kept captures had
+  1 kohm and 2.2 mA.
+- The first three captures of the day had a CH1 that did not move, and `component` refused
+  them: the clips and hooks were on the parts' own leads, and it was a contact.
 
 ## The curve on the instrument's own screen
 
@@ -105,6 +160,7 @@ instrument's own keys (MENU, the blue key twice, MENU twice), and `display yt` b
 it shows which it is. It needs an image built with `--key-menu`. On the unit, 2026-12-10,
 with those keys ordered one at a time by `press`: stock's byte `ms[0x34]` read 1 with the
 screen drawing one curve from the lower left, a rise and then flat at about 0.6 V for a
-1N4148 behind 2 kohm, and 0 back in Y-T. The command itself has been run in emulation
-with stock's handlers, not on the unit. Whether `scope` still gets records with the
-screen in X-Y has not been looked at.
+1N4148 behind 2 kohm, and 0 back in Y-T. On 2026-12-11 the command itself did both on the
+unit, five keys each, with a red LED in place. With the screen in X-Y `scope` gets no
+record: stock hands none over there, so a capture for `component` or `curve` is taken in
+Y-T.
