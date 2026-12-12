@@ -1,0 +1,61 @@
+# The afternoon of 2026-12-12, the second image (a855b3d3...), DC voltage, the leads in the air.
+# What the commands printed, as the owner pasted it; the prompts are left out. Up and down by hand.
+
+# fnlink.py press down, then press up (five times in all in each of the first runs):
+error: down is not a key the list has for mode 1 (multimeter): there it has auto, move, left, right, ok, scope, generator, prm. Nothing was sent
+error: up is not a key the list has for mode 1 (multimeter): there it has auto, move, left, right, ok, scope, generator, prm. Nothing was sent
+
+# The graph off: fnlink.py trend (first line), sleep 120, trend again
+graph        not on the screen: the boxes are; a reading every 0.536 s, 112 of them 1 min; 12 kept of 112; 3125 paints so far (modulo 65536)
+graph        not on the screen: the boxes are; a reading every 0.536 s, 112 of them 1 min; 112 kept of 112; 3849 paints so far (modulo 65536)
+# The same once more
+graph        not on the screen: the boxes are; a reading every 0.536 s, 112 of them 1 min; 112 kept of 112; 4176 paints so far (modulo 65536)
+graph        not on the screen: the boxes are; a reading every 0.536 s, 112 of them 1 min; 112 kept of 112; 4901 paints so far (modulo 65536)
+
+# Five minutes (up by hand): trend, sleep 120, trend
+graph        on the screen; a reading every 2.679 s, 112 of them 5 min; 4 kept of 112; 5143 paints so far (modulo 65536)
+graph        on the screen; a reading every 2.679 s, 112 of them 5 min; 49 kept of 112; 5868 paints so far (modulo 65536)
+
+# Fifteen minutes (up by hand): trend, sleep 120, trend
+graph        on the screen; a reading every 8.036 s, 112 of them 15 min; 2 kept of 112; 6200 paints so far (modulo 65536)
+graph        on the screen; a reading every 8.036 s, 112 of them 15 min; 17 kept of 112; 6926 paints so far (modulo 65536)
+
+# The orders' answers not shown: trend; press ok; sleep 2; trend; sleep 10; trend; press ok; sleep 5; trend
+graph        on the screen; a reading every 8.036 s, 112 of them 15 min; 24 kept of 112; 7268 paints so far (modulo 65536)
+graph        on the screen; a reading every 8.036 s, 112 of them 15 min; 25 kept of 112; 7283 paints so far (modulo 65536)
+graph        on the screen; a reading every 8.036 s, 112 of them 15 min; 26 kept of 112; 7344 paints so far (modulo 65536)
+graph        on the screen; a reading every 8.036 s, 112 of them 15 min; 26 kept of 112; 7346 paints so far (modulo 65536)
+# Then: sleep 12; trend (two lines); press prm; sleep 5; trend; press prm; sleep 5; trend
+graph        on the screen; a reading every 8.036 s, 112 of them 15 min; 26 kept of 112; 7346 paints so far (modulo 65536)
+of           DC Voltage, in V with 4 decimals
+graph        on the screen; a reading every 8.036 s, 112 of them 15 min; 0 kept of 112; 7347 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 4 decimals
+graph        on the screen; a reading every 8.036 s, 112 of them 15 min; 0 kept of 112; 7348 paints so far (modulo 65536)
+of           DC Voltage, in mV with 4 decimals
+
+# fnlink.py status (the meter's line), trend (two lines)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 0, HOLD on
+graph        not on the screen: the boxes are; a reading every 8.036 s, 112 of them 15 min; 0 kept of 112; 7348 paints so far (modulo 65536)
+of           DC Voltage, in mV with 4 decimals
+
+# HOLD, the blue key and up by hand before it: trend; press ok; sleep 2; trend; sleep 10; trend; press ok; sleep 5; trend
+graph        on the screen; a reading every 2.679 s, 112 of them 5 min; 6 kept of 112; 7470 paints so far (modulo 65536)
+result       sent by the instrument's key scan
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD on, state value -0.0109 V
+graph        on the screen; a reading every 2.679 s, 112 of them 5 min; 6 kept of 112; 7471 paints so far (modulo 65536)
+graph        on the screen; a reading every 2.679 s, 112 of them 5 min; 6 kept of 112; 7471 paints so far (modulo 65536)
+result       sent by the instrument's key scan
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0060 V
+graph        on the screen; a reading every 2.679 s, 112 of them 5 min; 9 kept of 112; 7505 paints so far (modulo 65536)
+
+# PRM (it was on when this began): sleep 15; trend; press prm; sleep 8; trend; press prm; sleep 8; trend
+graph        on the screen; a reading every 2.679 s, 112 of them 5 min; 1 kept of 112; 7860 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 4 decimals
+result       sent by the instrument's key scan
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value 0.0055 V
+graph        on the screen; a reading every 2.679 s, 112 of them 5 min; 4 kept of 112; 7914 paints so far (modulo 65536)
+of           DC Voltage, in V with 4 decimals
+result       sent by the instrument's key scan
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 0, HOLD off, REF on (PRM: the number is the reading less its reference)
+graph        on the screen; a reading every 2.679 s, 112 of them 5 min; 1 kept of 112; 7967 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 4 decimals
