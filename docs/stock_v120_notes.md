@@ -174,6 +174,36 @@ painted again at once with HOLD off (2026-12-12, `sessions/2026-12-12_meter_tren
 
 `--meter-trend` puts the image's own routine at that one call (README).
 
+### Up and down in the multimeter, and PRM's number (code, emulation and the unit)
+
+Stock's handlers of up (`0x0800A148`) and of down (`0x0800A900`) go by the mode through a
+table, and in the multimeter (`0x0800A17A`, `0x0800A932`) they look at two bytes, the
+menu's entry `ms[0xF2D]` and `ms[0xF5D]`:
+
+```
+0800a17a: ldrb.w r0, [r5, #0xf2d]; ldrb.w r1, [r5, #0xf5d]
+0800a182: cmp r0, #5; and.w r0, r1, #0xf0; it eq; cmpeq r0, #0xb0
+0800a18c: beq.w 0x800a3ca                 entry 5 and the high four bits at 0xB
+0800a190: cmp r0, #0xb0; itt ne; movne r0, #0; strbne.w r0, [r5, #0xf5d]
+0800a19a: b.n 0x800a8ca                   out
+0800a3ca: ... movw r3, #0x508; strh r3, [0x20002D54] ...   to the queue at [0x20002D74]
+```
+
+Down is the same with `0x509` (`0x0800ABA4`). So with the high four bits of `ms[0xF5D]`
+not `0xB` the two keys store 0 in it and do nothing else; with `0xB` there and the menu
+not on its entry 5 they do nothing; with `0xB` there and the menu on entry 5 they send a
+command. Run in emulation over those cases, the handlers change that one byte or none,
+and get to `0x0800A3CA` and `0x0800ABA4` in the last. Twenty-one instructions of the
+image store that byte, these two among them; what puts `0xB` in it, and what the command
+does, were not read. With 0 in it, as it is in the RAM of the unit that the tests run on,
+up and down change nothing of stock's: that is what `--meter-trend` goes by to take the
+two as orders.
+
+PRM's number on the unit (2026-12-12, DC voltage, the leads in the air): the screen has
+`REF` at its top left and the difference in mV, with 4 decimals under 10 mV (`-1.8000`)
+and with 3 from there (`-10.700`); the unit's code is 0 and the decimals' byte 4 or 3 to
+match (`sessions/2026-12-12_meter_trend/prm_decimals.txt` and the owner's video).
+
 ### Factory Reset (code and emulation; not done on the unit)
 
 In Settings (mode 4) the seventh setting is Factory Reset. Stock's handler of the blue

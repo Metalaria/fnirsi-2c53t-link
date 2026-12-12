@@ -153,9 +153,15 @@ KEY_PANELS = {3: {"any": (10, 11, 12), "row0": (15,)},
 KEY_LIST_MENU = {2: (7, 10)}
 
 
-def key_list(panels: bool, menu: bool = False) -> dict:
-    """The list by mode of an image, with or without --key-panels and --key-menu."""
-    return {mode: tuple(sorted(codes + (KEY_LIST_MORE.get(mode, ()) if panels else ()) + (KEY_LIST_MENU.get(mode, ()) if menu else ())))
+# --meter-trend: the graph's two keys in the multimeter, which link.c's key_list() has there while
+# state[0xF5D] is 0 (with LINK_TREND).
+KEY_LIST_TREND = {1: (11, 12)}
+
+
+def key_list(panels: bool, menu: bool = False, trend: bool = False) -> dict:
+    """The list by mode of an image, with or without --key-panels, --key-menu and --meter-trend."""
+    return {mode: tuple(sorted(codes + (KEY_LIST_MORE.get(mode, ()) if panels else ()) + (KEY_LIST_MENU.get(mode, ()) if menu else ())
+                               + (KEY_LIST_TREND.get(mode, ()) if trend else ())))
             for mode, codes in KEY_LIST.items()}
 KEY_FACTS = (
     (0x0802CC80, bytes.fromhex("40f2b902c8f800000ff6b060c0f604020a2116f079f8"),
@@ -1108,7 +1114,7 @@ def main() -> int:
         "meter_ac_note": bool(args.meter_ac_note),
         "key_orders": bool(args.key_orders),
         "key_site": "%#010x" % KEY_HOOK[0] if args.key_orders else "",
-        "key_list": {str(mode): list(codes) for mode, codes in key_list(args.key_panels, args.key_menu).items()} if args.key_orders else {},
+        "key_list": {str(mode): list(codes) for mode, codes in key_list(args.key_panels, args.key_menu, args.meter_trend).items()} if args.key_orders else {},
         "menu": [dict({"index": e["index"], "label": e["label"], "icon": e["icon"], "source": e["source"]},
                       **({"names": e["names"]} if e.get("names") else {})) for e in menu],
         "menu_sites": (["%#010x" % MENU_BUILDER[0]] + ["%#010x" % c[0] for c in MENU_CALLS]
@@ -1137,6 +1143,7 @@ def main() -> int:
         manifest["reset_twice"] = True
     if args.meter_trend:
         manifest["meter_trend"] = True
+        manifest["meter_trend_keys"] = True         # up and down by an order, and PRM's readings kept
         manifest["meter_trend_site"] = "%#010x" % TREND_CALLS[0][0]
     if args.generator_off_at_start:
         manifest["generator_off_at_start"] = True
@@ -1150,7 +1157,7 @@ def main() -> int:
     print("hooks   %s: %d stock bytes changed" % (", ".join("%#010x" % h[0] for h in hooks + calls), len(diff)))
     if args.key_orders:
         print("keys    %#010x in stock's key scan; the list: %s" % (KEY_HOOK[0], "; ".join(
-            "mode %d: %s" % (mode, " ".join(KEY_NAMES[c] for c in codes)) for mode, codes in sorted(key_list(args.key_panels, args.key_menu).items()))))
+            "mode %d: %s" % (mode, " ".join(KEY_NAMES[c] for c in codes)) for mode, codes in sorted(key_list(args.key_panels, args.key_menu, args.meter_trend).items()))))
     if args.key_menu:
         print("keys    on the list of the oscilloscope's menu: menu up down ok; inside its panels, on their rows: menu down ok, with "
               "up in the channels' and the trigger's and right in the mathematics; on the grid of the measurements: menu down right ok")
@@ -1163,7 +1170,7 @@ def main() -> int:
         print("keys    SAVE in the multimeter empties the MAX, MEAN and MIN boxes")
     if args.meter_trend:
         print("meter   %#010x: up puts a graph of the last readings where the three boxes are, up again slows it, down "
-              "brings the boxes back" % TREND_CALLS[0][0])
+              "brings the boxes back; the two keys are in the multimeter's list for an order" % TREND_CALLS[0][0])
     if args.reset_twice:
         print("keys    in Settings, Factory Reset's first option resets only when the blue key is pressed a second time "
               "within %d s" % args.calibration_window)
