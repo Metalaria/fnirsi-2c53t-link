@@ -128,9 +128,12 @@ from two dumps a day apart with stock saving settings in between:
 | `0x800`-`0xFFF` | bootloader flag page | identical |
 
 Stock programs 512 bytes on every save although its structure is 304: the rest is whatever
-its staging buffer holds. OpenScope's analysis puts that buffer at `0x2002AC00`, in a region
-stock also uses for graphics, and this unit agrees (ram: the 168 bytes were found, all of
-them, at `0x2002AD40`, which is the buffer plus `0x140`). The structure ends before them, so
+its staging buffer holds. That buffer is a block of 512 bytes the saver takes from the heap
+(`0x080293F4`: `mov.w r0, #512; bl 0x803acfc`), the same allocator the display task takes
+its band buffers from (`0x08010EA4`), so what it holds past the structure is what an
+earlier block there left. On this unit (ram) the 168 bytes were found, all of them, at
+`0x2002AD40`, which is `0x2002AC00` plus `0x140`; in emulation the block came at another
+address and the 304 bytes of the structure were the only ones written to it. The structure ends before them, so
 they carry nothing, but they make the sha256 of the page useless as a
 fingerprint of a unit's calibration. `fnlink.py dump-cal` therefore also prints the sha256 of
 the table alone, and `fnlink.py cal-info A B` says in which of these regions two dumps differ.

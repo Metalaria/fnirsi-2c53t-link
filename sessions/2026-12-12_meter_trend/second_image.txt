@@ -1,0 +1,34 @@
+# The second image of the day, with the graph's joins one column wide:
+# sha256 a855b3d3c279c2e921ec9759f182a4640908f2ae549cc511ae0c33a3b8b29073, 760740 bytes.
+# What the commands printed, as the owner pasted it; the prompts and the paths are left out.
+
+# Before flashing: fnlink.py verify <the first image>, then fnlink.py dump-cal (its output to a file)
+  760716 / 760716 bytes
+MATCH    the application area of the MCU flash is exactly this image
+  4096 / 4096 bytes
+  4096 / 4096 bytes
+
+# scripts/iap_flash.py flash <the second image> (OpenScope-2C53T's tool), the unit in upgrade mode
+Flash plan
+  Size:    743 KB  (760740 bytes)
+  SHA256:  a855b3d3c279c2e9...  (unrecognized - flash at your own risk)
+Flashing
+  Writing image               100%
+  Device flashing & verifying 100%
+Done
+  Firmware flashed - the device is rebooting into the new image.
+
+# After it: fnlink.py verify <the second image>, dump-cal, cal-info <before> <after> (the SAME line), info (two lines)
+  760740 / 760740 bytes
+MATCH    the application area of the MCU flash is exactly this image
+  4096 / 4096 bytes
+  4096 / 4096 bytes
+SAME     the calibration table is identical in both; what differs is outside it
+system mode  1 (multimeter)
+screen       the multimeter's: up puts a graph of the last readings where the three boxes are, up again makes it slower, down brings the boxes back (trend)
+
+# fnlink.py function dcv (its last line), the leads in the air
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 1, unit code 0, HOLD off
+
+# up by hand, about a minute, then fnlink.py trend (its first line)
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 112 kept of 112; 1225 paints so far (modulo 65536)

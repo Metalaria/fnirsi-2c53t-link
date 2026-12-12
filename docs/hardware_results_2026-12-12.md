@@ -55,7 +55,27 @@ graph's first pace, a reading every 536 ms, has three paints to a reading.
 
 The owner: the graph's lines are a little thick. With a reading that jumps about, as with
 the leads in the air, the joins from one reading to the next, two columns wide, are most
-of what is drawn. They are one column wide now (`README.md`); that has not been on the unit.
+of what is drawn. They are one column wide now (`README.md`), and the image with them was
+flashed that afternoon (below).
+
+## The second image, with the joins one column wide
+
+Built with the same options: sha256
+`a855b3d3c279c2e921ec9759f182a4640908f2ae549cc511ae0c33a3b8b29073`, 760740 bytes, ending at
+`0x080C0BA4`, in the same flash page as the first. `second_image.txt` has what was printed.
+
+- Before flashing: `verify` against the first image, 760716 of 760716 bytes, the
+  application area exactly it; and a dump of the settings page.
+- The flashing tool: `Size: 743 KB (760740 bytes)`, `SHA256: a855b3d3c279c2e9...`, the
+  image written, `Firmware flashed`.
+- After it: `verify` against the second image, 760740 of 760740 bytes, the application
+  area exactly it; `cal-info` on the two dumps, the calibration table identical in both;
+  `info` with the multimeter as the mode and the graph's line.
+- `function dcv`, up by hand, and `trend`: the graph on the screen, a reading every
+  0.536 s, 112 kept of 112, 1225 paints so far.
+
+There is no photograph of the screen with this image in this record, nor a word of the
+owner's on how the line looks with it.
 
 ## Not established
 
@@ -63,3 +83,4 @@ of what is drawn. They are one column wide now (`README.md`); that has not been 
 - A change of range, HOLD and PRM's reference with the graph on.
 - `--reset-twice` on the unit: Factory Reset's first option was not gone to.
 - Why one reading of the second photograph is at 1.4183 V with the others near 1.51.
+- What the line looks like on the screen with the joins one column wide.
