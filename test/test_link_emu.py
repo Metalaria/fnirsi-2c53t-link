@@ -2906,6 +2906,17 @@ def main() -> int:
             check("trend, on: falling readings are joined too, each to the one before",
                   all(dpx[r * 320 + 14 + 2 * k] == LINE for k in range(1, 30) for r in range(rows[29 - k + 1], rows[29 - k] + 1))
                   and dpx[190 * 320 + 14] == LINE and dpx[231 * 320 + 14 + 58] == LINE and dpx[190 * 320 + 14 + 58] == 0)
+            jumpy = MeterScreen(image)
+            jumpy.h.w8(T_ON, 1)
+            for k in range(20):
+                jumpy.paint(1.0 if k % 2 else 2.0, 3)
+            jpx = jumpy.pixels()
+            column = lambda x: [y for y in range(187, 235) if jpx[y * 320 + x] == LINE]
+            check("trend, on: a reading that jumps from the top to the bottom and back is joined by a line one column wide: "
+                  "the first column of each reading has the whole way, the second its own row alone",
+                  all(column(14 + 2 * k) == list(range(190, 232)) for k in range(1, 20))
+                  and all(column(15 + 2 * k) == [231 if k % 2 else 190] for k in range(20)) and column(14) == [190]
+                  and column(14 + 40) == [], str((column(16)[:3], column(17))))
             soiled = MeterScreen(image)
             soiled.h.w8(T_ON, 1)
             spx = soiled.paint(1.0, 3, dirty=True).pixels()

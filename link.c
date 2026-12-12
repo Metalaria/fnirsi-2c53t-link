@@ -2034,11 +2034,15 @@ static __attribute__((noinline)) void trend_draw(void) {
         if (i == 0u) {
             before = row;
         }
-        if (row < before) {                         /* joined to the one before, up or down */
-            band_fill(PLOT_X + 2u * i, row, 2u, before - row + 1u, TREND_LINE);
+        /* The reading is its row in its two columns, and it is joined to the one before, up
+         * or down, in the first of them only: two columns wide, the joins of a reading that
+         * jumps about made a solid band of the graph (on the unit, 2026-12-12). */
+        if (row < before) {
+            band_fill(PLOT_X + 2u * i, row, 1u, before - row + 1u, TREND_LINE);
         } else {
-            band_fill(PLOT_X + 2u * i, before, 2u, row - before + 1u, TREND_LINE);
+            band_fill(PLOT_X + 2u * i, before, 1u, row - before + 1u, TREND_LINE);
         }
+        band_fill(PLOT_X + 2u * i + 1u, row, 1u, 1u, TREND_LINE);
         before = row;
     }
     if (decimals <= 4u && n != 0u) {
