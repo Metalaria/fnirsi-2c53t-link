@@ -15,6 +15,7 @@ graph's line are two columns wide; they are one since.
 | `trend_2.txt` | `fnlink.py trend` right after it |
 | `trend_3.txt` | `fnlink.py trend` after up, up, up and down by hand |
 | `generator_on_and_off.txt` | the orders that turned the generator's output on, its clips on the multimeter's leads, and off again |
+| `second_image.txt` | the second image of the day, with the joins one column wide: `verify` before, the flashing tool, `verify`, `cal-info` and `info` after, `function dcv` and `trend` |
 
 What they say is in `docs/hardware_results_2026-12-12.md`. The owner's three photographs
 of the screen are not here; that document says what is on them.
