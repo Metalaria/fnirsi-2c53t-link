@@ -64,6 +64,11 @@ FEATURE3_WATCH = 0x01                   # INFO, features3: the keyboard's keys c
 FEATURE3_GEN_OFF = 0x02                 # ... the generator's output off at every power-on (--generator-off-at-start)
 FEATURE3_RESET = 0x04                   # ... Factory Reset's first option asked for twice (--reset-twice)
 RESET_WAITS = 0x80                      # KEY's byte of what waits for its second: not a mode, Factory Reset's first option
+FEATURE3_TREND = 0x08                   # ... the multimeter's graph of its last readings (--meter-trend)
+LINK_STATE = 0x20037000                 # the link's own RAM (link.c, LINK_RAM)
+TREND_AT, TREND_WATCH_BYTES = 0xA7C, 0x20   # where the graph's fields are in it; further on with --key-watch's before them
+TREND_SAMPLES, TREND_PACES = 112, ((536, "1 min"), (2679, "5 min"), (8036, "15 min"))   # ms between readings; what 112 span
+METER_UNIT_CODES = {0: "mV", 1: "V", 2: "ohm", 3: "kohm", 4: "Mohm", 5: "nF", 6: "uF", 9: "C", 10: "uA", 11: "mA", 12: "A"}
 # Stock's key codes (docs/stock_v120_notes.md): what its key scan sends for a key pressed, and for one held
 KEY_CODE_NAMES = {1: "power", 2: "AUTO", 3: "CH1", 4: "MOVE", 5: "SELECT", 6: "TRIGGER", 7: "PRM", 8: "CH2", 9: "SAVE", 10: "MENU",
                   11: "up", 12: "down", 13: "left", 14: "right", 15: "the blue key", 16: "AUTO held", 17: "MOVE held",
@@ -2401,6 +2406,9 @@ def cmd_info(link: Link, args) -> int:
               "the next key and within %d s" % ((i["features2"] >> 4) or 3))
     if i.get("features3", 0) & FEATURE3_GEN_OFF:
         print("generator    its output starts off at every power-on, whatever it was at power-off")
+    if i.get("features3", 0) & FEATURE3_TREND:
+        print("screen       the multimeter's: up puts a graph of the last readings where the three boxes are, up again makes it "
+              "slower, down brings the boxes back (trend)")
     if i.get("features3", 0):
         print("flash        %d KB by the MCU's own register: an application of up to %d bytes" % (i["flash_kb"], i["flash_kb"] * 1024 - 0x7000))
     if i["features"] & FEATURE_AC_NOTE:
@@ -4903,6 +4911,59 @@ def cmd_keyboard(link: Link, args) -> int:
     return 0
 
 
+def trend_state(link: Link, info: dict) -> dict:
+    """The fields of the multimeter's graph, read from the link's own RAM."""
+    at = LINK_STATE + TREND_AT + (TREND_WATCH_BYTES if info.get("features3", 0) & FEATURE3_WATCH else 0)
+    raw = link.read(at, 16 + 2 * TREND_SAMPLES)
+    magic, on, speed, kind, n, _, paints, due = struct.unpack_from("<HBBIBBHI", raw, 0)
+    if magic != 0x5254:
+        return {"set_up": False}
+    decimals = (kind >> 16) & 0xFF
+    return {"set_up": True, "on": on, "speed": speed, "measuring": kind & 0xFF, "unit": (kind >> 8) & 0xFF, "decimals": decimals,
+            "reference": kind >> 24, "n": n, "due": due, "paints": paints,
+            "counts": list(struct.unpack_from("<%dh" % min(n, TREND_SAMPLES), raw, 16))}
+
+
+def trend_lines(s: dict) -> list:
+    if not s["set_up"]:
+        return ["graph        its fields are not set up yet: the multimeter's screen has not been painted since the link's state was"]
+    scale = 10 ** s["decimals"] if s["decimals"] <= 4 else 1
+    unit = METER_UNIT_CODES.get(s["unit"], "unit code %d" % s["unit"])
+    period, span = TREND_PACES[s["speed"]] if s["speed"] < len(TREND_PACES) else TREND_PACES[0]
+    lines = ["graph        %s; a reading every %.3f s, %d of them %s; %d kept of %d; %d paints so far (modulo 65536)" % (
+        "on the screen" if s["on"] else "not on the screen: the boxes are",
+        period / 1000.0, TREND_SAMPLES, span, s["n"], TREND_SAMPLES, s["paints"])]
+    lines.append("of           %s%s, in %s with %d decimals" % (METER_MEASURING.get(s["measuring"], "function %d" % s["measuring"]),
+                                                            ", less PRM's reference" if s["reference"] else "", unit, s["decimals"]))
+    if s["counts"]:
+        values = [c / scale for c in s["counts"]]
+        lines.append("from         %.*f to %.*f; the last %.*f" % (s["decimals"], min(values), s["decimals"], max(values),
+                                                                s["decimals"], values[-1]))
+        for k in range(0, len(values), 16):
+            lines.append("  " + " ".join("%.*f" % (s["decimals"], v) for v in values[k:k + 16]))
+    return lines
+
+
+def cmd_trend(link: Link, args) -> int:
+    """The multimeter's graph as the image keeps it: whether it is on, its pace and its readings."""
+    info = link.info()
+    if not info.get("features3", 0) & FEATURE3_TREND:
+        raise LinkError("this image does not keep the multimeter's readings for a graph: it takes one built with --meter-trend")
+    first = trend_state(link, info)
+    print("\n".join(trend_lines(first)))
+    if args.seconds:
+        if not 1 <= args.seconds <= 600:
+            raise LinkError("--seconds takes 1 to 600")
+        t0 = time.time()
+        time.sleep(args.seconds)
+        last = trend_state(link, info)
+        took = time.time() - t0
+        if first["set_up"] and last["set_up"]:
+            print("paints       %d in %.1f s: %.2f a second" % ((last["paints"] - first["paints"]) % 65536, took,
+                                                             ((last["paints"] - first["paints"]) % 65536) / took))
+    return 0
+
+
 def cmd_lock(link: Link, args) -> int:
     """Have the image drop the keyboard's keys, all but power, for some seconds; or take a lock off."""
     if args.off:
@@ -5162,6 +5223,11 @@ def main(argv=None, transport=None) -> int:
     p = sub.add_parser("keyboard", help="the keys stock's scan has found on the keyboard, by code, since the link's state was "
                                       "set up, which a restart does not clear (an image built with --key-watch)")
     p.set_defaults(fn=cmd_keyboard)
+    p = sub.add_parser("trend", help="the multimeter's graph of its last readings as the image keeps it: on or off, its pace, "
+                                   "the readings (an image built with --meter-trend); up and down on the instrument turn it on and off")
+    p.add_argument("--seconds", type=float, default=0.0, metavar="S",
+                   help="then wait that long and say how many times a second the screen painted the graph's place")
+    p.set_defaults(fn=cmd_trend)
     p = sub.add_parser("lock", help="have the image drop the keyboard's keys, all but the power key, while this runs (an image "
                                   "built with --key-watch); the lock ends by itself 3 s after this stops, and at a restart")
     p.add_argument("--seconds", type=float, default=30.0, metavar="S", help="how long, 1 to 3600 (default 30)")

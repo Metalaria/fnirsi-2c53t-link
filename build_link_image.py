@@ -40,7 +40,7 @@ APP_BASE = 0x08007000
 STOCK_SHA256 = "a17c5c35c97bb898f15672a1747bc1041d8ed507c16999ddba0d1e4e2ec0c760"
 STOCK_LEN = 0xB7680
 CAVE_ADDR = 0x080BE700
-CAVE_MAX = 0x2000
+CAVE_MAX = 0x3000                   # 0x2000 until --meter-trend; the bootloader takes an image up to the flash's end
 NOP = bytes.fromhex("00bf")
 
 # (address, original bytes it replaces, stub symbol, address the stub resumes at)
@@ -204,6 +204,25 @@ ACNOTE_FACTS = (
     (0x080162D4, bytes.fromhex("41f2e4014ff6ff70c2f200010127cde900810290822044213c2210230397"),
      "meter screen: the text in r8, the font at 0x200010E4, white, align 1, in (130, 68, 60, 16)"),
     (0x080162F6, bytes.fromhex("95f8350f"), "meter screen: the result of the text routine is not used"),
+    (0x0800F154, bytes.fromhex("2de9f04f93b0dde91c9a"),
+     "text routine: push {r4-r11, lr}; sub sp, #0x4c; the fifth and sixth arguments from the stack"),
+)
+
+# Only with --meter-trend: the one call of stock's routine that draws the multimeter's MAX, MEAN
+# and MIN boxes, in the display task, with the band cleared before it:
+#     08010f0a: bl 0x0801cab0       <- becomes bl link_meter_boxes
+#     08010f0e: bl 0x08042ee0
+# link_meter_boxes() keeps the reading on screen and calls stock's routine itself unless the
+# graph is on, when it paints the same place, (10, 184, 300, 52).
+TREND_CALLS = (
+    (0x08010F0A, bytes.fromhex("0bf0d1fd"), "link_meter_boxes"),
+)
+TREND_FACTS = (
+    (0x0801CAB0, bytes.fromhex("2de9f04f85b0"), "the boxes' routine: push {r4-r11, lr}; sub sp, #20"),
+    (0x0801CAC6, bytes.fromhex("0a20b8214ff496723423"), "the boxes' routine: its place is (10, 184, 300, 52)"),
+    (0x08010F0E, bytes.fromhex("31f0e7ff"), "display task: the call after the boxes' does not take their result"),
+    (0x08010E7A, bytes.fromhex("90f8680f01286bd1"), "display task: the boxes' place is painted in the multimeter only"),
+    (0x08010E8A, bytes.fromhex("0a202080b82060804ff49670a0803420e080"), "display task: as one band, (10, 184, 300, 52)"),
     (0x0800F154, bytes.fromhex("2de9f04f93b0dde91c9a"),
      "text routine: push {r4-r11, lr}; sub sp, #0x4c; the fifth and sixth arguments from the stack"),
 )
@@ -699,6 +718,7 @@ def validate_stock(stock: bytes, hooks, calls=(), menu=(), langmenu=False, texts
     for addr, want, what in (STOCK_FACTS + (LANGUAGE_FACTS if LANGUAGE_CALLS[0] in calls else ())
                              + (GENFREQ_FACTS if GENFREQ_CALLS[0] in calls else ())
                              + (ACNOTE_FACTS if ACNOTE_CALLS[0] in calls else ()) + (MENU_FACTS if menu else ())
+                             + (TREND_FACTS if TREND_CALLS[0] in calls else ())
                              + (KEY_FACTS if keys else ())
                              + (LANGMENU_FACTS if langmenu else ()) + (TEXT_FACTS if texts else ())
                              + (GEN1HZ_FACTS if gen1hz else ())
@@ -951,6 +971,10 @@ def main() -> int:
     ap.add_argument("--calibration-window", type=int, default=3, metavar="SECONDS",
                     help="with --calibration-twice: how long after the first AUTO held a second one still counts, 3 to 9 s "
                          "(default 3)")
+    ap.add_argument("--meter-trend", action="store_true",
+                    help="with --key-orders: in the multimeter, up puts a graph of the last readings where the MAX, MEAN and "
+                         "MIN boxes are, up again makes it slower, and down brings the boxes back; the cave may then be "
+                         "longer than 8192 bytes")
     ap.add_argument("--reset-twice", action="store_true",
                     help="with --calibration-twice: in Settings, the blue key on Factory Reset's first option, which puts "
                          "the settings back to stock's defaults and switches the instrument off, does it only when it is "
@@ -1023,11 +1047,14 @@ def main() -> int:
         calls = calls + GENFREQ_CALLS
     if args.meter_ac_note:
         calls = calls + ACNOTE_CALLS
+    if args.meter_trend:
+        calls = calls + TREND_CALLS
     langmenu = args.language_menu
     try:
-        gate = (("LINK_CAL_TWICE",) if args.calibration_twice else ()) + (("LINK_BOXES",) if args.boxes_reset else ())
+        gate = (("LINK_CAL_TWICE",) if args.calibration_twice else ()) + (("LINK_BOXES",) if args.boxes_reset else ()) + (
+            ("LINK_TREND",) if args.meter_trend else ())
         if gate and not args.key_orders:
-            raise BuildError("--calibration-twice and --boxes-reset stand in the hook of --key-orders: give it too")
+            raise BuildError("--calibration-twice, --boxes-reset and --meter-trend stand in the hook of --key-orders: give it too")
         if args.key_panels and not args.key_orders:
             raise BuildError("--key-panels is more of the list of --key-orders: give it too")
         if args.key_menu and not args.key_panels:
@@ -1108,6 +1135,9 @@ def main() -> int:
         manifest["key_watch"] = True
     if args.reset_twice:                        # only then, so that an image without it has the manifest it had
         manifest["reset_twice"] = True
+    if args.meter_trend:
+        manifest["meter_trend"] = True
+        manifest["meter_trend_site"] = "%#010x" % TREND_CALLS[0][0]
     if args.generator_off_at_start:
         manifest["generator_off_at_start"] = True
         manifest["generator_off_site"] = "%#010x" % GENOFF_HOOK[0]
@@ -1131,6 +1161,9 @@ def main() -> int:
         print("keys    AUTO held starts the calibration only when held a second time within %d s" % args.calibration_window)
     if args.boxes_reset:
         print("keys    SAVE in the multimeter empties the MAX, MEAN and MIN boxes")
+    if args.meter_trend:
+        print("meter   %#010x: up puts a graph of the last readings where the three boxes are, up again slows it, down "
+              "brings the boxes back" % TREND_CALLS[0][0])
     if args.reset_twice:
         print("keys    in Settings, Factory Reset's first option resets only when the blue key is pressed a second time "
               "within %d s" % args.calibration_window)

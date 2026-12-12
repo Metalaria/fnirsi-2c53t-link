@@ -47,6 +47,13 @@ INFO; and AUTO held, which goes through the same lines in such an image: every m
 GATE_MUTANTS for the calibration is run again built this way, but the one whose line that
 build does not compile, which has its own here.
 
+TREND_MUTANTS are for --meter-trend: built with --key-orders and it, after the code as it is
+built that way. The key in another mode or another key, down that does not take it off, the
+pace, the state not looked at, what is kept that should not be, the rounding, the sign, each
+of the four things whose change starts the readings over, the oldest reading, each side of
+the band not looked at, the place not cleared, the scale, the line not joined, the frame, the
+numbers, stock's routine called with the graph on or not called with it off.
+
 Changes that are not in the list because no test can tell them from the code as it is:
   - taking watch_setup() out of key_watch(): state_check(), which every tick and every
     request runs first, has set the fields up before any scan of these tests;
@@ -650,6 +657,111 @@ RESET_MUTANTS = [
 ] + [(m[0].replace("gate, calibration:", "reset build, calibration:"),) + tuple(m[1:]) for m in GATE_MUTANTS
      if m[0].startswith("gate, calibration:") and m[0] != "gate, calibration: MOVE held is kept back too"]
 
+TREND = ("--meter-trend",)
+TREND_MUTANTS = [
+    ('trend: not said in INFO',
+     '#define LINK_FEATURE3_TREND  0x08u ', '#define LINK_FEATURE3_TREND  0u ', 'link.c'),
+    ('trend: the keys in any mode',
+     '(code == KEY_UP || code == KEY_DOWN) && SYSTEM_MODE == MODE_METER && S->magic == LINK_MAGIC',
+     '(code == KEY_UP || code == KEY_DOWN) && S->magic == LINK_MAGIC', 'link.c'),
+    ('trend: left is taken for up',
+     '    if ((code == KEY_UP || code == KEY_DOWN) && SYSTEM_MODE == MODE_METER',
+     '    if ((code == KEY_UP || code == KEY_DOWN || code == KEY_LEFT) && SYSTEM_MODE == MODE_METER', 'link.c'),
+    ('trend: the key without the state',
+     '(code == KEY_UP || code == KEY_DOWN) && SYSTEM_MODE == MODE_METER && S->magic == LINK_MAGIC',
+     '(code == KEY_UP || code == KEY_DOWN) && SYSTEM_MODE == MODE_METER', 'link.c'),
+    ('trend: down does not take it off',
+     '        if (code == KEY_DOWN) {\n            S->trend_on = 0u;', '        if (code == KEY_DOWN) {\n            S->trend_on = S->trend_on;', 'link.c'),
+    ('trend: up a second time does nothing',
+     '        } else if (S->trend_on == 0u) {\n            S->trend_on = 1u;\n        } else {', '        } else if (S->trend_on == 0u) {\n            S->trend_on = 1u;\n        } else if (0) {', 'link.c'),
+    ('trend: a fourth pace',
+     'S->trend_speed + 1u < TREND_SPEEDS ? S->trend_speed + 1u : 0u', 'S->trend_speed + 1u <= TREND_SPEEDS ? S->trend_speed + 1u : 0u', 'link.c'),
+    ('trend: a new pace keeps the readings',
+     '            S->trend_n = 0u;                        /* readings at another pace', '            S->trend_n = S->trend_n;                /* readings at another pace', 'link.c'),
+    ('trend: the paint without the state',
+     '    if (S->magic == LINK_MAGIC) {\n        trend_sample();', '    if (S->magic != 0x12345678u) {\n        trend_sample();', 'link.c'),
+    ('trend: with the graph on, the boxes over it',
+     '            trend_draw();\n            return;\n', '            trend_draw();\n', 'link.c'),
+    ('trend: the graph when it is off',
+     '        if (S->trend_on != 0u) {\n            trend_draw();', '        if (S->trend_on == 0u) {\n            trend_draw();', 'link.c'),
+    ('trend: fields left by another image are used',
+     '    if (S->trend_magic != TREND_MAGIC) {\n        S->trend_on = 0u;', '    if (S->trend_magic == 0u) {\n        S->trend_on = 0u;', 'link.c'),
+    ('trend: HOLD\'s reading is kept',
+     '    if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || decimals > 4u) {', '    if (METER_SHOWN_SPECIAL != 0u || decimals > 4u) {', 'link.c'),
+    ('trend: a text on the screen is kept',
+     '    if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || decimals > 4u) {', '    if (METER_HOLD != 0u || decimals > 4u) {', 'link.c'),
+    ('trend: five decimals are kept',
+     '    if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || decimals > 4u) {', '    if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || decimals > 5u) {', 'link.c'),
+    ('trend: rounded down',
+     '    q = ((q >> down) + 1u) >> 1;', '    q = (q >> down) >> 1;', 'link.c'),
+    ('trend: 32768 counts are kept',
+     '    if (q > 32767u) {', '    if (q > 32768u) {', 'link.c'),
+    ('trend: the sign is lost',
+     '    return (bits >> 31) != 0u ? -(int32_t)q : (int32_t)q;', '    return (int32_t)q;', 'link.c'),
+    ('trend: three decimals in one product',
+     '    if (decimals <= 2u) {\n        q = mantissa', '    if (decimals <= 3u) {\n        q = mantissa', 'link.c'),
+    ('trend: 2^23 is taken',
+     '    if (exponent >= 150u) {', '    if (exponent >= 151u) {', 'link.c'),
+    ('trend: another function, the same readings',
+     '    uint32_t kind = METER_MEASURING | ((uint32_t)METER_UNIT << 8)', '    uint32_t kind = ((uint32_t)METER_UNIT << 8)', 'link.c'),
+    ('trend: another unit, the same readings',
+     '    uint32_t kind = METER_MEASURING | ((uint32_t)METER_UNIT << 8)', '    uint32_t kind = METER_MEASURING', 'link.c'),
+    ('trend: PRM\'s reference, the same readings',
+     ' | (decimals << 16) | ((uint32_t)METER_REFERENCE << 24);', ' | (decimals << 16);', 'link.c'),
+    ('trend: other decimals, the same readings',
+     '    if (kind != S->trend_kind) {\n        S->trend_kind = kind;\n        S->trend_n = 0u;',
+     '    if ((kind ^ S->trend_kind) & 0xFF00FFFFu) {\n        S->trend_kind = kind;\n        S->trend_n = 0u;', 'link.c'),
+    ('trend: the oldest reading stays',
+     '            S->trend[i - 1u] = S->trend[i];', '            S->trend[i] = S->trend[i];', 'link.c'),
+    ('trend: one reading more than fits',
+     '    if (n >= TREND_SAMPLES) {\n        for (i = 1u;', '    if (n > TREND_SAMPLES) {\n        for (i = 1u;', 'link.c'),
+    ('trend: a minute of 50 s',
+     '{ 536u, 2679u, 8036u }', '{ 446u, 2679u, 8036u }', 'link.c'),
+    ('trend: five minutes of four',
+     '{ 536u, 2679u, 8036u }', '{ 536u, 2143u, 8036u }', 'link.c'),
+    ('trend: fifteen minutes of twelve',
+     '{ 536u, 2679u, 8036u }', '{ 536u, 2679u, 6429u }', 'link.c'),
+    ('trend: a reading at every paint',
+     '    if (n != 0u && late >= 0x80000000u) {\n        return;', '    if (n != 0u && late >= 0xFFFFFFFFu) {\n        return;', 'link.c'),
+    ('trend: the times go by the paints',
+     '    S->trend_due = (n == 0u || late >= period) ? now + period : S->trend_due + period;', '    S->trend_due = now + period;', 'link.c'),
+    ('trend: the times do not start over after a gap',
+     '    S->trend_due = (n == 0u || late >= period) ? now + period : S->trend_due + period;',
+     '    S->trend_due = (n == 0u) ? now + period : S->trend_due + period;', 'link.c'),
+    ('trend: the tick count compared as it is',
+     '    if (n != 0u && late >= 0x80000000u) {', '    if (n != 0u && now < S->trend_due) {', 'link.c'),
+    ('trend: the band\'s left side not looked at',
+     '    if (x < bx) {\n        x = bx;\n    }\n', '', 'link.c'),
+    ('trend: the band\'s top not looked at',
+     '    if (y < by) {\n        y = by;\n    }\n', '', 'link.c'),
+    ('trend: the band\'s right side not looked at',
+     '    if (x1 > bx + bw) {\n        x1 = bx + bw;\n    }\n', '', 'link.c'),
+    ('trend: the band\'s bottom not looked at',
+     '    if (y1 > by + bh) {\n        y1 = by + bh;\n    }\n', '    if (y1 > by + bh + 4096u) {\n        y1 = by + bh;\n    }\n', 'link.c'),
+    ('trend: the place is not cleared',
+     '    band_fill(TREND_X, TREND_Y, TREND_W, TREND_H, 0u);\n', '', 'link.c'),
+    ('trend: the frame without its bottom',
+     '    band_fill(TREND_X, TREND_Y + TREND_H - 1u, TREND_W, 1u, TREND_FRAME);\n', '', 'link.c'),
+    ('trend: the frame without its right side',
+     '    band_fill(TREND_X + TREND_W - 1u, TREND_Y + 2u, 1u, TREND_H - 2u, TREND_FRAME);\n', '', 'link.c'),
+    ('trend: a scale of two counts',
+     '#define TREND_LEAST_SPAN     8 ', '#define TREND_LEAST_SPAN     2 ', 'link.c'),
+    ('trend: a row too far down',
+     '(int32_t)(PLOT_ROWS - 1u) / span);', '(int32_t)PLOT_ROWS / span);', 'link.c'),
+    ('trend: rising readings are not joined',
+     '            band_fill(PLOT_X + 2u * i, row, 2u, before - row + 1u, TREND_LINE);', '            band_fill(PLOT_X + 2u * i, row, 2u, 1u, TREND_LINE);', 'link.c'),
+    ('trend: falling readings are not joined',
+     '            band_fill(PLOT_X + 2u * i, before, 2u, row - before + 1u, TREND_LINE);', '            band_fill(PLOT_X + 2u * i, row, 2u, 1u, TREND_LINE);', 'link.c'),
+    ('trend: the lowest reading on top',
+     '        trend_number(TREND_Y + 5u, high, decimals);', '        trend_number(TREND_Y + 5u, low, decimals);', 'link.c'),
+    ('trend: the numbers without their point',
+     '    if (decimals != 0u) {\n        *p++ = \'.\';', '    if (decimals > 9u) {\n        *p++ = \'.\';', 'link.c'),
+    ('trend: the numbers without their sign',
+     '    if (counts < 0) {\n        *p++ = \'-\';\n    }\n', '', 'link.c'),
+    ('trend: numbers with no reading kept',
+     '    if (decimals <= 4u && n != 0u) {', '    if (decimals <= 4u) {', 'link.c'),
+]
+
 
 def key_section(test_source: str) -> str:
     """test_link_emu.py with everything between the start of main() and the key orders cut out,
@@ -708,10 +820,11 @@ def main() -> int:
     ap.add_argument("names", nargs="*", help="only these")
     args = ap.parse_args()
     if args.list:
-        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS + RESET_MUTANTS))
+        print("\n".join(m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS + RESET_MUTANTS + TREND_MUTANTS))
         return 0
     unknown = [n for n in args.names
-               if n not in {m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS + RESET_MUTANTS}]
+               if n not in {m[0] for m in MUTANTS + GATE_MUTANTS + MORE_MUTANTS + MENU_MUTANTS + WATCH_MUTANTS + RESET_MUTANTS
+                            + TREND_MUTANTS}]
     if unknown:
         ap.error("no such mutant: %s" % ", ".join(unknown))
     # the code as it is goes first: it has to pass, or a "killed" would mean nothing
@@ -731,6 +844,9 @@ def main() -> int:
     reset = [m + RESET for m in RESET_MUTANTS if not args.names or m[0] in args.names]
     if reset:
         todo += [("the code as it is, with Factory Reset asked for twice", None, None, "link.c") + RESET] + reset
+    trend = [m + TREND for m in TREND_MUTANTS if not args.names or m[0] in args.names]
+    if trend:
+        todo += [("the code as it is, with the multimeter's graph", None, None, "link.c") + TREND] + trend
     stock = args.stock.resolve()
     counts = {}
     with tempfile.TemporaryDirectory() as tmp:

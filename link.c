@@ -267,9 +267,9 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
  *   LINK_BOXES: SAVE, which does nothing in the multimeter, empties its MAX, MEAN and MIN
  *     boxes the way stock's own keys do when the function changes; so does a KEY request
  *     for no key with KEY_BOXES in its fourth byte. */
-#if defined(LINK_CAL_TWICE) || defined(LINK_BOXES)
+#if defined(LINK_CAL_TWICE) || defined(LINK_BOXES) || defined(LINK_TREND)
 #ifndef LINK_KEYS
-#error "LINK_CAL_TWICE and LINK_BOXES stand in the hook of the key orders: build with LINK_KEYS"
+#error "LINK_CAL_TWICE, LINK_BOXES and LINK_TREND stand in the hook of the key orders: build with LINK_KEYS"
 #endif
 #define LINK_GATE
 #endif
@@ -363,7 +363,50 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #else
 #define LINK_FEATURE3_RESET  0u
 #endif
-#define LINK_FEATURES3       (LINK_FEATURE3_WATCH | LINK_FEATURE3_GEN_OFF | LINK_FEATURE3_RESET)
+/* And one on the multimeter's screen, on request; an image without it is byte for byte the
+ * one it was.
+ *   LINK_TREND: the last readings as a graph where stock draws its MAX, MEAN and MIN boxes.
+ *     Up, which does nothing in stock's multimeter, puts the graph there, and again makes it
+ *     slower (its 112 readings span 1, 5 or 15 minutes); down brings the boxes back. The readings are kept whichever is shown, as the counts on the screen
+ *     (the number without its point), and start over when the function, the unit, the
+ *     decimals or PRM's reference change: those are other counts. */
+#ifdef LINK_TREND
+#define LINK_FEATURE3_TREND  0x08u                         /* ... bit 3                            */
+#define TREND_SAMPLES        112u                          /* two columns of the screen each      */
+#define TREND_BYTES          (16u + 2u * TREND_SAMPLES)
+#define TREND_MAGIC          0x5254u                       /* "TR"                                */
+#define TREND_SPEEDS         3u                            /* the graph spans 1, 5 or 15 minutes  */
+#define TREND_NONE           0x8000                        /* not a count: nothing to keep        */
+#define TREND_LEAST_SPAN     8                             /* counts from the bottom to the top, at least */
+#define METER_MEASURING      (*(volatile uint8_t *)0x20001026u)   /* state[0xF2E]: the function  */
+#define METER_UNIT           (*(volatile uint8_t *)0x20001030u)   /* state[0xF38]: the unit code */
+#define METER_HOLD           (*(volatile uint8_t *)0x20001034u)   /* state[0xF3C]: 1 with HOLD   */
+#define METER_REFERENCE      (*(volatile uint8_t *)0x20001035u)   /* state[0xF3D]: 1 after PRM   */
+typedef struct {
+    uint16_t x, y, w, h;
+    uint16_t *pixels;
+} band_t;
+#define BAND                 ((const volatile band_t *)0x20008350u)   /* what the screen is painting */
+typedef void (*boxes_fn)(void);
+#define stock_boxes          ((boxes_fn)0x0801CAB1u)       /* the three boxes, as stock draws them */
+#define FONT_16              ((const void *)0x200010E4u)   /* the 16 px font's descriptor         */
+#define TREND_X              10u                           /* the boxes' place: stock fills       */
+#define TREND_Y              184u                          /* (10, 184, 300, 52) for them         */
+#define TREND_W              300u
+#define TREND_H              52u
+#define PLOT_X               14u                           /* the first reading's two columns     */
+#define PLOT_TOP             190u                          /* the highest reading's row           */
+#define PLOT_ROWS            42u                           /* ... and the lowest, 41 rows under   */
+#define LABEL_X              242u                          /* the column of the numbers           */
+#define LABEL_W              64u
+#define TREND_FRAME          0x6BB0u                       /* the grey of stock's MAX, MEAN, MIN  */
+#define TREND_LINE           0x055Fu                       /* the blue of a row under the cursor  */
+#define TREND_TEXT           0xFFFFu
+#else
+#define LINK_FEATURE3_TREND  0u
+#define TREND_BYTES          0u
+#endif
+#define LINK_FEATURES3       (LINK_FEATURE3_WATCH | LINK_FEATURE3_GEN_OFF | LINK_FEATURE3_RESET | LINK_FEATURE3_TREND)
 #define KEY_POWER            1u
 #define KEY_COUNTS           24u                           /* codes 1 to 22 are stock's keys       */
 #define KEY_LOCK             0x4Cu                         /* rq[3] of a KEY request for no key    */
@@ -600,6 +643,17 @@ typedef struct {
     volatile uint32_t lock_tick;    /* xTickCount at the host's last request for it             */
     uint8_t  n_seen[KEY_COUNTS];    /* keys the scan found on the keyboard, by code, up to 255  */
 #endif
+#ifdef LINK_TREND
+    uint16_t trend_magic;           /* TREND_MAGIC once the fields below have been set up       */
+    volatile uint8_t trend_on;      /* 1 while the graph stands where the boxes are             */
+    volatile uint8_t trend_speed;   /* 0, 1, 2: the graph spans 1, 5, 15 minutes                */
+    uint32_t trend_kind;            /* function, unit, decimals and reference of what is kept   */
+    uint8_t  trend_n;               /* readings kept, up to TREND_SAMPLES                       */
+    uint8_t  trend_spare;
+    uint16_t trend_paints;          /* paints of the boxes' place, modulo 65536                 */
+    uint32_t trend_due;             /* xTickCount from which the next reading is kept           */
+    int16_t  trend[TREND_SAMPLES];  /* the readings, oldest first, as the counts on the screen  */
+#endif
 } link_state_t;
 
 _Static_assert(sizeof(link_state_t) % 4u == 0u, "state is cleared word by word");
@@ -616,12 +670,18 @@ _Static_assert(__builtin_offsetof(link_state_t, key_code) == 0xA52u && __builtin
 #ifdef LINK_GATE
                && __builtin_offsetof(link_state_t, cal_tick) == 0xA74u && __builtin_offsetof(link_state_t, cal_mode) == 0xA78u
                && __builtin_offsetof(link_state_t, n_cal_kept) == 0xA79u && __builtin_offsetof(link_state_t, n_cal_let) == 0xA7Au
-               && __builtin_offsetof(link_state_t, n_boxes) == 0xA7Bu && sizeof(link_state_t) == 0xA7Cu + WATCH_BYTES,
+               && __builtin_offsetof(link_state_t, n_boxes) == 0xA7Bu && sizeof(link_state_t) == 0xA7Cu + WATCH_BYTES + TREND_BYTES,
 #else
                && sizeof(link_state_t) == 0xA74u + WATCH_BYTES,
 #endif
                "test/test_link_emu.py knows where an order's fields are");
 _Static_assert(LINK_RAM + sizeof(link_state_t) <= LINK_RAM_LIMIT, "state must end below the IAP RAM magic");
+
+#ifdef LINK_TREND
+_Static_assert(__builtin_offsetof(link_state_t, trend_magic) == 0xA7Cu + WATCH_BYTES
+               && __builtin_offsetof(link_state_t, trend) == 0xA7Cu + WATCH_BYTES + 16u,
+               "fnlink.py and the tests know where the graph's readings are");
+#endif
 
 #define S ((link_state_t *)LINK_RAM)
 
@@ -1214,6 +1274,23 @@ static void boxes_empty(void) {
 }
 #endif
 
+#ifdef LINK_TREND
+/* The graph's fields have a mark of their own, as the keyboard's counts have: the state can be
+ * one that an image without them left in the RAM. */
+static void trend_setup(void) {
+    if (S->trend_magic != TREND_MAGIC) {
+        S->trend_on = 0u;
+        S->trend_speed = 0u;
+        S->trend_kind = 0u;
+        S->trend_n = 0u;
+        S->trend_spare = 0u;
+        S->trend_paints = 0u;
+        S->trend_due = 0u;
+        S->trend_magic = TREND_MAGIC;
+    }
+}
+#endif
+
 #ifdef LINK_GATE
 
 /* Called from link_stub_key after link_key_scan(), with what that returned: what stock's
@@ -1278,6 +1355,21 @@ uint32_t link_key_gate(uint32_t code) {
     if (code == KEY_SAVE && SYSTEM_MODE == MODE_METER) {
         boxes_empty();                              /* and the key goes on: stock's handler does
                                                        nothing with it there                    */
+    }
+#endif
+#ifdef LINK_TREND
+    if ((code == KEY_UP || code == KEY_DOWN) && SYSTEM_MODE == MODE_METER && S->magic == LINK_MAGIC) {
+        trend_setup();                              /* and the key goes on too: stock's handlers
+                                                       of the two do nothing in the multimeter  */
+        if (code == KEY_DOWN) {
+            S->trend_on = 0u;
+        } else if (S->trend_on == 0u) {
+            S->trend_on = 1u;
+        } else {
+            S->trend_speed = (uint8_t)(S->trend_speed + 1u < TREND_SPEEDS ? S->trend_speed + 1u : 0u);
+            S->trend_n = 0u;                        /* readings at another pace: a graph of both
+                                                       would have two scales of time            */
+        }
     }
 #endif
     return code;
@@ -1412,7 +1504,7 @@ static void handle_request(uint32_t rx_len) {
 #endif
         n = 44u;
 #if LINK_FEATURES3 != 0u
-        rs[52] = LINK_FEATURES3;                    /* the keys counted and locked, the generator off at power-on */
+        rs[52] = LINK_FEATURES3;                    /* the keys counted and locked, the generator off at power-on... */
         rs[54] = (uint8_t)FLASH_SIZE_KB;            /* the flash, in KB, as the MCU's register has it */
         rs[55] = (uint8_t)(FLASH_SIZE_KB >> 8);
         n = 48u;
@@ -1658,7 +1750,7 @@ uint32_t link_wave_icon(void) {
 
 /* ---- what two of stock's screens print (optional) ------------------------------------------ */
 
-#ifdef LINK_GEN_SHOWN
+#if defined(LINK_GEN_SHOWN) || defined(LINK_TREND)
 static char *put_number(char *p, uint32_t value, uint32_t least_digits) {
     char reversed[10];
     uint32_t n = 0u;
@@ -1674,7 +1766,9 @@ static char *put_number(char *p, uint32_t value, uint32_t least_digits) {
     }
     return p;
 }
+#endif
 
+#ifdef LINK_GEN_SHOWN
 /* The frequency the timer plays, in millihertz, or 0 where stock's text is to stay whatever
  * it is. Apart, and never inlined, so that the frame with the clocks is gone before stock's
  * sprintf is entered: the row then never has more on the stack than stock had there. */
@@ -1775,6 +1869,201 @@ uint32_t link_meter_hz_draw(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
         text = unknown;
     }
     return stock_text(x, y, w, h, text, font, colour, align);
+}
+#endif
+
+#ifdef LINK_TREND
+/* The reading on screen as the counts it shows: the float times ten to the decimals, rounded.
+ * In integers, as everything here: m * 2^(e - 150) with m of 24 bits, times ten to the
+ * decimals. Up to two decimals the product fits 32 bits. With three or four it is taken in
+ * two halves of the mantissa, 12 bits each, which costs 12 bits of the way down: a reading
+ * that has not that many to go is over 32767 counts anyway. Either way one bit is left for
+ * the rounding. TREND_NONE for what is no number, and for more than 32767 counts, which
+ * stock's screen does not show. */
+static const uint16_t ten_to[5] = { 1u, 10u, 100u, 1000u, 10000u };
+
+static int32_t trend_counts(uint32_t bits, uint32_t decimals) {
+    uint32_t exponent = (bits >> 23) & 0xFFu;
+    uint32_t mantissa = (bits & 0x7FFFFFu) | 0x800000u;
+    uint32_t down, q;
+
+    if (exponent == 0u) {
+        return 0;
+    }
+    if (exponent >= 150u) {                         /* 2^23 and over, the infinities and the NaNs */
+        return TREND_NONE;
+    }
+    down = 149u - exponent;                         /* the way down, less the bit of the rounding */
+    if (decimals <= 2u) {
+        q = mantissa * ten_to[decimals];
+    } else {
+        if (down < 12u) {
+            return TREND_NONE;
+        }
+        down = down - 12u;
+        q = (mantissa >> 12) * ten_to[decimals] + (((mantissa & 0xFFFu) * ten_to[decimals]) >> 12);
+    }
+    if (down > 31u) {
+        return 0;
+    }
+    q = ((q >> down) + 1u) >> 1;
+    if (q > 32767u) {
+        return TREND_NONE;
+    }
+    return (bits >> 31) != 0u ? -(int32_t)q : (int32_t)q;
+}
+
+/* One more paint of the boxes' place: the reading on screen is kept, if it is a number and
+ * its time has come. The times are a tick count that goes on by the pace's period at every
+ * reading kept, not by when the paint came, so that the readings are that period apart on
+ * average however often the screen paints, and 112 of them span the minute, the five or the
+ * fifteen that the graph says. After a time with nothing to keep (another mode, HOLD, no
+ * number on the screen) the count starts from the paint. HOLD's reading is not kept again:
+ * the graph stands still with it. */
+static const uint16_t trend_period[TREND_SPEEDS] = { 536u, 2679u, 8036u };     /* ticks: 60, 300 and 900 s over 112 */
+
+static void trend_sample(void) {
+    uint32_t decimals = METER_SHOWN_DECIMALS;
+    uint32_t kind = METER_MEASURING | ((uint32_t)METER_UNIT << 8) | (decimals << 16) | ((uint32_t)METER_REFERENCE << 24);
+    uint32_t now = X_TICK_COUNT, period, late, n, i;
+    int32_t counts;
+
+    trend_setup();
+    S->trend_paints = (uint16_t)(S->trend_paints + 1u);
+    if (kind != S->trend_kind) {
+        S->trend_kind = kind;
+        S->trend_n = 0u;
+    }
+    if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || decimals > 4u) {
+        return;
+    }
+    counts = trend_counts(METER_SHOWN_VALUE, decimals);
+    if (counts == TREND_NONE) {
+        return;
+    }
+    period = trend_period[S->trend_speed < TREND_SPEEDS ? S->trend_speed : 0u];
+    n = S->trend_n;
+    late = now - S->trend_due;                      /* modulo 2^32: the tick count wraps        */
+    if (n != 0u && late >= 0x80000000u) {
+        return;                                     /* not yet                                  */
+    }
+    S->trend_due = (n == 0u || late >= period) ? now + period : S->trend_due + period;
+    if (n >= TREND_SAMPLES) {
+        for (i = 1u; i < TREND_SAMPLES; ++i) {
+            S->trend[i - 1u] = S->trend[i];
+        }
+        n = TREND_SAMPLES - 1u;
+    }
+    S->trend[n] = (int16_t)counts;
+    S->trend_n = (uint8_t)(n + 1u);
+}
+
+/* Every pixel of a rectangle that falls inside the band the screen is painting. */
+static void band_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t colour) {
+    uint32_t bx = BAND->x, by = BAND->y, bw = BAND->w, bh = BAND->h;
+    uint16_t *pixels = BAND->pixels;
+    uint32_t x1 = x + w, y1 = y + h, row, column;
+
+    if (x < bx) {
+        x = bx;
+    }
+    if (y < by) {
+        y = by;
+    }
+    if (x1 > bx + bw) {
+        x1 = bx + bw;
+    }
+    if (y1 > by + bh) {
+        y1 = by + bh;
+    }
+    for (row = y; row < y1; ++row) {
+        for (column = x; column < x1; ++column) {
+            pixels[(row - by) * bw + (column - bx)] = (uint16_t)colour;
+        }
+    }
+}
+
+/* A count as the screen writes it: the sign, the digits and the point. */
+static void trend_number(uint32_t y, int32_t counts, uint32_t decimals) {
+    char text[12];
+    char *p = text;
+    uint32_t value = (uint32_t)(counts < 0 ? -counts : counts);
+
+    if (counts < 0) {
+        *p++ = '-';
+    }
+    p = put_number(p, value / ten_to[decimals], 1u);
+    if (decimals != 0u) {
+        *p++ = '.';
+        p = put_number(p, value % ten_to[decimals], decimals);
+    }
+    *p = 0;
+    stock_text(LABEL_X, y, LABEL_W, 16u, text, FONT_16, TREND_TEXT, 1u);
+}
+
+static __attribute__((noinline)) void trend_draw(void) {
+    static const char pace[TREND_SPEEDS][6] = { "1min", "5min", "15min" };
+    uint32_t n = S->trend_n, decimals = (S->trend_kind >> 16) & 0xFFu, i, row, before = 0u;
+    int32_t low = 0, high = 0, span;
+
+    if (n > TREND_SAMPLES) {
+        n = TREND_SAMPLES;
+    }
+    for (i = 0u; i < n; ++i) {
+        int32_t v = S->trend[i];
+        if (i == 0u || v < low) {
+            low = v;
+        }
+        if (i == 0u || v > high) {
+            high = v;
+        }
+    }
+    span = high - low;
+    if (span < TREND_LEAST_SPAN) {                  /* a steady reading is a line, not its last digit's noise */
+        low = low - (TREND_LEAST_SPAN - span) / 2;
+        span = TREND_LEAST_SPAN;
+        high = low + span;
+    }
+    band_fill(TREND_X, TREND_Y, TREND_W, TREND_H, 0u);
+    band_fill(TREND_X, TREND_Y + 2u, TREND_W, 1u, TREND_FRAME);
+    band_fill(TREND_X, TREND_Y + TREND_H - 1u, TREND_W, 1u, TREND_FRAME);
+    band_fill(TREND_X, TREND_Y + 2u, 1u, TREND_H - 2u, TREND_FRAME);
+    band_fill(TREND_X + TREND_W - 1u, TREND_Y + 2u, 1u, TREND_H - 2u, TREND_FRAME);
+    for (i = 0u; i < n; ++i) {
+        row = PLOT_TOP + (uint32_t)((high - S->trend[i]) * (int32_t)(PLOT_ROWS - 1u) / span);
+        if (i == 0u) {
+            before = row;
+        }
+        if (row < before) {                         /* joined to the one before, up or down */
+            band_fill(PLOT_X + 2u * i, row, 2u, before - row + 1u, TREND_LINE);
+        } else {
+            band_fill(PLOT_X + 2u * i, before, 2u, row - before + 1u, TREND_LINE);
+        }
+        before = row;
+    }
+    if (decimals <= 4u && n != 0u) {
+        trend_number(TREND_Y + 5u, high, decimals);
+        trend_number(TREND_Y + TREND_H - 19u, low, decimals);
+    }
+    stock_text(LABEL_X, TREND_Y + 19u, LABEL_W, 16u, pace[S->trend_speed < TREND_SPEEDS ? S->trend_speed : 0u],
+               FONT_16, TREND_FRAME, 1u);
+}
+
+/* Called in place of stock's routine of the three boxes (0x08010F0A, its one call), which
+ * the display task runs with the band cleared. Stock's routine does the painting unless the
+ * graph is on. */
+__attribute__((section(".text.screens")))    /* called from stock only: kept by cave.ld */
+void link_meter_boxes(void);
+
+void link_meter_boxes(void) {
+    if (S->magic == LINK_MAGIC) {
+        trend_sample();
+        if (S->trend_on != 0u) {
+            trend_draw();
+            return;
+        }
+    }
+    stock_boxes();
 }
 #endif
 
