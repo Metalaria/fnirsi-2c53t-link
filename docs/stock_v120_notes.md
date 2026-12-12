@@ -143,6 +143,26 @@ with the page and the RAM marked; 2026-12-11). The routine reads the whole page 
 1536 are the page's own as read. That is why `0x200`-`0x7FF` stays `0xFF` on the unit
 while the routine programs the whole page every time.
 
+### The multimeter's three boxes (code and emulation)
+
+One routine draws them, `0x0801CAB0`, and the display task calls it in one place,
+`0x08010F0A`, in a function of its own (`0x08010E70`) that does nothing unless the mode is
+1: it sets the band to (10, 184, 300, 52), takes a buffer of that many pixels from the heap
+(`0x0803ACFC`; with none it leaves), clears it, calls the routine and does not use what it
+returns (`0x08010F0E` follows). So the place is painted whole, as one band, at each call. The routine first calls `0x0801FFCC` with (10, 184, 300, 52), a
+pointer into the image (`0x0804DE88`) and `0xFFFF`: the frame of the three boxes. Then, for
+each box: its label from the table at `0x0804C3D8` (Chinese or MAX, MEAN, MIN) by the text
+routine in a box of 100 x 20, the 20 px font (`0x20001144`) and colour `0x6BB0`; and, if
+the box's float is finite and its decimals are 0 to 4, its value: `0x08045D70` makes the
+float a double, `0x080073B4` formats it into `0x20008360` with one of `%.0f%s` to `%.4f%s`
+(table at `0x0804C3F0`, by the decimals) and the unit's text (table at `0x0804C404`, by
+the box's unit code), and the text routine draws that under the label in white. Painted in
+emulation over a whole-screen band with RAM of the unit, the frame, the three labels and the
+three values come out in those places. With that RAM the routine goes 492 bytes under its
+caller's stack pointer.
+
+`--meter-trend` puts the image's own routine at that one call (README).
+
 ### Factory Reset (code and emulation; not done on the unit)
 
 In Settings (mode 4) the seventh setting is Factory Reset. Stock's handler of the blue

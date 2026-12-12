@@ -282,7 +282,7 @@ def main() -> int:
     manifest = json.loads(args.image.with_suffix(".json").read_text(encoding="utf-8"))
     # --key-watch and --generator-off-at-start: INFO's byte 52, and with either the flash size register after it
     FEATURES3 = ((1 if manifest.get("key_watch") else 0) | (2 if manifest.get("generator_off_at_start") else 0)
-                 | (4 if manifest.get("reset_twice") else 0))
+                 | (4 if manifest.get("reset_twice") else 0) | (8 if manifest.get("meter_trend") else 0))
     INFO_LEN = 48 if FEATURES3 else 44
     sym = {k: int(v, 16) for k, v in manifest["symbols"].items()}
     vid, pid = (int(x, 16) for x in manifest["usb_vid_pid"].split(":"))
@@ -2458,8 +2458,9 @@ def main() -> int:
         key_panels = bool(manifest.get("key_panels"))
         key_menu = bool(manifest.get("key_menu"))
         key_watch = bool(manifest.get("key_watch"))
-        KEY_LEN = 46 if key_watch else 20 if cal_twice or boxes_reset else 16
-        WATCH_AT = LINK_RAM + (0xA7C if cal_twice or boxes_reset else 0xA74)   # the fields of --key-watch, after the gate's
+        gated = cal_twice or boxes_reset or bool(manifest.get("meter_trend"))   # the three that stand in the gate: its fields
+        KEY_LEN = 46 if key_watch else 20 if gated else 16
+        WATCH_AT = LINK_RAM + (0xA7C if gated else 0xA74)                    # the fields of --key-watch, after the gate's
         LISTS = (4 if key_panels else 0) | (8 if key_menu else 0)            # INFO's bits for the second list and the third
         WINDOW = 1000 * manifest.get("calibration_window_s", 3)
         check("gate: INFO's byte 47 says which of the two the image was built with, the second list of keys, the third and a window "
@@ -2677,6 +2678,368 @@ def main() -> int:
                   "and not when the presses are further apart than the window",
                   once == ([(1, 1), (1, 0), (1, 0), (1, 1), (0, 1), (1, 1), (1, 0), (1, 0)], [])
                   and late == ([(1, 1), (1, 0), (1, 0), "wait", (1, 0), "wait", (1, 0)], []), "%s %s" % (once, late))
+
+        # ---- --meter-trend: the multimeter's last readings as a graph where its three boxes are
+        import math
+        from fractions import Fraction
+        meter_trend = bool(manifest.get("meter_trend"))
+        TREND_AT = LINK_RAM + 0xA7C + (0x20 if key_watch else 0)
+        T_ON, T_SPEED, T_KIND, T_N, T_PAINTS, T_DUE, T_READINGS, T_SAMPLES = (TREND_AT + 2, TREND_AT + 3, TREND_AT + 4, TREND_AT + 8,
+                                                                              TREND_AT + 10, TREND_AT + 12, TREND_AT + 16, 112)
+        T_PERIODS = (536, 2679, 8036)                # ticks between two readings: 112 of them are 1, 5 and 15 minutes
+        FRAME_BUFFER, BAND_AT, BOXES, BOXES_CALL, AFTER_BOXES = 0x60000000, 0x20008350, 0x0801CAB0, 0x08010F0A, 0x08010F0E
+        SPRINTF, TEXT, PICTURE = 0x080073B4, 0x0800F154, 0x08039F6C
+        LINE, FRAME = 0x055F, 0x6BB0
+        check("trend, stock: the display task's one call of the routine of the three boxes is at 0x08010F0A, and the image %s"
+              % ("has its own there" if meter_trend else "leaves it"),
+              stock[BOXES_CALL - 0x08007000:BOXES_CALL - 0x08007000 + 4] == bytes.fromhex("0bf0d1fd")
+              and (image[BOXES_CALL - 0x08007000:BOXES_CALL - 0x08007000 + 4] != bytes.fromhex("0bf0d1fd")) == meter_trend
+              and stock.count(bytes.fromhex("2de9f04f85b0"), BOXES - 0x08007000, BOXES - 0x08007000 + 6) == 1)
+
+        class MeterScreen:
+            """What the display task does at the boxes' place, on an image: the call at 0x08010F0A run for real,
+            into a band given in a buffer with marked memory on both sides. Stock's pictures are not here, and
+            neither is its sprintf, which this RAM has no C library set up for: both are stubbed, the same for
+            every image. Calls of stock's routine of the boxes and of its text routine are recorded."""
+
+            def __init__(self, img, band=(0, 0, 320, 240)):
+                self.h = h = make(img, ram)
+                h.mu.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))
+                h.mu.mem_map(FRAME_BUFFER, 0x60000)
+                self.band, self.at = band, FRAME_BUFFER + 0x10000
+                self.boxes, self.texts = [], []
+                h.stub(PICTURE, lambda emu: 0)
+                h.stub(SPRINTF, self._sprintf)
+                h.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: self.boxes.append(1), begin=BOXES, end=BOXES)
+                h.mu.hook_add(usbemu.UC_HOOK_CODE, self._text, begin=TEXT, end=TEXT)
+                h.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: mu.reg_write(A.UC_ARM_REG_PC, usbemu.RET_MAGIC | 1),
+                              begin=AFTER_BOXES, end=AFTER_BOXES)
+                h.tick(3)                                    # the link's state set up
+                h.w8(STATE_BASE + 0xF60, 2)                  # English
+                self.now = 500000                            # the tick count, which the paints here move on
+                self.reading(1.0, 3)
+                if img is image and meter_trend:             # ... and the graph's fields, by a first paint, forgotten
+                    self.paint()
+                    h.mu.mem_write(T_KIND, bytes(12))
+
+            def _sprintf(self, emu):
+                emu.mu.mem_write(emu.mu.reg_read(A.UC_ARM_REG_R0), b"1.234V\0")
+                return 6
+
+            def _text(self, mu, addr, size, _):
+                sp = mu.reg_read(A.UC_ARM_REG_SP)
+                text, font, colour, align = struct.unpack("<4I", mu.mem_read(sp, 16))
+                self.texts.append((bytes(mu.mem_read(text, 16)).split(b"\0")[0].decode("latin1"),
+                                   tuple(mu.reg_read(getattr(A, "UC_ARM_REG_R%d" % i)) for i in range(4)), font, colour, align))
+
+            def reading(self, value, decimals, measuring=1, unit=1, special=0, hold=0, reference=0, bits=None):
+                self.h.mu.mem_write(0x20001028, struct.pack("<I", bits) if bits is not None else struct.pack("<f", value))
+                for at, v in ((0x2000102C, decimals), (0x2000102D, special), (0x20001026, measuring), (0x20001030, unit),
+                              (0x20001034, hold), (0x20001035, reference)):
+                    self.h.w8(at, v)
+
+            def paint(self, value=None, decimals=3, dirty=False, direct=False, after=10000, **more):
+                """One paint of the place, `after` ticks after the one before (more than any pace's period unless
+                said), through the display task's call; or, with `direct`, stock's routine of the boxes itself."""
+                self.now = (self.now + after) & 0xFFFFFFFF
+                self.h.w32(X_TICK_COUNT, self.now)
+                if value is not None or more:
+                    self.reading(value if value is not None else 1.0, decimals, **more)
+                x, y, w, h = self.band
+                self.h.mu.mem_write(FRAME_BUFFER, b"\xA5" * 0x60000)
+                # the band cleared, as the task has it; or not, to see what the image clears itself
+                self.h.mu.mem_write(self.at, (b"\x34\x12" if dirty else b"\0\0") * (w * h))
+                self.h.mu.mem_write(BAND_AT, struct.pack("<HHHHI", x, y, w, h, self.at))
+                self.boxes, self.texts = [], []
+                self.h.call(BOXES if direct else BOXES_CALL, limit=30_000_000)
+                return self
+
+            def pixels(self):
+                x, y, w, h = self.band
+                return struct.unpack("<%dH" % (w * h), self.h.mu.mem_read(self.at, 2 * w * h))
+
+            def outside(self):
+                """True if the memory around the band's buffer is as it was marked."""
+                x, y, w, h = self.band
+                return (bytes(self.h.mu.mem_read(FRAME_BUFFER, 0x10000)) == b"\xA5" * 0x10000
+                        and bytes(self.h.mu.mem_read(self.at + 2 * w * h, 0x50000 - 2 * w * h)) == b"\xA5" * (0x50000 - 2 * w * h))
+
+            def kept(self):
+                n = self.h.r8(T_N)
+                return list(struct.unpack("<%dh" % n, self.h.mu.mem_read(T_READINGS, 2 * n)))
+
+        if not meter_trend:
+            ms = MeterScreen(image).paint(2.238)
+            check("trend: an image without --meter-trend calls stock's routine of the boxes there, once a paint",
+                  len(ms.boxes) == 1 and ms.outside())
+        else:
+            def counts_of(value, decimals):
+                """The reading's counts as the screen has them: the float times ten to the decimals, halves up."""
+                exact = Fraction(struct.unpack("<f", struct.pack("<f", value))[0]) * 10 ** decimals
+                return (-1 if exact < 0 else 1) * int(abs(exact) + Fraction(1, 2))
+
+            by_stock, by_image = MeterScreen(stock).paint(2.238), MeterScreen(image).paint(2.238)
+            itself = MeterScreen(image).paint(2.238, direct=True)
+            check("trend, off: the image paints the boxes' place with one call of stock's routine, pixel for pixel what that "
+                  "routine paints called by itself%s, and keeps the reading"
+                  % ("" if manifest.get("texts") else ", which is what stock's image paints"),
+                  by_image.pixels() == itself.pixels() and (bool(manifest.get("texts")) or by_image.pixels() == by_stock.pixels())
+                  and len(by_image.boxes) == 1 and len(by_stock.boxes) == 1 and len(itself.boxes) == 1
+                  and any(by_stock.pixels()) and by_image.kept() == [2238] and itself.kept() == [] and by_image.outside()
+                  and by_image.h.r8(T_ON) == 0, str(by_image.kept()))
+
+            rng = random.Random(53)
+            cases = [(0.0, 3), (-0.0, 3), (1e-30, 4), (2.238, 3), (-2.238, 3), (19.999, 3), (-19.999, 3), (3.2767, 4), (-3.2767, 4),
+                     (32767.0, 0), (0.00005, 4), (0.00004999, 4), (1.2345, 0), (0.5, 0), (1.5, 0), (2.5, 0), (-0.5, 0),
+                     (32768.0, 0), (-32768.0, 0), (3.2768, 4), (32.7675, 3), (32767.4, 0), (32767.5, 0),   # the last count kept, and the first not
+                     (8388607.0, 0), (8388608.0, 0), (1e7, 0), (16777215.0, 0), (16777216.0, 0), (-8388608.0, 1), (4e9, 2), (1e30, 4)]
+            cases += [(rng.choice((-1, 1)) * rng.uniform(0, 3.3) * 10 ** rng.randint(-4, 4), d) for d in range(5) for _ in range(60)]
+            ms, wrong = MeterScreen(image), []
+            for value, decimals in cases:
+                ms.h.w8(T_N, 0)
+                ms.paint(value, decimals)
+                want = counts_of(value, decimals)
+                got = ms.kept()
+                if got != ([want] if abs(want) <= 32767 else []):
+                    wrong.append((value, decimals, want, got))
+            check("trend: the reading is kept as the counts on the screen, the float times ten to the decimals rounded, in "
+                  "integers: %d readings of 0 to 4 decimals, both signs, halves, zero; one of over 32767 counts is not kept"
+                  % len(cases), not wrong and sum(1 for v, d in cases if abs(counts_of(v, d)) > 32767) > 20
+                  and {counts_of(32767.4, 0), counts_of(32767.5, 0), counts_of(3.2768, 4)} == {32767, 32768}, str(wrong[:4]))
+
+            ms = MeterScreen(image)
+            ms.h.w8(T_N, 0)
+            skipped = []
+            for name, more in (("a NaN", dict(bits=0x7FC00000)), ("an infinity", dict(bits=0x7F800000)), ("minus infinity", dict(bits=0xFF800000)),
+                               ("2^11 and over", dict(bits=0x45000000)), ("a text on the screen", dict(special=1)),
+                               ("an overload", dict(special=2)), ("HOLD", dict(hold=1)), ("five decimals", dict(decimals=5)),
+                               ("five decimals of zero", dict(decimals=5, bits=0)), ("six", dict(decimals=6, bits=0)),
+                               ("255", dict(decimals=255, bits=0))):
+                ms.h.w8(T_N, 0)
+                ms.paint(1.5, **dict(dict(decimals=3), **more))
+                skipped.append((name, ms.kept()))
+            paints0 = struct.unpack("<H", ms.h.mu.mem_read(T_PAINTS, 2))[0]
+            ms.paint(1.5)
+            check("trend: nothing is kept of what is no number on the screen, of a reading under HOLD, or of one with decimals "
+                  "the screen does not have; every paint is counted",
+                  all(got == [] for _, got in skipped) and ms.kept() == [1500]
+                  and struct.unpack("<H", ms.h.mu.mem_read(T_PAINTS, 2))[0] == paints0 + 1, str(skipped))
+
+            ms, restarts = MeterScreen(image), {}
+            for name, more in (("the function", dict(measuring=2)), ("the unit", dict(unit=0)), ("the decimals", dict(decimals=2)),
+                               ("PRM's reference", dict(reference=1))):
+                for value in (1.0, 1.1, 1.2):
+                    ms.paint(value, 3)
+                before = ms.kept()
+                ms.paint(1.3, **dict(dict(decimals=3), **more))
+                restarts[name] = (before[-3:], ms.kept())
+            check("trend: the readings start over when the function, the unit, the decimals or PRM's reference change",
+                  all(before == [1000, 1100, 1200] and len(after) == 1 for before, after in restarts.values()), str(restarts))
+
+            ms = MeterScreen(image)
+            for k in range(150):
+                ms.paint(k / 1000.0, 3)
+            check("trend: %d readings are kept, the oldest first; with more, the oldest goes" % T_SAMPLES,
+                  ms.kept() == list(range(150 - T_SAMPLES, 150)), str(ms.kept()[:3]))
+
+            def kept_at(times, period):
+                """The paints whose reading is kept, by the rule: the first, and then each first paint at or
+                past a time that goes on by the period; from the paint itself after a period or more with none."""
+                out, due = [], None
+                for k, now in enumerate(times):
+                    if due is not None and now < due:
+                        continue
+                    due = now + period if due is None or now - due >= period else due + period
+                    out.append(k)
+                return out
+
+            paces = {}
+            for speed, step in ((0, 100), (1, 500), (2, 1500)):
+                ms = MeterScreen(image)
+                ms.h.w8(T_SPEED, speed)
+                span = 112 * T_PERIODS[speed]
+                times = list(range(0, span, step))
+                for k in times:
+                    ms.paint((k // step) / 1000.0, 3, after=step)
+                paces[speed] = (ms.kept(), kept_at(times, T_PERIODS[speed])[-T_SAMPLES:], len(times))
+            check("trend, the pace: with a paint every 100, 500 and 1500 ticks, the readings kept in 60, 300 and 900 s are 112 "
+                  "at the three paces, the ones the rule gives: a period apart on average, whenever the paints come",
+                  all(len(kept) == 112 and kept == want for kept, want, _ in paces.values()), str({s: (len(k), k[:5]) for s, (k, w, n) in paces.items()}))
+            ms, times, at_now = MeterScreen(image), [], 0
+            for k, after in enumerate([100] * 12 + [20000, 100, 100, 100, 100, 100, 300, 536, 536, 10, 10, 1000, 5]):
+                at_now += after
+                times.append(at_now)
+                ms.paint(k / 1000.0, 3, after=after)
+            gaps = (ms.kept(), kept_at(times, 536))
+            ms = MeterScreen(image)
+            ms.now = 0xFFFFF000 - 100
+            for k in range(120):
+                ms.paint(k / 1000.0, 3, after=100)
+            wrapped = (ms.kept(), kept_at(list(range(0, 12000, 100)), 536), ms.now < 0x10000)
+            check("trend, the pace: after a time with no paint the next reading is kept and the times start from it; and the "
+                  "rule holds across the wrap of the tick count",
+                  gaps[0] == gaps[1] and 12 in gaps[0] and wrapped[0] == wrapped[1] and wrapped[2] and len(wrapped[0]) > 20,
+                  "%s %s" % (gaps, wrapped[0][:6]))
+
+            # the graph on the screen
+            ms = MeterScreen(image)
+            ms.h.w8(T_ON, 1)
+            ramp = [2.238 + 0.001 * k for k in range(30)]
+            for value in ramp:
+                ms.paint(value, 3)
+            px = ms.pixels()
+            at = lambda x, y: px[y * 320 + x]
+            rows = [190 + (2267 - (2238 + k)) * 41 // 29 for k in range(30)]
+            check("trend, on: stock's routine of the boxes is not called; each reading is two columns of the line's colour at "
+                  "its row, the highest at row 190 and the lowest at 231, joined to the one before; nothing is written "
+                  "outside the band",
+                  ms.boxes == [] and ms.outside() and rows[0] == 231 and rows[-1] == 190
+                  and all(at(14 + 2 * k, rows[k]) == LINE and at(15 + 2 * k, rows[k]) == LINE for k in range(30))
+                  and all(at(14 + 2 * k, r) == LINE for k in range(1, 30) for r in range(rows[k], rows[k - 1] + 1))
+                  and at(14 + 60, 231) == 0 and at(14, 189) == 0,
+                  str([(k, hex(at(14 + 2 * k, rows[k]))) for k in range(30) if at(14 + 2 * k, rows[k]) != LINE][:4]))
+            down = MeterScreen(image)
+            down.h.w8(T_ON, 1)
+            for k in range(30):
+                down.paint(2.267 - 0.001 * k, 3)
+            dpx = down.pixels()
+            check("trend, on: falling readings are joined too, each to the one before",
+                  all(dpx[r * 320 + 14 + 2 * k] == LINE for k in range(1, 30) for r in range(rows[29 - k + 1], rows[29 - k] + 1))
+                  and dpx[190 * 320 + 14] == LINE and dpx[231 * 320 + 14 + 58] == LINE and dpx[190 * 320 + 14 + 58] == 0)
+            soiled = MeterScreen(image)
+            soiled.h.w8(T_ON, 1)
+            spx = soiled.paint(1.0, 3, dirty=True).pixels()
+            check("trend, on: the image clears the place itself, (10, 184) to (309, 235), and nothing round it",
+                  all(spx[y * 320 + x] == 0 for x, y in ((10, 184), (309, 184), (100, 200), (200, 233), (240, 190)))
+                  and all(spx[y * 320 + x] == 0x1234 for x, y in ((9, 184), (310, 235), (100, 183), (100, 236), (0, 0), (319, 239))))
+            check("trend, on: a frame of the grey of stock's labels round the boxes' place, the highest and the lowest reading "
+                  "written as the screen writes them, in the 16 px font, and the pace between them",
+                  all(at(x, 186) == FRAME and at(x, 235) == FRAME for x in (10, 100, 309))
+                  and all(at(x, y) == FRAME for x in (10, 309) for y in (187, 210, 234))
+                  and at(9, 200) == 0 and at(310, 200) == 0 and at(100, 185) == 0
+                  and ms.texts == [("2.267", (242, 189, 64, 16), 0x200010E4, 0xFFFF, 1), ("2.238", (242, 217, 64, 16), 0x200010E4, 0xFFFF, 1),
+                                   ("1min", (242, 203, 64, 16), 0x200010E4, FRAME, 1)], str(ms.texts))
+
+            numbers = {}
+            for name, values, decimals, speed in (("negative, no decimals", (-215.0, -214.0, -230.0), 0, 2), ("four decimals", (0.0012, 1.9999), 4, 1),
+                                                  ("across zero", (-0.05, 0.05), 2, 0)):
+                ms = MeterScreen(image)
+                ms.h.w8(T_ON, 1)
+                ms.h.w8(T_SPEED, speed)
+                for value in values:
+                    ms.paint(value, decimals)
+                numbers[name] = [text for text, *_ in ms.texts]
+            check("trend, on: the numbers with a sign, with no decimals and with four, and the three paces",
+                  numbers == {"negative, no decimals": ["-214", "-230", "15min"], "four decimals": ["1.9999", "0.0012", "5min"],
+                              "across zero": ["0.05", "-0.05", "1min"]}, str(numbers))
+
+            ms = MeterScreen(image)
+            ms.h.w8(T_ON, 1)
+            for _ in range(20):
+                ms.paint(1.5, 3)
+            px = ms.pixels()
+            flat = {y for y in range(187, 235) for x in range(14, 54) if px[y * 320 + x] == LINE}
+            check("trend, on: a steady reading is one line across the middle, the scale 8 counts from bottom to top; with no "
+                  "reading kept there is the frame and the pace, and no number",
+                  flat == {210} and [text for text, *_ in ms.texts] == ["1.504", "1.496", "1min"]
+                  and (lambda m: (m.h.w8(T_ON, 1), m.paint(1.0, 3, special=1), [text for text, *_ in m.texts])[2])(MeterScreen(image)) == ["1min"],
+                  "%s %s" % (sorted(flat), [text for text, *_ in ms.texts]))
+
+            whole = MeterScreen(image)
+            whole.h.w8(T_ON, 1)
+            part = MeterScreen(image, band=(100, 200, 60, 20))
+            part.h.w8(T_ON, 1)
+            for k in range(80):
+                value = 1.0 + 0.3 * math.sin(k / 5.0)
+                whole.paint(value, 3)
+                part.paint(value, 3)
+            full, piece = whole.pixels(), part.pixels()
+            check("trend, on: painted into a band that is a part of the place, 60 by 20 inside it, the band has what the whole "
+                  "screen has there and nothing is written outside its buffer",
+                  part.outside() and any(p == LINE for p in piece)
+                  and all(piece[(y - 200) * 60 + (x - 100)] == full[y * 320 + x] for y in range(200, 220) for x in range(100, 160)))
+            edge = MeterScreen(image, band=(0, 0, 320, 187))
+            edge.h.w8(T_ON, 1)
+            edge.paint(1.0, 3)
+            away = MeterScreen(image, band=(0, 0, 320, 100))
+            away.h.w8(T_ON, 1)
+            away.paint(1.0, 3)
+            check("trend, on: a band that ends at the frame's first row has that row and nothing under it; one that does not "
+                  "reach the place has nothing; neither writes outside",
+                  edge.outside() and away.outside() and edge.pixels()[186 * 320 + 100] == FRAME
+                  and not any(away.pixels()) and not any(edge.pixels()[:184 * 320]))
+
+            # the keys
+            def trend_now(e):
+                return e.r8(T_ON), e.r8(T_SPEED), e.r8(T_N)
+
+            kb = Keyboard(image, 1)
+            tap(kb, DOWN_KEY)                            # the fields set up
+            kb.e.w8(T_N, 9)
+            steps = []
+            for index in (UP_KEY, UP_KEY, UP_KEY, UP_KEY, DOWN_KEY, DOWN_KEY, UP_KEY):
+                sent = tap(kb, index)
+                steps.append((sent, trend_now(kb.e)))
+                if steps[-1][1][2] == 0:
+                    kb.e.w8(T_N, 9)
+            check("trend, the keys in the multimeter: up puts the graph on with the readings kept; up again goes to the next "
+                  "pace, 1, 4, 16 and round, and starts the readings over; down takes it off and keeps the pace; each key "
+                  "goes on to stock",
+                  steps == [([11], (1, 0, 9)), ([11], (1, 1, 0)), ([11], (1, 2, 0)), ([11], (1, 0, 0)), ([12], (0, 0, 9)),
+                            ([12], (0, 0, 9)), ([11], (1, 0, 9))], str(steps))
+            others = {}
+            for mode in (0, 2, 3, 4, 9):
+                kb = Keyboard(image, 2)
+                kb.e.w8(SYSTEM_MODE, mode)
+                others[mode] = (tap(kb, UP_KEY), tap(kb, UP_KEY), trend_now(kb.e), tap(kb, DOWN_KEY))
+            kb = Keyboard(image, 1)
+            rest = [(tap(kb, index), trend_now(kb.e)) for index in (9, 12, 13, 14, 4)]     # MENU, left, right, the blue key, SELECT
+            check("trend, the keys: up and down do nothing to the graph out of the multimeter, and no other key does in it",
+                  all(v == ([11], [11], (0, 0, 0), [12]) for v in others.values()) and all(now == (0, 0, 0) for _, now in rest),
+                  "%s %s" % (others, rest))
+            h, saved = handlers()
+            h.w8(SYSTEM_MODE, 1)
+            before = bytes(h.mu.mem_read(STATE_BASE, 0x1000))
+            unchanged = []
+            for code in (11, 12):
+                handled(h, saved, code)
+                unchanged.append(bytes(h.mu.mem_read(STATE_BASE, 0x1000)) == before)
+            check("trend, stock's own handlers of up and down in the multimeter (emulated): neither changes a byte of stock's "
+                  "state", unchanged == [True, True] and saved == [])
+            kb = Keyboard(image)                         # no tick has run: the link's state is not set up
+            kb.e.w8(SYSTEM_MODE, 1)
+            kb.e.mu.mem_write(LINK_RAM, bytes(0xFE0))
+            bare = (tap(kb, UP_KEY), bytes(kb.e.mu.mem_read(TREND_AT, 12)))
+            ms = MeterScreen(image)
+            ms.h.mu.mem_write(LINK_RAM, bytes(0xFE0))
+            ms.paint(1.0, 3)
+            check("trend: with the link's state not set up the key goes and nothing is written, and the paint is stock's",
+                  bare == ([11], bytes(12)) and len(ms.boxes) == 1 and bytes(ms.h.mu.mem_read(TREND_AT, 12)) == bytes(12))
+            ms = MeterScreen(image)
+            ms.h.mu.mem_write(TREND_AT, b"\xEE" * 240)     # as an image without the graph could have left those bytes
+            ms.paint(1.25, 3)
+            check("trend: fields that another image left in the RAM are set up before they are used: the graph off, the first "
+                  "pace, one reading", (ms.h.r8(T_ON), ms.h.r8(T_SPEED), ms.kept(), len(ms.boxes)) == (0, 0, [1250], 1))
+
+            kb = Keyboard(image, 1)
+            ms = MeterScreen(image)
+            ms.h.w8(T_SPEED, 1)
+            for k in range(8):
+                ms.paint(-0.2 + 0.01 * k, 2)
+            kb.e.mu.mem_write(TREND_AT, bytes(ms.h.mu.mem_read(TREND_AT, 240)))
+            kb.e.w8(T_ON, 1)
+            rc_trend, said_trend = io_capture(lambda: fnlink.main(["trend"], transport=EmuTransport(kb.e)))
+            rc_info2, said_info2 = io_capture(lambda: fnlink.main(["info"], transport=EmuTransport(kb.e)))
+            check("trend, fnlink: `trend` reads the graph from the link's RAM: on, the pace, what it is of, the readings; `info` "
+                  "has its line",
+                  rc_trend == 0 and "on the screen; a reading every 2.679 s, 112 of them 5 min; 8 kept of 112" in said_trend
+                  and "DC Voltage, in V with 2 decimals" in said_trend and "from         -0.20 to -0.13; the last -0.13" in said_trend
+                  and "-0.20 -0.19 -0.18 -0.17 -0.16 -0.15 -0.14 -0.13" in said_trend
+                  and rc_info2 == 0 and "up puts a graph of the last readings where the three boxes are" in said_info2,
+                  said_trend[-300:])
+        if not meter_trend:
+            rc_trend, said_trend = io_capture(lambda: fnlink.main(["trend"], transport=EmuTransport(Keyboard(image, 1).e)))
+            check("trend, fnlink: `trend` on an image without the graph is refused", rc_trend != 0, said_trend[-120:])
 
         # ---- --key-watch: the keyboard's keys counted by code, and a host's lock on them
         def watch(kb, flag=0):
@@ -4043,7 +4406,7 @@ def main() -> int:
         k.writes.clear()
         first = kb.order(0)
         no_word = (kb.order(11, word=0), kb.order(11, word=KEY_WORD ^ 1), kb.order(0, word=0))
-        key_len = 46 if manifest.get("key_watch") else 20 if cal_twice or boxes_reset else 16   # four more with either of the two options, 30 with --key-watch
+        key_len = 46 if manifest.get("key_watch") else 20 if cal_twice or boxes_reset or manifest.get("meter_trend") else 16   # four more with either of the two options, 30 with --key-watch
         check("keys: KEY with no order yet answers none, with %d bytes, eight of them the multimeter's looks (none); without the word "
               "\"KEY1\" in the address field it is a bad range and nothing is stored" % key_len,
               first[2] == 0 and first[3] == key_len and first[8:12] == bytes([0, K_NONE, 0, 2]) and struct.unpack_from("<I", first, 12)[0] == 0

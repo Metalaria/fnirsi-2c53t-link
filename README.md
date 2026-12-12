@@ -33,6 +33,7 @@ that can stream what it measures.
 | The keyboard's keys counted by code, and dropped while a host asks for it (`--key-watch`, with `--key-orders`); the MCU's flash size register in `INFO` | on the unit ([2026-12-11](docs/hardware_results_2026-12-11.md)): the counts, through two power-offs; the lock, the power key under it and its end 3 s after a host that was killed; the register, 1024 KB. In emulation only: an ordered key under the lock, the lock with the link off the bus |
 | The generator's output off at every power-on, whatever stock saved (`--generator-off-at-start`) | on the unit ([2026-12-11](docs/hardware_results_2026-12-11.md)): three starts, the byte in RAM at 0 with the page saved at 1; the clips were not measured |
 | Factory Reset's first option asked for twice (`--reset-twice`, with `--calibration-twice`): in stock, in Settings, the blue key on that option writes stock's defaults over the settings in use, saves them and switches the instrument off | not flashed. In emulation, with stock's own handlers run behind the image's scan: the first press does nothing, the same key again within the window resets, any other key in between starts it over |
+| The multimeter's last readings as a graph where its MAX, MEAN and MIN boxes are (`--meter-trend`, with `--key-orders`): up puts it there, up again makes it slower, down brings the boxes back; `fnlink.py trend` reads it | not flashed. In emulation: the place painted through the image's own call, pixel by pixel, with stock's text routine run; the readings against the float they are taken from; the keys through stock's scan |
 | The generator's amplitude set from the host (`fnlink.py amplitude VOLTS`; nothing new in the image, it needs `--key-orders`): the tool orders stock's own keys one by one and reads stock's bytes after each | yes: 3.0, 2.0, 0.1, 1.5 and 3.0 V asked for, 124 keys ordered in six runs, the amplitude stock shows right after each and a second meter on the output within 1.5 mV of what stock's table gives, but for one reading that did not repeat ([results](docs/hardware_results_2026-12-09.md#the-generators-amplitude-set-from-the-host)) |
 | What kind of part a capture of `curve`'s circuit has in it (`fnlink.py component`; no device, nothing in the image): a resistor or a capacitor with its value, a diode or an LED by family, nothing, a short ([`docs/component.md`](docs/component.md)) | at the bench on one unit ([2026-12-11](docs/component.md#at-the-bench-2026-12-11)): three resistors, two capacitors, a 1N4148 both ways round, a red LED, nothing; and on kept captures (seven of silicon junctions, a Darlington, a 105 uF capacitor). No Schottky, zener or LED that is not red behind it yet |
 | A part of three legs from six such captures (`fnlink.py transistor`; no device): its base, NPN or PNP, a Darlington, the collector where it can be told ([`docs/component.md`](docs/component.md#a-part-of-three-legs)) | at the bench on one unit ([2026-12-11](docs/component.md#four-transistors-2026-12-11)): a BC547B, a BC557B, a BC517 and a BC516, each told for what it is with its base; the collector of the two Darlingtons, and not of the two plain ones, whose junctions are 11 and 2 mV apart |
@@ -358,6 +359,53 @@ that the gate goes by, and refuses a stock file that does not have them. The gat
 one pair of counts for the two keys it asks for twice, and `KEY`'s answer says which of
 them waits (Protocol). Not flashed on a unit: emulated, with stock's own handlers run for
 every key the image's scan sends.
+
+**The multimeter's last readings as a graph (`--meter-trend`; optional, needs `--key-orders`).**
+Stock's multimeter has three boxes under the reading, MAX, MEAN and MIN, drawn by one
+routine that its display task calls in one place, and up and down do nothing there. With
+this option up puts a graph of the last readings where the boxes are, up again makes it
+slower, and down brings the boxes back.
+
+- What is kept: the reading the screen has when that place is painted, as the counts it
+  shows (the number without its point: 2.238 with three decimals is 2238), 112 of them, the
+  oldest first, in the link's own RAM; whichever is on the screen, the graph or the boxes.
+  Nothing is kept of a text on the screen (`.OL`, the blank), of a reading under HOLD, or
+  of one over 32767 counts.
+- The pace: one reading every 536, 2679 or 8036 ms, so that the 112 span 1, 5 or 15
+  minutes. The times are counted on stock's tick count and go on by the period at each
+  reading kept, not by when the paint came, so the readings are that far apart on average
+  however often the screen paints, as long as it paints more often than that. After a time
+  with nothing to keep (another mode, HOLD, no number) they start from the next paint: the
+  graph has no gap for it, and its span is then longer than it says.
+- The readings start over when the function, the unit, the decimals or PRM's reference
+  change: counts of 2.238 V and of 22.38 V are not on one scale. So a change of range
+  empties the graph. A change of pace does too.
+- What is drawn, in (10, 184) to (309, 235): a frame, the readings from the left, two
+  columns each, joined, the highest at the top row and the lowest at the bottom one, with
+  no less than 8 counts between the two, so that a steady reading is a line and not its
+  last digit's noise; and at the right the highest and the lowest as numbers, with the
+  pace between them (`1min`, `5min`, `15min`). The numbers have no unit: it is the one beside
+  the reading.
+- How: the display task's call of stock's routine (`0x08010F0A`) goes to the image, which
+  keeps the reading and then calls stock's routine itself, unless the graph is on. The
+  graph is painted into the band the task is painting, clipped to it, and its numbers by
+  stock's own text routine. Everything is in integers; the float on the screen is taken
+  apart by its bits. The keys are seen where the gate of `--calibration-twice` is, and go
+  on to stock, whose handlers of the two do nothing in the multimeter (emulation: not a
+  byte of its state changes). Nothing is saved: a restart leaves the graph as the RAM has
+  it, which on the unit has been through a power-off.
+- The cave: the graph's code is some 1.2 KB, and with every other option the cave no longer
+  fits the 8192 bytes the builder held it to. The limit is 12288 now, and the image with
+  every option is 760716 bytes and ends at `0x080C0B8C`, one flash page past the one the
+  image on the unit ends in. The factory bootloader takes an image up to the end of the
+  flash by its code (`docs/hardware_results_2026-12-10.md`); an image of that length has
+  not been flashed.
+- Measured in emulation with RAM of the unit: the paint with the graph on goes 304 bytes
+  under the call, stock's own routine of the boxes 492.
+
+Not flashed on a unit. How many times a second the display task paints that place is not
+known: `fnlink.py trend --seconds 10` counts it. Under two a second, the first pace would
+keep fewer readings than its minute says.
 What a host has to know. MENU closes a panel that a key put up, from its grid too, and
 goes back one level in one that the list led to (`ms[0x355]`). With the probe's factor at
 X10, stock's volts and the link's are the tip's times ten; `fnlink.py volts` goes by it.
@@ -751,6 +799,10 @@ third needs the second and `--meter-stack`.
 `--key-orders`), and `--generator-off-at-start` the output off at power-on. Either makes
 `INFO` four bytes longer (Protocol). Without them the image is byte for byte the one the
 other options give.
+`--meter-trend` adds the multimeter's graph (above; it needs `--key-orders`), sets bit 3
+of that same byte of `INFO`, and replaces one call of stock. Without it the image is byte
+for byte the one the other options give, and the cave's limit, 8192 bytes before it, is
+12288.
 `--reset-twice` asks twice for Factory Reset's first option (above; it needs
 `--calibration-twice`, whose gate and window it uses), and makes `INFO` those four bytes
 longer too. Without it the image is byte for byte the one the other options give.
@@ -824,6 +876,9 @@ With `--reset-twice`: `*_patch9_keys_calibration_twice_boxes_reset_reset_twice.j
 `--key-orders`, the gate's two and it, and
 `*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_window5_boxes_reset_panels_menu_watch_generator_off_reset_twice.json`
 with every option and `--calibration-window 5`.
+With `--meter-trend`: `*_patch9_keys_trend.json` with `--key-orders` and it, and
+`*_patch9_menu_langmenu_es_english_rows_generator_1hz_screens_keys_meter_stack_calibration_twice_window5_boxes_reset_panels_menu_watch_generator_off_reset_twice_trend.json`
+with every option and `--calibration-window 5`.
 Every one with `--key-orders` is of the code as it is now, in which a restart ends an
 order, the multimeter's looks and, with `--calibration-twice`, the first long press. The
 image on the unit is the one with every option but `--key-menu` as the code was before
@@ -886,6 +941,11 @@ And thirty with `--reset-twice` (the level, the setting or the option not looked
 setting with its high bits, the wrong setting, mode or key, the queue or the key task not
 looked at, another key that does not start it over, the mark; and, since AUTO held goes
 through the same lines in such an image, the calibration's mutants built that way).
+And forty-eight with `--meter-trend` (the keys in another mode, another key, the pace and its times, the
+state not looked at, what is kept that should not be, the rounding, the sign, each of the
+four changes that start the readings over, the oldest reading, each side of the band, the
+place not cleared, the scale, the line not joined, the frame, the numbers, stock's routine
+called with the graph on or not called with it off).
 Eight of the 87 are for a restart: the boot never said young to the scan, said so one
 tick short or one long, at every tick or only in the link's modes, the scan not taking
 what it was told, and the order or the looks left standing.
@@ -983,6 +1043,8 @@ python fnlink.py press prm                       # --key-menu: the panel of the 
                                                  # DC volts and resistance, the reading relative to the one it has, and again, as it was
 python fnlink.py press output                    # --key-panels, in the generator: the output off, and on again
 python fnlink.py press --code 14                 # a key by stock's code, with no help from the tool: to see the image refuse
+python fnlink.py trend                           # --meter-trend: the multimeter's graph as the image keeps it: on or off, its pace,
+                                                 # the readings; `--seconds 10` counts the paints of its place in that time
 python fnlink.py keyboard                        # --key-watch: the keys found on the keyboard since the link's state was set up, by code,
                                                  # how many were dropped under a lock, and whether one stands
 python fnlink.py lock --seconds 30               # --key-watch: the keyboard's keys dropped for that long, all but power; Ctrl-C ends it
@@ -1167,6 +1229,13 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   the keys found on the keyboard, the one of code *n* at byte 30 + *n*, each up to 255.
   A KEY request for no key with `0x4C` in byte 3 starts a lock, or renews it, for 3000
   ticks; with `0x55` it ends it.
+- INFO in an image built with `--meter-trend` is those 48 bytes too, with bit 3 of byte
+  52. The graph has no request of its own: a host reads it with `READ` from the link's
+  RAM, 240 bytes at `0x20037A7C`, or `0x20037A9C` in an image with `--key-watch`: the
+  mark `0x5254`, a byte that is 1 with the graph on the screen, the pace (0, 1, 2), a
+  word with the function, the unit code, the decimals and PRM's reference of what is
+  kept, how many readings, a spare byte, a 16-bit count of the paints, the tick count
+  from which the next reading is kept, and 112 signed 16-bit counts, the oldest first.
 - INFO in an image built with `--reset-twice` is those 48 bytes too, with bit 2 of byte
   52: Factory Reset's first option is asked for twice. In such an image the gate's first
   byte in KEY's answer (byte 24) is `0x80` while that option's first press waits for its
@@ -1238,6 +1307,12 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   in the image on the unit, where the order and the looks end by tick counts compared
   and the long press does not end: what that leaves open there is in the
   [results of 2026-12-09](docs/hardware_results_2026-12-09.md#the-links-state-after-a-restart-gone-through).
+- With `--meter-trend`: a change of range empties the graph, since its readings are the
+  counts on the screen; the numbers beside it have no unit; a time with nothing to keep
+  leaves no gap in it; how often the display task paints the boxes' place is not known,
+  and the pace of one minute needs two paints a second or more; and up
+  and down have been run through stock's handlers in the multimeter's plain screen only.
+  It has not been on a unit.
 - With `--reset-twice` the first press on Factory Reset's first option does nothing and
   the screen does not say why; the second, if it is the next key and within the window,
   resets as stock does. It has not been on a unit.
