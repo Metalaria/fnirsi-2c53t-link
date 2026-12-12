@@ -282,7 +282,7 @@ def main() -> int:
     manifest = json.loads(args.image.with_suffix(".json").read_text(encoding="utf-8"))
     # --key-watch and --generator-off-at-start: INFO's byte 52, and with either the flash size register after it
     FEATURES3 = ((1 if manifest.get("key_watch") else 0) | (2 if manifest.get("generator_off_at_start") else 0)
-                 | (4 if manifest.get("reset_twice") else 0) | (8 if manifest.get("meter_trend") else 0))
+                 | (4 if manifest.get("reset_twice") else 0) | (0x18 if manifest.get("meter_trend") else 0))
     INFO_LEN = 48 if FEATURES3 else 44
     sym = {k: int(v, 16) for k, v in manifest["symbols"].items()}
     vid, pid = (int(x, 16) for x in manifest["usb_vid_pid"].split(":"))
@@ -2310,6 +2310,7 @@ def main() -> int:
         LINK_RAM + o for o in (0xA52, 0xA53, 0xA54, 0xA55, 0xA56, 0xA57, 0xA5C, 0xA60))
     VOLTS_DC, VOLTS_AC, VOLTS_FN, VOLTS_RUN, VOLTS_FRAMES, VOLTS_SEEN, VOLTS_GOT, VOLTS_IDLE, VOLTS_TICK = (
         LINK_RAM + o for o in (0xA64, 0xA66, 0xA68, 0xA69, 0xA6A, 0xA6B, 0xA6C, 0xA6D, 0xA70))
+    METER_SEQUENCE = 0x20001055                  # ms[0xF5D]: what stock's handlers of up and down look at in the multimeter
     METER_POSITION, METER_MEASURED, METER_VALUE, METER_SHOWN, METER_UNIT, METER_HOLD, METER_RELATIVE = (
         0x20001025, 0x20001026, 0x20001028, 0x2000102D, 0x20001030, 0x20001034, 0x20001035)
     K_NONE, K_WAITING, K_SENT, K_NOT_LISTED, K_BUSY, K_VOLTAGE, K_EXPIRED, K_PENDING, K_LOOK = range(9)
@@ -2836,6 +2837,82 @@ def main() -> int:
             check("trend: the readings start over when the function, the unit, the decimals or PRM's reference change",
                   all(before == [1000, 1100, 1200] and len(after) == 1 for before, after in restarts.values()), str(restarts))
 
+            # PRM's reference on: stock's number is the difference, in mV with 4 decimals under 10 mV and 3 from there
+            def kind_decimals(ms):
+                return ms.h.mu.mem_read(T_KIND + 2, 1)[0]
+
+            prm = dict(unit=0, reference=1)
+            ms, got = MeterScreen(image), {}
+            ms.paint(-1.5, 4, **prm), ms.paint(2.9, 4, **prm), ms.paint(1.2345, 4, **prm), ms.paint(-1.2345, 4, **prm)
+            got["four decimals"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(-12.5, 3, **prm)
+            got["then three"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(2.9, 4, **prm)
+            got["then four again"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(123.45, 2, **prm)
+            got["then two"] = (ms.kept(), kind_decimals(ms))
+            check("trend, PRM on: readings of other decimals in the same function and unit are kept with the ones before, all at "
+                  "the fewer decimals, each count a tenth of what it was, to the nearest; a later one with more decimals is "
+                  "kept at those fewer",
+                  got == {"four decimals": ([-15000, 29000, 12345, -12345], 4),
+                          "then three": ([-1500, 2900, 1235, -1235, -12500], 3),
+                          "then four again": ([-1500, 2900, 1235, -1235, -12500, 2900], 3),
+                          "then two": ([-150, 290, 124, -124, -1250, 290, 12345], 2)}, str(got))
+            ms, got = MeterScreen(image), {}
+            ms.paint(1.5, 4, **prm), ms.paint(5.0, 4, **prm)
+            got["5 mV at four decimals"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(-9.9999, 4, **prm)
+            got["-9.9999"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(3.27, 2, after=10, **prm)
+            got["two decimals before its time"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(40000.0, 0, **prm)
+            got["40000 with no decimals"] = (ms.kept(), kind_decimals(ms))
+            check("trend, PRM on: a reading of more than 32767 counts at its decimals is kept at fewer, and the ones before go "
+                  "with it; one that does not fit with none is not kept and changes nothing; fewer decimals in a paint that "
+                  "keeps no reading change nothing either",
+                  got == {"5 mV at four decimals": ([1500, 5000], 3), "-9.9999": ([1500, 5000, -10000], 3),
+                          "two decimals before its time": ([1500, 5000, -10000], 3),
+                          "40000 with no decimals": ([1500, 5000, -10000], 3)}, str(got))
+            ms, got = MeterScreen(image), {}
+            ms.paint(1.2345, 4, **prm), ms.paint(-0.0051, 4, **prm), ms.paint(123.45, 2, **prm)
+            got["from four decimals to two"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(0.5, 0, **prm)
+            got["to none"] = (ms.kept(), kind_decimals(ms))
+            check("trend, PRM on: two decimals fewer at once make each count a hundredth, and none at all leaves whole numbers",
+                  got == {"from four decimals to two": ([123, -1, 12345], 2), "to none": ([1, 0, 123, 1], 0)}, str(got))
+            ms, got = MeterScreen(image), {}
+            ms.paint(1.5, 1, **prm), ms.paint(-2.4, 1, **prm), ms.paint(5000.0, 1, **prm)
+            got["5000.0 with one decimal"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(-32767.0, 1, **prm), ms.paint(32768.0, 1, **prm)
+            got["-32767 and 32768"] = (ms.kept(), kind_decimals(ms))
+            check("trend, PRM on: a reading of too many counts with one decimal is kept with none, down to -32767 and up to 32767",
+                  got == {"5000.0 with one decimal": ([2, -2, 5000], 0), "-32767 and 32768": ([2, -2, 5000, -32767], 0)}, str(got))
+            ms, got = MeterScreen(image), {}
+            ms.paint(5.0, 4, **prm)
+            got["the first, too many counts"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(1.0, 4, **prm), ms.paint(1.0, 4, unit=1, reference=1)
+            got["another unit"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(1.1, 4, unit=1, reference=1), ms.paint(1.0, 3, unit=1, reference=1, measuring=5)
+            got["another function"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(1.0, 3, unit=1, reference=1), ms.paint(1.2, 3, unit=1, reference=1), ms.paint(1.0, 3, unit=1)
+            got["PRM off"] = (ms.kept(), kind_decimals(ms))
+            ms.paint(1.0, 2, unit=1)
+            got["other decimals with PRM off"] = (ms.kept(), kind_decimals(ms))
+            ms.h.w8(T_N, 0)
+            ms.paint(2.5, 3, unit=1, reference=1), ms.h.w8(T_N, 0), ms.paint(2.5, 4, unit=1, reference=1)
+            got["none kept, other decimals"] = (ms.kept(), kind_decimals(ms))
+            check("trend, PRM on: the first reading is kept at the decimals it fits in; another unit starts the readings over, "
+                  "and so do another function and PRM going off; with PRM off other decimals start them over as before; and with none kept the "
+                  "decimals are the reading's own",
+                  got == {"the first, too many counts": ([5000], 3), "another unit": ([10000], 4),
+                          "another function": ([1000], 3), "PRM off": ([1000], 3),
+                          "other decimals with PRM off": ([100], 2), "none kept, other decimals": ([25000], 4)}, str(got))
+            ms = MeterScreen(image)
+            ms.h.w8(T_ON, 1)
+            ms.paint(-1.4, 4, **prm), ms.paint(-1.8, 4, **prm), ms.paint(-12.5, 3, **prm)
+            check("trend, PRM on: the numbers beside the graph have the decimals of the readings kept",
+                  [t[0] for t in ms.texts] == ["-1.400", "-12.500", "1min"], str(ms.texts))
+
             ms = MeterScreen(image)
             for k in range(150):
                 ms.paint(k / 1000.0, 3)
@@ -3017,6 +3094,33 @@ def main() -> int:
                 unchanged.append(bytes(h.mu.mem_read(STATE_BASE, 0x1000)) == before)
             check("trend, stock's own handlers of up and down in the multimeter (emulated): neither changes a byte of stock's "
                   "state", unchanged == [True, True] and saved == [])
+            # ... and what they do with ms[0xF5D], the byte the image's list looks at before it takes the two as orders
+            sequence, command = {}, []
+            for byte, entry in ((0x01, 1), (0x10, 5), (0xFF, 3), (0xB0, 1), (0xB5, 4)):
+                for code in (11, 12):
+                    h.mu.mem_write(STATE_BASE, before)
+                    h.w8(STATE_BASE + 0xF2D, entry), h.w8(STATE_BASE + 0xF5D, byte)
+                    was = bytes(h.mu.mem_read(STATE_BASE, 0x1000))
+                    handled(h, saved, code)
+                    now = bytes(h.mu.mem_read(STATE_BASE, 0x1000))
+                    sequence[byte, entry, code] = [(i, now[i]) for i in range(0x1000) if now[i] != was[i]]
+            for code, place in ((11, 0x0800A3CA), (12, 0x0800ABA4)):
+                h.mu.mem_write(STATE_BASE, before)
+                h.w8(STATE_BASE + 0xF2D, 5), h.w8(STATE_BASE + 0xF5D, 0xB3)
+                hook = h.mu.hook_add(usbemu.UC_HOOK_CODE, lambda mu, addr, size, _: (command.append(addr), mu.emu_stop()),
+                                     begin=place, end=place)
+                try:
+                    handled(h, saved, code)
+                except Exception:
+                    pass
+                h.mu.hook_del(hook)
+            h.mu.mem_write(STATE_BASE, before)
+            check("trend, stock's own handlers of up and down in the multimeter (emulated) and ms[0xF5D]: with its high four bits "
+                  "not 0xB they store 0 in it and change nothing else; with 0xB there and the menu not on its entry 5 they change "
+                  "nothing; with 0xB there and the menu on entry 5 they go to the code that sends the meter's task a command "
+                  "(0x0800A3CA, 0x0800ABA4)",
+                  all(diff == ([(0xF5D, 0)] if byte >> 4 != 0xB else []) for (byte, entry, code), diff in sequence.items())
+                  and command == [0x0800A3CA, 0x0800ABA4] and saved == [], "%s %s" % (sequence, [hex(c) for c in command]))
             kb = Keyboard(image)                         # no tick has run: the link's state is not set up
             kb.e.w8(SYSTEM_MODE, 1)
             kb.e.mu.mem_write(LINK_RAM, bytes(0xFE0))
@@ -3405,7 +3509,7 @@ def main() -> int:
     else:
         check("keys: the manifest's list is the builder's, the scan differs from stock's in the four bytes at 0x080404EE alone, and "
               "the branch there goes to the stub, which goes back to 0x080404F2",
-              KEY_LIST == builder.key_list(key_panels, key_menu) and manifest["key_site"] == "0x080404ee"
+              KEY_LIST == builder.key_list(key_panels, key_menu, meter_trend) and manifest["key_site"] == "0x080404ee"
               and [i for i in range(SCAN - 0x08007000, 0x08040600 - 0x08007000) if image[i] != stock[i]] == [0x080404EE - 0x08007000 + i for i in range(4)]
               and builder.dec_bw(0x080404EE, image[0x080404EE - 0x08007000:0x080404EE - 0x08007000 + 4]) == sym["link_stub_key"]
               and builder.dec_bw(sym["link_stub_key_resume"], image[sym["link_stub_key_resume"] - 0x08007000:sym["link_stub_key_resume"] - 0x08007000 + 4]) == 0x080404F2)
@@ -3428,7 +3532,7 @@ def main() -> int:
         n_listed = sum(len(c) for c in KEY_LIST.values())
         check("keys: key_refusal() over the 65536 pairs of mode and code lets through the %d of the list (%s) and refuses every other as not listed"
               % (n_listed, "; ".join("mode %d: %s" % (m, " ".join(builder.KEY_NAMES[c] for c in KEY_LIST[m])) for m in sorted(KEY_LIST))),
-              not wrong and n_listed == (32 if key_menu else 30 if key_panels else 26), str(wrong[:6]))
+              not wrong and n_listed == (32 if key_menu else 30 if key_panels else 26) + (2 if meter_trend else 0), str(wrong[:6]))
         prm = {}
         k.w8(SYSTEM_MODE, 1)
         for position in range(10):
@@ -3444,6 +3548,20 @@ def main() -> int:
               and not (key_menu and not key_panels)
               and all(v == ((0, True) if key_menu and at in ((1, 1), (3, 5)) else (K_NOT_LISTED, False)) for at, v in prm.items()),
               str(KEY_LIST) + str({at: v for at, v in prm.items() if v[0] == 0}))
+        k.w8(SYSTEM_MODE, 1)
+        arrows = {}
+        for byte in (0x00, 0x01, 0x10, 0xB0, 0xB5, 0xFF):
+            k.w8(METER_SEQUENCE, byte)
+            arrows[byte] = (k.call(sym["key_refusal"], 11), k.call(sym["key_refusal"], 12),
+                            fnlink.key_names(1, LISTS, b"", bytes(53) + bytes([byte, 0, 0]), FEATURES3)[-2:] == ("up", "down"),
+                            fnlink.key_names(1, LISTS, b"", bytes(53) + bytes([byte, 0, 0]), FEATURES3 & ~0x10)[-2:] == ("up", "down"))
+        k.w8(METER_SEQUENCE, 0), k.w8(SYSTEM_MODE, 2)
+        check("keys: up (11) and down (12) are in the multimeter's list in an image with the graph, while ms[0xF5D] is 0 (the byte "
+              "stock's handlers of the two look at there), and with any other value in it they are refused as not listed; in an "
+              "image without the graph they are never in it; fnlink says the same, and without the image's bit for them it "
+              "lists neither",
+              arrows == {byte: ((0, 0, True, False) if meter_trend and byte == 0 else (K_NOT_LISTED, K_NOT_LISTED, False, False))
+                         for byte in arrows}, str(arrows))
         check("keys: the list has no power key (1), no SAVE (9, 21), no AUTO held (16), no MENU held (22), no 20, nothing above 23, "
               "no key at all outside modes 1, 2, 3 and 9, and 23 only in the generator of an image with the second list",
               set(KEY_LIST) == {1, 2, 3, 9} and not {1, 9, 16, 20, 21, 22} & {c for codes in KEY_LIST.values() for c in codes}
@@ -3536,7 +3654,7 @@ def main() -> int:
               "key held in the generator alone%s" % ("" if key_panels else "; this image, built without the second list, takes none of them"),
               openers == ({1: [], 2: [K_CH1, K_TRIGGER, K_CH2], 3: [K_OK_HELD], 9: [], "panel up": []} if key_panels
                           else {1: [], 2: [], 3: [], 9: [], "panel up": []}), str(openers))
-        said_names = fnlink.key_names(2, LISTS), fnlink.key_names(3, LISTS), fnlink.key_names(1, LISTS)
+        said_names = fnlink.key_names(2, LISTS), fnlink.key_names(3, LISTS), fnlink.key_names(1, LISTS, b"", bytes(56), FEATURES3)
         check("panels, fnlink: the names `press` takes in the oscilloscope, the generator and the multimeter are the image's codes",
               all({fnlink.KEYS[n][0] for n in names} == set(KEY_LIST[mode]) for names, mode in zip(said_names[:2], (2, 3)))
               and {fnlink.KEYS[n][0] for n in said_names[2]} == set(KEY_LIST[1]), str(said_names))
@@ -5323,6 +5441,32 @@ def main() -> int:
                     ref_bytes.append(rt.h.r8(STATE_BASE + 0xF3D))
                 ref_codes += kb.codes()
                 ref_reached += rt.reached
+            if meter_trend:
+                # the graph's two keys as orders, with stock's own handlers run for each
+                kb = Keyboard(image, 1)
+                at = MeterPrmTransport(kb, 0)
+                stock_before = bytes(at.h.mu.mem_read(STATE_BASE, 0x1000))
+                arrow_said, arrow_graph = [], []
+                for word in ("up", "up", "down", "up"):
+                    kb.scan(40)
+                    arrow_said.append(io_all(lambda: fnlink.main(["press", word], transport=at)))
+                    arrow_graph.append(tuple(kb.e.mu.mem_read(T_ON, 2)))
+                arrow_stock = bytes(at.h.mu.mem_read(STATE_BASE, 0x1000)) == stock_before
+                kb.e.w8(METER_SEQUENCE, 0x10)
+                kb.scan(40)
+                arrow_said.append(io_all(lambda: fnlink.main(["press", "down"], transport=at)))
+                arrow_graph.append(tuple(kb.e.mu.mem_read(T_ON, 2)))
+                rc_info3, said_info3 = io_capture(lambda: fnlink.main(["info"], transport=EmuTransport(kb.e)))
+                check("fnlink press, up and down in the multimeter of an image with the graph, stock's handlers run for each: "
+                      "up puts the graph on, up again takes the next pace, down takes it off and up puts it back at that pace, "
+                      "each sent by the scan and none changing a byte of stock's state; with ms[0xF5D] not 0 the tool refuses "
+                      "down and sends nothing; `info` says the two go as orders",
+                      [rc for rc, _ in arrow_said] == [0, 0, 0, 0, 2] and kb.codes() == [11, 11, 12, 11]
+                      and arrow_graph == [(1, 0), (1, 1), (0, 1), (1, 1), (1, 1)] and arrow_stock and not at.reached
+                      and all("result       sent by the instrument's key scan" in said for _, said in arrow_said[:4])
+                      and "down is not a key the list has for mode 1" in arrow_said[4][1] and "Nothing was sent" in arrow_said[4][1]
+                      and rc_info3 == 0 and "the two keys go as orders too (press up, press down)" in said_info3,
+                      str(arrow_graph) + str(kb.codes()) + "".join(said for _, said in arrow_said)[-600:])
             kb = Keyboard(image, 2)
             wt = KeyTransport(kb)
             kb.press(3)                                  # MOVE on the pins, let go: one key for the count
@@ -5427,7 +5571,7 @@ def main() -> int:
                   "run here the reference stays as it was, and the tool says so and returns 1); in AC volts the tool refuses it "
                   "with nothing sent, and the image refuses its code",
                   [rc for rc, _ in prm_said] == [0, 1, 2, 1] and prm_codes == [K_PRM]
-                  and "keys         auto, move, left, right, ok, scope, generator, prm\n" in prm_said[0][1]
+                  and "keys         auto, move, left, right, ok, scope, generator, prm%s\n" % (", up, down" if meter_trend else "") in prm_said[0][1]
                   and "result       sent by the instrument's key scan" in prm_said[1][1]
                   and "reference    not changed, still off" in prm_said[1][1]
                   and "refused: not a key the image's list has" in prm_said[3][1], str(prm_codes) + "".join(said for _, said in prm_said))

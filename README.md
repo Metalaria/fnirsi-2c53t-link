@@ -33,7 +33,7 @@ that can stream what it measures.
 | The keyboard's keys counted by code, and dropped while a host asks for it (`--key-watch`, with `--key-orders`); the MCU's flash size register in `INFO` | on the unit ([2026-12-11](docs/hardware_results_2026-12-11.md)): the counts, through two power-offs; the lock, the power key under it and its end 3 s after a host that was killed; the register, 1024 KB. In emulation only: an ordered key under the lock, the lock with the link off the bus |
 | The generator's output off at every power-on, whatever stock saved (`--generator-off-at-start`) | on the unit ([2026-12-11](docs/hardware_results_2026-12-11.md)): three starts, the byte in RAM at 0 with the page saved at 1; the clips were not measured |
 | Factory Reset's first option asked for twice (`--reset-twice`, with `--calibration-twice`): in stock, in Settings, the blue key on that option writes stock's defaults over the settings in use, saves them and switches the instrument off | not flashed. In emulation, with stock's own handlers run behind the image's scan: the first press does nothing, the same key again within the window resets, any other key in between starts it over |
-| The multimeter's last readings as a graph where its MAX, MEAN and MIN boxes are (`--meter-trend`, with `--key-orders`): up puts it there, up again makes it slower, down brings the boxes back; `fnlink.py trend` reads it | yes, 2026-12-12, with joins two columns wide: the graph and its numbers on the screen, the readings kept the ones of the meter's log, 536 ms apart, the keys by hand; the place is painted 5.99 times a second (`docs/hardware_results_2026-12-12.md`). The joins one column wide, as they are now: in emulation, and the image with them flashed that day too (read back the same, the calibration table as it was, `trend` with the graph on the screen and 112 kept); and on the owner's photograph of the screen. The paces of five and fifteen minutes timed, 2.69 s and 8.08 s a reading; with HOLD nothing kept; PRM empties it, and with PRM on only readings within 3.2767 mV of the reference are kept |
+| The multimeter's last readings as a graph where its MAX, MEAN and MIN boxes are (`--meter-trend`, with `--key-orders`): up puts it there, up again makes it slower, down brings the boxes back; `fnlink.py trend` reads it | yes, 2026-12-12, with joins two columns wide: the graph and its numbers on the screen, the readings kept the ones of the meter's log, 536 ms apart, the keys by hand; the place is painted 5.99 times a second (`docs/hardware_results_2026-12-12.md`). The joins one column wide, as they are now: in emulation, and the image with them flashed that day too (read back the same, the calibration table as it was, `trend` with the graph on the screen and 112 kept); and on the owner's photograph of the screen. The paces of five and fifteen minutes timed, 2.69 s and 8.08 s a reading; with HOLD nothing kept; PRM empties it, and with PRM on that image kept only readings within 3.2767 mV of the reference. The code since keeps PRM's readings at fewer decimals and has up and down as orders: in emulation, not on the unit |
 | The generator's amplitude set from the host (`fnlink.py amplitude VOLTS`; nothing new in the image, it needs `--key-orders`): the tool orders stock's own keys one by one and reads stock's bytes after each | yes: 3.0, 2.0, 0.1, 1.5 and 3.0 V asked for, 124 keys ordered in six runs, the amplitude stock shows right after each and a second meter on the output within 1.5 mV of what stock's table gives, but for one reading that did not repeat ([results](docs/hardware_results_2026-12-09.md#the-generators-amplitude-set-from-the-host)) |
 | What kind of part a capture of `curve`'s circuit has in it (`fnlink.py component`; no device, nothing in the image): a resistor or a capacitor with its value, a diode or an LED by family, nothing, a short ([`docs/component.md`](docs/component.md)) | at the bench on one unit ([2026-12-11](docs/component.md#at-the-bench-2026-12-11)): three resistors, two capacitors, a 1N4148 both ways round, a red LED, nothing; and on kept captures (seven of silicon junctions, a Darlington, a 105 uF capacitor). No Schottky, zener or LED that is not red behind it yet |
 | A part of three legs from six such captures (`fnlink.py transistor`; no device): its base, NPN or PNP, a Darlington, the collector where it can be told ([`docs/component.md`](docs/component.md#a-part-of-three-legs)) | at the bench on one unit ([2026-12-11](docs/component.md#four-transistors-2026-12-11)): a BC547B, a BC557B, a BC517 and a BC516, each told for what it is with its base; the collector of the two Darlingtons, and not of the two plain ones, whose junctions are 11 and 2 mV apart |
@@ -380,6 +380,17 @@ slower, and down brings the boxes back.
 - The readings start over when the function, the unit, the decimals or PRM's reference
   change: counts of 2.238 V and of 22.38 V are not on one scale. So a change of range
   empties the graph. A change of pace does too.
+- With PRM on the decimals alone do not empty it. Stock's number is then the difference,
+  in mV with 4 decimals under 10 mV and with 3 from there (the unit, 2026-12-12), and it
+  goes from one to the other as it moves. The readings kept go to the fewer decimals, each
+  count a tenth of what it was, to the nearest, and a reading of more than 32767 counts at
+  its decimals is kept at fewer. They do not go back to more: a difference that has once
+  been over 10 mV leaves the graph at thousandths of a mV until it starts over.
+- Up and down are in the multimeter's list of keys for an order (`fnlink.py press up`,
+  `press down`) while `ms[0xF5D]` is 0. Stock's handlers of the two look at that byte
+  there and at nothing else: with 0 in it they change nothing
+  (`docs/stock_v120_notes.md`). INFO says so with bit 4 of byte 52; an image with the
+  graph and without that bit takes the two from the keyboard only.
 - What is drawn, in (10, 184) to (309, 235): a frame, the readings from the left, each its
   row in two columns and joined to the one before by a line one column wide (two, on the
   unit, made a solid band of a reading that jumps about), the highest at the top row and
@@ -398,12 +409,12 @@ slower, and down brings the boxes back.
   it, which on the unit has been through a power-off.
 - The cave: the graph's code is some 1.2 KB, and with every other option the cave no longer
   fits the 8192 bytes the builder held it to. The limit is 12288 now, and the image with
-  every option is 760740 bytes and ends at `0x080C0BA4`, in the flash page after the one
+  every option is 760964 bytes and ends at `0x080C0C84`, in the flash page after the one
   the images without the graph end in. The factory bootloader takes an image up to the end of the
-  flash by its code (`docs/hardware_results_2026-12-10.md`), and took one of 760716 bytes,
-  ending in that same page, and then this one, on 2026-12-12: each flashed, read back the
+  flash by its code (`docs/hardware_results_2026-12-10.md`), and took two that end in
+  that same page, of 760716 and of 760740 bytes, on 2026-12-12: each flashed, read back the
   same, the calibration table as it was.
-- Measured in emulation with RAM of the unit: the paint with the graph on goes 304 bytes
+- Measured in emulation with RAM of the unit: the paint with the graph on goes 312 bytes
   under the call, stock's own routine of the boxes 492.
 
 On the unit (2026-12-12, `docs/hardware_results_2026-12-12.md`): the display task paints
@@ -947,7 +958,7 @@ And thirty with `--reset-twice` (the level, the setting or the option not looked
 setting with its high bits, the wrong setting, mode or key, the queue or the key task not
 looked at, another key that does not start it over, the mark; and, since AUTO held goes
 through the same lines in such an image, the calibration's mutants built that way).
-And fifty-one with `--meter-trend` (the keys in another mode, another key, the pace and its times, the
+And seventy-four with `--meter-trend` (PRM's readings at fewer decimals and what still starts them over, the rounding of a count made coarser, the two keys in the multimeter's list and the byte it goes by, in the image and in the tool; the keys in another mode, another key, the pace and its times, the
 state not looked at, what is kept that should not be, the rounding, the sign, each of the
 four changes that start the readings over, the oldest reading, each side of the band, the
 place not cleared, the scale, the line not joined, the frame, the numbers, stock's routine
@@ -1228,7 +1239,8 @@ Requests and responses pair up strictly; events may arrive ahead of a response.
   window of bit 0 in seconds when it is not 3 (`--calibration-window`), and 0 when it is.
 - INFO in an image built with `--key-watch` or `--generator-off-at-start` is 48 bytes
   where it was 44. Byte 52: bit 0 = the keyboard's keys are counted and can be locked,
-  bit 1 = the generator's output starts off. Bytes 54 and 55: the MCU's flash size
+  bit 1 = the generator's output starts off, bit 4 = up and down are in the multimeter's
+  list of keys for an order (with the graph). Bytes 54 and 55: the MCU's flash size
   register (`0x1FFFF7E0`), in KB, as the chip has it. An image with the first answers KEY
   with forty-six bytes: after the twenty (the gate's four are 0 without its options),
   whether a lock stands, how many keys were dropped under one, and twenty-four counts of
@@ -1318,12 +1330,12 @@ USB ids default to `1209:0001`, the pid.codes test PID, which is for private tes
   leaves no gap in it; one reading far from the others sets the scale for as long as it
   is in the graph; and up
   and down have been run through stock's handlers in the multimeter's plain screen only.
-  With PRM on, stock's number is in mV with 4 decimals, and a reading of more than 32767
-  counts is not kept: only readings within 3.2767 mV of the reference get to the graph
-  (on the unit, leads in the air, 1 kept where four were due). Up and down are not among
-  the keys an order may send in the multimeter (`fnlink.py press` refuses them and sends
-  nothing): the graph's two keys are pressed by hand. A change of range with a signal on
-  the leads has not been on the unit.
+  The image on the unit (2026-12-12) keeps, with PRM on, only readings within 3.2767 mV of
+  the reference, and starts over when stock's number goes from 4 decimals to 3 (leads in
+  the air: 1 kept where four were due), and it does not take up and down as orders. The
+  code as it is now does both, in emulation; it has not been on the unit. With PRM on its
+  readings stay at the fewest decimals the number has had since the graph started. A
+  change of range with a signal on the leads has not been on the unit.
 - With `--reset-twice` the first press on Factory Reset's first option does nothing and
   the screen does not say why; the second, if it is the next key and within the window,
   resets as stock does. It has not been on a unit.

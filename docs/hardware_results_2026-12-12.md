@@ -105,6 +105,24 @@ leads in the air the reading moves by some 15 mV either way (the morning's graph
 readings less the reference are within that. The readings that were not kept were not
 logged, so this is the code's reading of the one kept, not a count of them.
 
+## PRM's number, read for the change that followed
+
+`prm_decimals.txt`: with PRM on and the leads in the air, `trend` six times, 2 s apart.
+The readings are in mV with 4 decimals (`-2.9000`, `-1.3000`, `-1.5000`) and, once, with
+3 (`-12.500`); between them the graph has 0, 1 or 2 readings kept. The owner's video of
+the screen in that state: `REF` at the top left, `-1.8000 mV` and later `-10.700 mV`; in
+the graph one reading at its left edge, and beside it `-1.4000`, `1min`, `-1.8000`, later
+`-10.696`, `1min`, `-10.704`.
+
+So two things kept the graph empty with PRM on, both by the code: a reading of 3.2768 mV
+to 9.9999 mV is more than 32767 counts at 4 decimals and was not kept, and each time the
+number went from 4 decimals to 3 or back the readings started over.
+
+The code was changed that afternoon (README): with PRM on the decimals alone do not start
+the readings over, the ones kept go to the fewer decimals, and a reading of too many
+counts is kept at fewer. And up and down are in the multimeter's list of keys for an
+order. Both in emulation; the image with them has not been on the unit.
+
 Earlier that afternoon, with the orders' answers not shown: an order of the blue key
 after which the place went on being painted and readings were kept, and a second one
 after which the paints stopped (2 in 5 s, none in the 17 s after). What the first

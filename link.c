@@ -372,6 +372,12 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
  *     decimals or PRM's reference change: those are other counts. */
 #ifdef LINK_TREND
 #define LINK_FEATURE3_TREND  0x08u                         /* ... bit 3                            */
+/* With PRM's reference on the decimals alone do not start the readings over: stock's number
+ * is then the difference, in mV with 4 decimals under 10 mV and with 3 from there (on the
+ * unit, 2026-12-12), and it goes from one to the other as it moves. The readings kept go to
+ * the fewer decimals. Up and down are in the multimeter's list of keys for an order while
+ * the byte stock's two handlers look at there is 0 (METER_SEQUENCE, below). */
+#define LINK_FEATURE3_TREND_KEYS 0x10u                     /* ... bit 4: up and down by an order   */
 #define TREND_SAMPLES        112u                          /* two columns of the screen each      */
 #define TREND_BYTES          (16u + 2u * TREND_SAMPLES)
 #define TREND_MAGIC          0x5254u                       /* "TR"                                */
@@ -382,6 +388,11 @@ typedef uint32_t (*text_fn)(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 #define METER_UNIT           (*(volatile uint8_t *)0x20001030u)   /* state[0xF38]: the unit code */
 #define METER_HOLD           (*(volatile uint8_t *)0x20001034u)   /* state[0xF3C]: 1 with HOLD   */
 #define METER_REFERENCE      (*(volatile uint8_t *)0x20001035u)   /* state[0xF3D]: 1 after PRM   */
+/* state[0xF5D]. Stock's handlers of up (0x0800A17A) and of down (0x0800A932) do one thing
+ * in the multimeter: with this byte's high four bits at 0xB and the menu on its entry 5
+ * they send the meter's task a command; with any other value they store 0 in it and leave.
+ * With 0 here, then, the two keys change nothing of stock's. */
+#define METER_SEQUENCE       (*(volatile uint8_t *)0x20001055u)
 typedef struct {
     uint16_t x, y, w, h;
     uint16_t *pixels;
@@ -404,9 +415,11 @@ typedef void (*boxes_fn)(void);
 #define TREND_TEXT           0xFFFFu
 #else
 #define LINK_FEATURE3_TREND  0u
+#define LINK_FEATURE3_TREND_KEYS 0u
 #define TREND_BYTES          0u
 #endif
-#define LINK_FEATURES3       (LINK_FEATURE3_WATCH | LINK_FEATURE3_GEN_OFF | LINK_FEATURE3_RESET | LINK_FEATURE3_TREND)
+#define LINK_FEATURES3       (LINK_FEATURE3_WATCH | LINK_FEATURE3_GEN_OFF | LINK_FEATURE3_RESET | LINK_FEATURE3_TREND \
+                              | LINK_FEATURE3_TREND_KEYS)
 #define KEY_POWER            1u
 #define KEY_COUNTS           24u                           /* codes 1 to 22 are stock's keys       */
 #define KEY_LOCK             0x4Cu                         /* rq[3] of a KEY request for no key    */
@@ -1016,6 +1029,10 @@ static uint32_t key_list(uint32_t mode) {
 #ifdef LINK_KEY_MENU
              | (((METER_POSITION == METER_ENTRY_VOLTAGE && METER_MEASURED == METER_DC_VOLTS)
                  || (METER_POSITION == METER_ENTRY_RESISTANCE && METER_MEASURED == METER_RESISTANCE)) ? KEY_BIT(KEY_PRM) : 0u)
+#endif
+#ifdef LINK_TREND
+             /* the graph's two keys, where stock's handlers of them do nothing             */
+             | (METER_SEQUENCE == 0u ? KEY_BIT(KEY_UP) | KEY_BIT(KEY_DOWN) : 0u)
 #endif
              ;
     case MODE_SCOPE:
@@ -1922,22 +1939,45 @@ static int32_t trend_counts(uint32_t bits, uint32_t decimals) {
  * the graph stands still with it. */
 static const uint16_t trend_period[TREND_SPEEDS] = { 536u, 2679u, 8036u };     /* ticks: 60, 300 and 900 s over 112 */
 
+/* The readings kept, at `fewer` decimals less: each a tenth, a hundredth... of its count,
+ * to the nearest. */
+static void trend_coarser(uint32_t fewer) {
+    int32_t by = 1, v;
+    uint32_t i;
+
+    while (fewer-- != 0u) {
+        by *= 10;
+    }
+    for (i = 0u; i < S->trend_n; ++i) {
+        v = S->trend[i];
+        S->trend[i] = (int16_t)(v < 0 ? -((by / 2 - v) / by) : (v + by / 2) / by);
+    }
+}
+
 static void trend_sample(void) {
-    uint32_t decimals = METER_SHOWN_DECIMALS;
-    uint32_t kind = METER_MEASURING | ((uint32_t)METER_UNIT << 8) | (decimals << 16) | ((uint32_t)METER_REFERENCE << 24);
-    uint32_t now = X_TICK_COUNT, period, late, n, i;
+    uint32_t decimals = METER_SHOWN_DECIMALS, reference = METER_REFERENCE;
+    uint32_t kind = METER_MEASURING | ((uint32_t)METER_UNIT << 8) | (decimals << 16) | (reference << 24);
+    uint32_t now = X_TICK_COUNT, period, late, n, i, kept, scale;
     int32_t counts;
 
     trend_setup();
     S->trend_paints = (uint16_t)(S->trend_paints + 1u);
-    if (kind != S->trend_kind) {
+    /* With PRM on and readings kept, other decimals of the same function and unit are the
+     * same readings still: see below. */
+    if (kind != S->trend_kind
+        && !(reference != 0u && S->trend_n != 0u && ((kind ^ S->trend_kind) & 0xFF00FFFFu) == 0u)) {
         S->trend_kind = kind;
         S->trend_n = 0u;
     }
     if (METER_SHOWN_SPECIAL != 0u || METER_HOLD != 0u || decimals > 4u) {
         return;
     }
-    counts = trend_counts(METER_SHOWN_VALUE, decimals);
+    kept = (S->trend_kind >> 16) & 0xFFu;           /* the decimals of the readings kept        */
+    scale = decimals < kept ? decimals : kept;      /* ... and of this one among them           */
+    counts = trend_counts(METER_SHOWN_VALUE, scale);
+    while (reference != 0u && counts == TREND_NONE && scale != 0u) {
+        counts = trend_counts(METER_SHOWN_VALUE, --scale);     /* too many counts for 16 bits   */
+    }
     if (counts == TREND_NONE) {
         return;
     }
@@ -1946,6 +1986,10 @@ static void trend_sample(void) {
     late = now - S->trend_due;                      /* modulo 2^32: the tick count wraps        */
     if (n != 0u && late >= 0x80000000u) {
         return;                                     /* not yet                                  */
+    }
+    if (scale < kept) {
+        trend_coarser(kept - scale);                /* only with PRM on: without it the         */
+        S->trend_kind = (S->trend_kind & 0xFF00FFFFu) | (scale << 16);   /* decimals are the kind's */
     }
     S->trend_due = (n == 0u || late >= period) ? now + period : S->trend_due + period;
     if (n >= TREND_SAMPLES) {

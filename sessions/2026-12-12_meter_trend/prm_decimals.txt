@@ -1,0 +1,19 @@
+# 2026-12-12, the second image (a855b3d3...), DC voltage, the leads in the air, PRM on (the meter's
+# line of fnlink.py status had "REF on"). fnlink.py trend, its first three lines, six times, 2 s apart.
+# As the owner pasted it; the prompts are left out.
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 1 kept of 112; 11016 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 4 decimals
+from         -2.9000 to -2.9000; the last -2.9000
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 0 kept of 112; 11030 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 4 decimals
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 0 kept of 112; 11043 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 4 decimals
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 2 kept of 112; 11056 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 4 decimals
+from         -1.3000 to -1.3000; the last -1.3000
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 1 kept of 112; 11069 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 4 decimals
+from         -1.5000 to -1.5000; the last -1.5000
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 1 kept of 112; 11082 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 3 decimals
+from         -12.500 to -12.500; the last -12.500

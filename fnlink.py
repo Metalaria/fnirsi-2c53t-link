@@ -65,6 +65,8 @@ FEATURE3_GEN_OFF = 0x02                 # ... the generator's output off at ever
 FEATURE3_RESET = 0x04                   # ... Factory Reset's first option asked for twice (--reset-twice)
 RESET_WAITS = 0x80                      # KEY's byte of what waits for its second: not a mode, Factory Reset's first option
 FEATURE3_TREND = 0x08                   # ... the multimeter's graph of its last readings (--meter-trend)
+FEATURE3_TREND_KEYS = 0x10              # ... and its two keys, up and down, in the multimeter's list for an order
+METER_SEQUENCE_AT = 53                  # in the meter's state, ms[0xF5D]: up and down are listed while it is 0 (link.c)
 LINK_STATE = 0x20037000                 # the link's own RAM (link.c, LINK_RAM)
 TREND_AT, TREND_WATCH_BYTES = 0xA7C, 0x20   # where the graph's fields are in it; further on with --key-watch's before them
 TREND_SAMPLES, TREND_PACES = 112, ((536, "1 min"), (2679, "5 min"), (8036, "15 min"))   # ms between readings; what 112 span
@@ -166,9 +168,19 @@ def panel_ok(panel: int, row: int) -> bool:
     return panel == 5 or row == 0
 
 
-def key_names(mode: int, features2: int, ui: bytes = b"", meter: bytes = b"") -> tuple:
+def key_names(mode: int, features2: int, ui: bytes = b"", meter: bytes = b"", features3: int = 0) -> tuple:
     """The names `press` takes in a mode: the image's list as this tool knows it. `ui` is stock's
-    ms[0xF60..0xF6F], for mode 9; `meter` the multimeter's state, for PRM in mode 1."""
+    ms[0xF60..0xF6F], for mode 9; `meter` the multimeter's state, for PRM and for the graph's two
+    keys in mode 1."""
+    names = listed_names(mode, features2, ui, meter)
+    if (mode == 1 and features3 & FEATURE3_TREND_KEYS and len(meter) > METER_SEQUENCE_AT
+            and meter[METER_SEQUENCE_AT] == 0):
+        names = names + ("up", "down")              # the graph's: stock's handlers do nothing with them there
+    return names
+
+
+def listed_names(mode: int, features2: int, ui: bytes = b"", meter: bytes = b"") -> tuple:
+    """key_names() but for the graph's two keys."""
     names = KEY_LIST.get(mode, ())
     if not features2 & FEATURE2_PANELS:
         return names
@@ -2408,7 +2420,8 @@ def cmd_info(link: Link, args) -> int:
         print("generator    its output starts off at every power-on, whatever it was at power-off")
     if i.get("features3", 0) & FEATURE3_TREND:
         print("screen       the multimeter's: up puts a graph of the last readings where the three boxes are, up again makes it "
-              "slower, down brings the boxes back (trend)")
+              "slower, down brings the boxes back (trend)%s"
+              % ("; the two keys go as orders too (press up, press down)" if i["features3"] & FEATURE3_TREND_KEYS else ""))
     if i.get("features3", 0):
         print("flash        %d KB by the MCU's own register: an application of up to %d bytes" % (i["flash_kb"], i["flash_kb"] * 1024 - 0x7000))
     if i["features"] & FEATURE_AC_NOTE:
@@ -4771,8 +4784,10 @@ def cmd_press(link: Link, args) -> int:
     mode = info["mode"]
     features2 = info.get("features2", 0)
     ui = link.read(UI_ADDR, UI_LEN) if mode == 9 else b""
-    meter = link.read(METER_STATE_ADDR, METER_STATE_LEN) if mode == 1 and features2 & FEATURE2_MENU else b""
-    names = key_names(mode, features2, ui, meter)
+    features3 = info.get("features3", 0)
+    meter = (link.read(METER_STATE_ADDR, METER_STATE_LEN)
+             if mode == 1 and (features2 & FEATURE2_MENU or features3 & FEATURE3_TREND_KEYS) else b"")
+    names = key_names(mode, features2, ui, meter, features3)
     if args.name is None and args.code is None:
         last = link.key(0)
         print("mode         %d (%s)" % (mode, MODES.get(mode, "unknown")))

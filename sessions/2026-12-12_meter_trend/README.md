@@ -17,6 +17,8 @@ graph's line are two columns wide; they are one since.
 | `generator_on_and_off.txt` | the orders that turned the generator's output on, its clips on the multimeter's leads, and off again |
 | `second_image.txt` | the second image of the day, with the joins one column wide: `verify` before, the flashing tool, `verify`, `cal-info` and `info` after, `function dcv` and `trend` |
 | `paces_hold_prm.txt` | the afternoon: the paces of five and fifteen minutes timed, HOLD and PRM with the graph on |
+| `prm_decimals.txt` | PRM on: `trend` six times, the number in mV with 4 decimals and with 3 |
 
-What they say is in `docs/hardware_results_2026-12-12.md`. The owner's photographs (three of the morning, one of the second image)
-of the screen are not here; that document says what is on them.
+What they say is in `docs/hardware_results_2026-12-12.md`. The owner's photographs of the screen
+(three of the morning, one of the second image) and his video of it with PRM on are not
+here; that document says what is on them.
