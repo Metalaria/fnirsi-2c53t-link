@@ -168,7 +168,9 @@ On the unit: the place is painted 5.99 times a second, the meter chip's frames c
 6.04 (2026-12-12, counted by the image of `--meter-trend` and by `fnlink.py meter`). In
 Automatic the three boxes have their labels and no values, with a reading on the screen:
 with 1.5050 V on 2026-11-30 (`sessions/2026-11-30_acv_pairs/automatic_400hz_status.txt`,
-the three floats NaN) and with 1.50 V on 2026-12-12 (the owner's photograph).
+the three floats NaN) and with 1.50 V on 2026-12-12 (the owner's photograph). With HOLD on
+the place is not painted: one paint after the key and none in the 10 s after it, and
+painted again at once with HOLD off (2026-12-12, `sessions/2026-12-12_meter_trend/paces_hold_prm.txt`).
 
 `--meter-trend` puts the image's own routine at that one call (README).
 

@@ -74,13 +74,50 @@ Built with the same options: sha256
 - `function dcv`, up by hand, and `trend`: the graph on the screen, a reading every
   0.536 s, 112 kept of 112, 1225 paints so far.
 
-There is no photograph of the screen with this image in this record, nor a word of the
-owner's on how the line looks with it.
+The owner's photograph of the screen with this image, DC voltage with the leads in the
+air: the reading -0.0084 V; in the frame a line one column wide that goes up and down
+across its height, over the whole width of the plot; at the right `0.0136`, `1min` and
+`-0.0120`.
+
+## The paces, HOLD and PRM with the graph on (the afternoon)
+
+`paces_hold_prm.txt` has what was printed. DC voltage, the leads in the air. Up and down
+were pressed by hand: `fnlink.py press up` and `press down` were tried first and the tool
+refused them, the two not being among the keys an order may send in the multimeter, and
+sent nothing. The blue key and PRM went as orders.
+
+The time between two readings of `trend` is taken from the paints counted, at the 5.99 a
+second of the morning.
+
+| What | Read | So |
+|---|---|---|
+| The graph off, first pace | 12 kept, then 112 after 724 paints | readings are kept with the boxes on the screen, as in the morning |
+| Five minutes | 4 kept, then 49 after 725 paints (121.0 s) | 45 readings, 2.69 s each; the image's period is 2.679 s |
+| Fifteen minutes | 2 kept, then 17 after 726 paints (121.2 s) | 15 readings, 8.08 s each; the period is 8.036 s |
+| HOLD, at five minutes | 6 kept; the blue key, sent, `HOLD on`; 6 kept and 1 paint more; 10 s later 6 kept and no paint more; the blue key, sent, `HOLD off`; 5 s later 9 kept, 34 paints more | nothing is kept with HOLD, and stock does not paint the place with HOLD on |
+| PRM off, at five minutes | PRM, sent, the meter's line without REF; 8 s later 4 kept, `DC Voltage, in V with 4 decimals` | the graph started over at the key |
+| PRM on | PRM, sent, `REF on`; 8 s later 1 kept, `DC Voltage, less PRM's reference, in mV with 4 decimals` | it started over, and one reading was kept where four were due |
+
+With PRM on stock's number is in mV with 4 decimals. The image keeps a reading as its
+counts, the number times ten to its decimals, in 16 bits, and does not keep one of more
+than 32767 (`link.c`, `trend_counts`): in mV with 4 decimals that is 3.2767 mV. With the
+leads in the air the reading moves by some 15 mV either way (the morning's graph), so few
+readings less the reference are within that. The readings that were not kept were not
+logged, so this is the code's reading of the one kept, not a count of them.
+
+Earlier that afternoon, with the orders' answers not shown: an order of the blue key
+after which the place went on being painted and readings were kept, and a second one
+after which the paints stopped (2 in 5 s, none in the 17 s after). What the first
+answered is not known. Under that HOLD each order of PRM was followed by one paint and
+an empty graph.
 
 ## Not established
 
-- The graph at its paces of five and fifteen minutes over that time.
-- A change of range, HOLD and PRM's reference with the graph on.
+- The graph at five and fifteen minutes over the whole of that time: two minutes of each
+  were timed.
+- A change of range with a signal on the leads, with the graph on.
+- With PRM on, which readings are kept and which are not: one kept was seen, the others
+  were not logged.
+- What the first order of the blue key of the afternoon answered.
 - `--reset-twice` on the unit: Factory Reset's first option was not gone to.
 - Why one reading of the second photograph is at 1.4183 V with the others near 1.51.
-- What the line looks like on the screen with the joins one column wide.
