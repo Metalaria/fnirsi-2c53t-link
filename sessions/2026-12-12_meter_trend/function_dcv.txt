@@ -1,0 +1,1 @@
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 1, unit code 0, HOLD off

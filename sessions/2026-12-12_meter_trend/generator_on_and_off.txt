@@ -1,0 +1,9 @@
+$ fnlink.py press generator | tail -1; sleep 2; fnlink.py press output | tail -1; sleep 1; fnlink.py press meter | tail -1
+  rows       level 0 (the list of waveforms), row 0, digit 0
+  rows       level 0 (the list of waveforms), row 0, digit 0
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 1, screen byte 1, unit code 255, HOLD off
+
+(the same three orders once more, later, to turn the output off again)
+  rows       level 0 (the list of waveforms), row 0, digit 0
+  rows       level 0 (the list of waveforms), row 0, digit 0
+meter        menu 0 (Automatic), measuring 0 (nothing yet), variant 1, screen byte 1, unit code 255, HOLD off

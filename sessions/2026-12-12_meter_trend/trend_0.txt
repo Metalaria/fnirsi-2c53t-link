@@ -1,0 +1,5 @@
+graph        not on the screen: the boxes are; a reading every 0.536 s, 112 of them 1 min; 6 kept of 112; 371 paints so far (modulo 65536)
+of           DC Voltage, in V with 4 decimals
+from         -0.0069 to 0.0140; the last 0.0124
+  0.0000 -0.0069 -0.0069 0.0140 -0.0048 0.0124
+paints       60 in 10.0 s: 5.99 a second

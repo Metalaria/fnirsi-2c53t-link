@@ -1,0 +1,9 @@
+  760716 / 760716 bytes
+MATCH    the application area of the MCU flash is exactly this image
+  4096 / 4096 bytes
+  4096 / 4096 bytes
+SAME     the calibration table is identical in both; what differs is outside it
+system mode  1 (multimeter)
+keys         in Settings, Factory Reset's first option resets only when the blue key is pressed a second time, the next key and within 5 s
+screen       the multimeter's: up puts a graph of the last readings where the three boxes are, up again makes it slower, down brings the boxes back (trend)
+flash        1024 KB by the MCU's own register: an application of up to 1019904 bytes

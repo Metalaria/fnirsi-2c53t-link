@@ -161,6 +161,12 @@ emulation over a whole-screen band with RAM of the unit, the frame, the three la
 three values come out in those places. With that RAM the routine goes 492 bytes under its
 caller's stack pointer.
 
+On the unit: the place is painted 5.99 times a second, the meter chip's frames coming at
+6.04 (2026-12-12, counted by the image of `--meter-trend` and by `fnlink.py meter`). In
+Automatic the three boxes have their labels and no values, with a reading on the screen:
+with 1.5050 V on 2026-11-30 (`sessions/2026-11-30_acv_pairs/automatic_400hz_status.txt`,
+the three floats NaN) and with 1.50 V on 2026-12-12 (the owner's photograph).
+
 `--meter-trend` puts the image's own routine at that one call (README).
 
 ### Factory Reset (code and emulation; not done on the unit)
