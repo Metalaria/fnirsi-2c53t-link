@@ -35,4 +35,14 @@ The second round, later the same morning, in `second/`:
 Not kept: a BAT85 as placed and turned round, a 1N5817 and a UF4007 of the second round
 (`docs/component.md` says why).
 
+The third round, 10:42 to 10:49, in `third/`, behind the 330.62 ohm:
+
+| Folder | The part |
+|---|---|
+| `same_signal/` | none: the `--base` of the next four |
+| `led_blue/` | a blue LED, its long lead on the resistor's side |
+| `bat85/` | a BAT85 with its band on the ground's side |
+| `1n5817/` | a 1N5817 with its band on the ground's side |
+| `uf4007/` | a UF4007 with its band on the ground's side |
+
 `test/test_component.py` holds the figures of the write-up against these files.

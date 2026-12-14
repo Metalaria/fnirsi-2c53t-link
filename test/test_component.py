@@ -312,7 +312,8 @@ D = S / "2026-12-14_diodes"
 diodes_base = fnlink.channel_match(D / "same_signal")
 second_base = fnlink.channel_match(D / "second" / "same_signal")
 large_base = fnlink.channel_match(D / "second" / "same_signal_10k")
-diodes = {f.name: fnlink.component_verdict(f, 330.62, diodes_base) for f in D.iterdir() if f.is_dir() and f.name != "second"}
+diodes = {f.name: fnlink.component_verdict(f, 330.62, diodes_base) for f in D.iterdir()
+          if f.is_dir() and f.name not in ("second", "third")}
 diodes.update({f.name: fnlink.component_verdict(f, 9900.0 if f.name.endswith("_10k") else 330.62,
                                                 large_base if f.name.endswith("_10k") else second_base)
                for f in (D / "second").iterdir() if f.is_dir() and f.name != "same_signal"})
@@ -348,8 +349,34 @@ check("diodes, both ways round: the 1N4729A (3.6 V) and the 1N4727A (3 V) are ze
       and pairs["1n5819"]["kind"] == "diode" and "a Schottky or a germanium diode" in pairs["1n5819"]["lines"][0],
       "%s %s %s" % ({n: p["kind"] for n, p in pairs.items()}, seen["1n4729a_reversed"], seen["1n4727a_reversed"]))
 loops = [1e3 * got["measure"]["loop"] for got in diodes.values()]
-check("diodes: the sixteen captures leave 4.0 to 8.3 mV between the sweep going up and coming down",
+check("diodes: the sixteen captures of the first two rounds leave 4.0 to 8.3 mV between the sweep going up and coming down",
       len(loops) == 16 and 3.9 < min(loops) and max(loops) < 8.3, "%d: %.2f to %.2f" % (len(loops), min(loops), max(loops)))
+# the third round: the blue LED behind 330.62 ohm, and the three parts whose captures of the second round were not kept
+third_base = fnlink.channel_match(D / "third" / "same_signal")
+third = {f.name: fnlink.component_verdict(f, 330.62, third_base) for f in (D / "third").iterdir() if f.is_dir() and f.name != "same_signal"}
+taken = {name: (got["kind"], got.get("family"), round(got["volts"], 3), got.get("amperes")) for name, got in third.items()}
+check("third round: the 1N5817 and the BAT85 are Schottkys by their 0.232 and 0.281 V at 1 mA, the UF4007 a silicon junction "
+      "by its 0.564 V, and the blue LED behind 330.62 ohm is of the row of blue, white and newer green by its 2.562 V at "
+      "500 uA, with up to 828 uA through it",
+      taken == {"1n5817": ("knee", 0, 0.232, 1e-3), "bat85": ("knee", 0, 0.281, 1e-3), "uf4007": ("knee", 1, 0.564, 1e-3),
+                "led_blue": ("knee", 4, 2.562, 500e-6)}
+      and 820e-6 < max(i for _, i, _ in third["led_blue"]["points"]) < 835e-6
+      and fnlink.component_verdict(D / "third" / "same_signal", 330.62)["kind"] == "open", str(taken))
+at = {name: [round(fnlink.curve_voltage_at(third[name]["points"], a), 3) for a in (50e-6, 100e-6, 200e-6, 500e-6)]
+      for name in ("1n5817", "bat85", "uf4007", "led_blue")}
+check("third round: the voltages of the write-up at 50, 100, 200 and 500 uA, and at 5 mA 0.324 V for the 1N5817 and 0.370 V "
+      "for the BAT85",
+      at == {"1n5817": [0.118, 0.144, 0.168, 0.203], "bat85": [0.180, 0.204, 0.232, 0.259],
+             "uf4007": [0.406, 0.432, 0.469, 0.527], "led_blue": [2.443, 2.466, 2.489, 2.562]}
+      and [round(fnlink.curve_voltage_at(third[n]["points"], 5e-3), 3) for n in ("1n5817", "bat85")] == [0.324, 0.370], str(at))
+check("third round: the UF4007, a rectifier of 1 A, reads in the middle band of sizes, under the small diodes kept, and the "
+      "line that says so names it beside the 1N5408; the two Schottkys and the LED get no size",
+      third["uf4007"].get("size") == "medium" and "a UF4007 read 0.564 V" in third["uf4007"]["lines"][1]
+      and "a 1N5408 read 0.569 V" in third["uf4007"]["lines"][1]
+      and not any("size" in third[n] for n in ("1n5817", "bat85", "led_blue")), str(third["uf4007"]["lines"]))
+loops = [1e3 * got["measure"]["loop"] for got in third.values()]
+check("third round: the four captures leave 4.2 to 6.6 mV between the sweep going up and coming down",
+      len(loops) == 4 and 4.1 < min(loops) and max(loops) < 6.6, "%d: %.2f to %.2f" % (len(loops), min(loops), max(loops)))
 # the rows by the current the knee is read at
 rows = {(amperes, volts): fnlink.component_family(volts, amperes) for amperes, volts in (
     (1e-3, 2.29), (1e-3, 2.30), (1e-3, 1.44), (1e-3, 1.45), (1e-3, 0.11), (1e-3, 0.12),
