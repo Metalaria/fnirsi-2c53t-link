@@ -64,7 +64,9 @@ Three things are added to an answer:
 - **A silicon junction's size**, with `--base` and 1 mA reached: 0.593 V or more at 1 mA
   reads as the small diodes and transistors kept do, 0.532 to 0.593 V as a rectifier of a
   few amperes, less as a large one. The limits are half way between the kept parts, and
-  one part stands behind each of the two lower bands.
+  one part stood behind each of the two lower bands when they were set. The middle band is
+  not a rating: a UF4007, a fast rectifier of 1 A, read 0.564 V there on 2026-12-14, and
+  the line says so.
 - **A capacitor's best frequency**, when `2 pi f R C` is under 0.3 or over 3: the frequency
   at which it would be 1, and the time base that goes with it, as `freq` and `timebase`
   take them. A capture at another frequency than 100 Hz has not been tried.
@@ -114,8 +116,8 @@ ends); a wire, 10 ohm, nothing, 1 Mohm; junctions of each row of the table; capa
 22 nF, 20 % at 22 uF), 100 uF and 1000 uF, which it bounds, 4.7 nF, which is open to it,
 and 1 uF with 2.2 kohm across it; and, for `--reverse`, a zener, two junctions back to
 back, and a capacitor that leaks one way. Real resistors and real capacitors under the
-sine came with the bench below, and a Schottky, a zener and LEDs of four more colours
-with the one of 2026-12-14. No capture of a germanium diode or of an infrared LED is
+sine came with the bench below, and three Schottkys, two zeners, a fast rectifier and
+LEDs of four more colours with the one of 2026-12-14. No capture of a germanium diode or of an infrared LED is
 kept, nor of a zener of over 3.6 V. The unit's
 levels are not of equal width ([`curve.md`](curve.md)); what that does to a capacitor read
 from a sine is not known.
@@ -159,14 +161,17 @@ What that does and does not show:
 
 ## Diodes and LEDs at the bench, 2026-12-14
 
-The same circuit and the same sine, in two rounds the same morning: with a resistor that a
-Brymen BM869s read as 330.62 ohm, and with one it read as 9900 ohm for three LEDs. The
+The same circuit and the same sine, in three rounds the same morning: with a resistor that
+a Brymen BM869s read as 330.62 ohm, and with one it read as 9900 ohm for three LEDs. The
 captures are in [`sessions/2026-12-14_diodes`](../sessions/2026-12-14_diodes). What
 `curve` reads of each, in volts:
 
 | The part | 50 uA | 100 uA | 200 uA | 500 uA | 1 mA | `component` says |
 |---|---|---|---|---|---|---|
 | a 1N5819 | 0.110 | 0.129 | 0.150 | 0.183 | 0.215 | a Schottky or a germanium diode; turned round, nothing |
+| a 1N5817 | 0.118 | 0.144 | 0.168 | 0.203 | 0.232 | a Schottky or a germanium diode |
+| a BAT85 | 0.180 | 0.204 | 0.232 | 0.259 | 0.281 | the same |
+| a UF4007 | 0.406 | 0.432 | 0.469 | 0.527 | 0.564 | a silicon junction, in the middle band of sizes |
 | a 1N4729A (3.6 V), as a diode | 0.596 | 0.630 | 0.646 | 0.659 | 0.692 | a silicon junction |
 | a 1N4727A (3 V), as a diode | 0.455 | 0.613 | 0.656 | 0.695 | 0.721 | a silicon junction |
 | the 1N4729A turned round | 1.970 | 2.072 | 2.221 | 2.527 | | with the other way, a zener diode |
@@ -178,6 +183,7 @@ captures are in [`sessions/2026-12-14_diodes`](../sessions/2026-12-14_diodes). W
 | the green LED behind 9.9 kohm | 2.152 | | | | | the same, by its voltage at 50 uA |
 | a white LED behind 9.9 kohm | 2.504 | | | | | the same |
 | a blue LED behind 9.9 kohm | 2.430 | | | | | the same |
+| a blue LED behind 330.62 ohm | 2.443 | 2.466 | 2.489 | 2.562 | | the same, by its 2.562 V at 500 uA |
 
 - Every part is in the row of its kind. The red LED and the yellow one are 0.015 V apart
   at 1 mA: the row they share is not split by colour.
@@ -196,14 +202,24 @@ captures are in [`sessions/2026-12-14_diodes`](../sessions/2026-12-14_diodes). W
 - The first capture named for a blue LED, behind 330 ohm, has no current in it (7.6 mV
   across the resistor with 2.73 V on the part), and a blue LED behind 9.9 kohm later
   that morning conducts 50 uA at 2.430 V. So the first was not of a blue LED that conducts as
-  placed; whether it was the wrong way round or not in contact is not established, and
-  it was not repeated behind 330 ohm.
+  placed; whether it was the wrong way round or not in contact is not established. Taken
+  again behind 330 ohm in the third round, a blue LED conducts up to 828 uA, with 2.562 V
+  on it at 500 uA.
+- The three Schottkys are 0.215, 0.232 and 0.281 V at 1 mA, the 1N5819 the lowest and
+  the BAT85 the highest, all in the first row, whose upper bound is 0.42 V. At 5 mA the
+  1N5817 is at 0.324 V and the BAT85 at 0.370 V.
+- The UF4007, a fast rectifier of 1 A, reads 0.564 V at 1 mA, under the 0.616 to 0.635 V
+  of the small diodes kept (a 1N4007 among them) and within 5 mV of the 1N5408 of 3 A.
+  The size line named only a rectifier of a few amperes for that band; it names this
+  one too now.
 
 Not kept, from the second round: a BAT85 as placed, whose points are scattered over the
 plot and read as a part with memory (101 mV rms between the sweep going up and coming
 down; the same BAT85 turned round passed nothing); a 1N5817 through which nothing flowed
-as placed; and a UF4007 that the owner said was badly connected. Each is to be taken
-again.
+as placed; and a UF4007 that the owner said was badly connected. The three were put
+back and taken again in the third round, and those are the captures in the table: 4.2
+to 4.4 mV rms between the sweep going up and coming down in each. None of the three was
+taken turned round in that round.
 
 ## A part of three legs
 

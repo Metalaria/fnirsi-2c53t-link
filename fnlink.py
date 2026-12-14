@@ -1210,7 +1210,8 @@ COMPONENT_SMALL, COMPONENT_SMALL_DROP = (10e-6, 20e-6, 50e-6), 0.1
 # (two 1N4148 in four captures, a 1N4007, a BC547B) gave 0.616 to 0.635 V, a 1N5408 (3 A) 0.569 V and a 6A6
 # (6 A) 0.495 V. The limits are half way between; one part stands behind each of the two lower bands.
 COMPONENT_SIZES = ((0.593, "small", "as the small diodes and the transistors kept read (1N4148, 1N4007, BC547B: 0.616 to 0.635 V)"),
-                   (0.532, "medium", "under the small diodes kept: a rectifier of a few amperes reads there (a 1N5408 read 0.569 V)"),
+                   (0.532, "medium", "under the small diodes kept: a rectifier of a few amperes reads there (a 1N5408 read 0.569 V), "
+                    "and so does a fast one of 1 A (a UF4007 read 0.564 V)"),
                    (0.0, "large", "well under the small diodes kept: a large rectifier reads there (a 6A6 read 0.495 V)"))
 COMPONENT_PROBE_OHMS = 1e6      # what CH2's own input puts across the part
 COMPONENT_BEST = (0.3, 3.0)     # 2 pi f R C outside this: another frequency would read the capacitor better
