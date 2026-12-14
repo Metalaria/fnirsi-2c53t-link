@@ -242,7 +242,8 @@ it, and the six together:
   that may make no contact. Anything else (a resistor between two legs, two junctions
   with no leg in common, nothing anywhere) is not told as a transistor.
 
-It does not give a gain, and with 3 V it does not reach a junction's reverse breakdown.
+It does not give a gain ([`gain`](#a-transistors-gain) does, from two other captures), and
+with 3 V it does not reach a junction's reverse breakdown.
 
 ### Four transistors, 2026-12-11
 
@@ -269,6 +270,47 @@ One of each, through the resistor marked 2 kohm, against a capture with no part
   3 in them. Put in again, it read as above. The tool now names the leg that may make no
   contact.
 - BC337, BC327, BD139 and BD140, which the owner also has, were not captured.
+
+## A transistor's gain
+
+`transistor` does not give a gain. `fnlink.py gain ON_BASE ON_COLLECTOR --rb R --rc R
+[--pnp] [--base FOLDER]` does, from two captures of one circuit:
+
+- **An NPN**: the generator through one resistor to the base and through another to the
+  collector, the emitter on the generator's ground. CH1 on the generator's end of the two
+  resistors. CH2 on the base for the first capture and on the collector for the second,
+  nothing else changed.
+- **A PNP** (`--pnp`): the emitter on the generator, and each resistor from a leg to
+  ground. CH1 on the emitter, CH2 on the base and then on the collector.
+
+At each level of CH1 the first capture gives the base current, from the drop across its
+resistor, and the second the collector's. The megohm of CH2 is counted: on the collector
+it carries a part of that resistor's current, and on an NPN's base it drops a little
+across the base's resistor with no transistor there at all, which is not taken for a base
+current. The gain is given at the round collector currents the sweep reaches, 100 uA to
+10 mA, with the base current and the collector's voltage at each.
+
+**What the two resistors allow.** Both legs hang from the one generator. So the collector
+is over the base's voltage exactly while the collector's current times its resistor is
+under the base's current times its own: while the gain is under the resistor to the base
+over the one to the collector. With 100 kohm and 330 ohm a gain is read up to 302. Over
+that the transistor is saturated from the first current read, and the tool says so, gives
+what the gain is more than (the collector's current over the base's at the sweep's top)
+and asks for another resistor. A gain that passes the ratio part of the way is read up to
+there.
+
+**What it does not read.** A base current under 0.25 V across its resistor, or a collector
+current under 0.1 V across its own. The collector's voltage is not held: it is the
+generator's less the resistor's drop, a different one at each current, and it is printed.
+A Darlington's gain is over any ratio these resistors make with currents the generator
+gives. The two folders exchanged are not always told from the two in order. Without
+`--base` the two channels' difference is in the result: 16 % at 1 mA and 7 % at 2 mA on a
+built transistor of gain 100.
+
+**Built records only.** Transistors of gain 5, 100, 250 (a PNP) and 450, one whose gain
+grows with the current, a Darlington, no transistor, a collector that takes nothing and
+each kind read as the other (`test/test_gain.py`): the gain within 4 to 6 % where one is
+given. No real transistor has been read with it yet.
 
 ## The curve on the instrument's own screen
 
