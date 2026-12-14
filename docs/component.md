@@ -37,9 +37,7 @@ junction one way and a higher knee the other is a zener; nothing both ways is no
 3. **A part that does not** is read off `curve`'s points. Under 0.15 V across the resistor
    over the top quarter of the sweep (0.06 V with `--base`): nothing flows that it can
    tell, unless `curve` reads the part at two of its currents from 100 uA up, which is a
-   knee that begins in the last levels of the sweep (a white LED behind 330 ohm). Where
-   nothing flows and the part gets 2.3 V or more, the line adds that an LED of a higher
-   knee reads so too. Under 0.12 V across the part there: a short. A straight line through the points
+   knee that begins in the last levels of the sweep (a white LED behind 330 ohm). Under 0.12 V across the part there: a short. A straight line through the points
    that leaves under 50 mV rms and crosses zero within 0.12 V: a resistor, its value from
    the line's slope. Otherwise, if the current at half the top voltage is under a fifth of
    the top current, a knee, and the family goes by its voltage at 1 mA:
@@ -52,9 +50,12 @@ junction one way and a higher knee the other is a zener; nothing both ways is no
 | 1.45 to 2.30 V | an LED: red, orange, yellow or an older green |
 | over 2.30 V | an LED: blue, white or a newer green; or a zener of under 3 V the wrong way round |
 
-   Where the sweep does not reach 1 mA the voltage is read at 500, 200 or 100 uA and 0.1 V
-   is added for each tenfold up to 1 mA, to choose the row; the line printed has the
-   voltage as read and says so.
+   Where the sweep does not reach 1 mA the voltage is read at 500, 200 or 100 uA, and
+   behind a large resistor at 50, 20 or 10 uA too, where that current is 0.1 V across the
+   resistor (50 uA from 2 kohm, 20 uA from 5 kohm). The rows' bounds come down with the
+   current: 0.1 V for each tenfold under 1 mA, and the last one, 2.30 V, 0.28 V for each,
+   which is what the green LED kept gains. The line printed has the voltage as read and
+   says so.
 
 Three things are added to an answer:
 
@@ -158,39 +159,51 @@ What that does and does not show:
 
 ## Diodes and LEDs at the bench, 2026-12-14
 
-The same circuit and the same sine, with a resistor marked 330 ohm (not measured) and the
-captures in [`sessions/2026-12-14_diodes`](../sessions/2026-12-14_diodes). What `curve`
-reads of each, in volts, with those of the red LED of 2026-12-11 behind its 2 kohm:
+The same circuit and the same sine, in two rounds the same morning: with a resistor that a
+Brymen BM869s read as 330.62 ohm, and with one it read as 9900 ohm for three LEDs. The
+captures are in [`sessions/2026-12-14_diodes`](../sessions/2026-12-14_diodes). What
+`curve` reads of each, in volts:
 
-| The part | 100 uA | 200 uA | 500 uA | 1 mA | For each tenfold | `component` says |
+| The part | 50 uA | 100 uA | 200 uA | 500 uA | 1 mA | `component` says |
 |---|---|---|---|---|---|---|
-| a 1N5819 | 0.129 | 0.150 | 0.183 | 0.215 | 137 mV | a Schottky or a germanium diode; turned round, nothing |
-| the zener, as a diode | 0.630 | 0.646 | 0.659 | 0.692 | 91 mV | a silicon junction |
-| the zener turned round | 2.072 | 2.221 | 2.526 | | 650 mV | with the other way, a zener diode |
-| a red LED (2026-12-11) | 1.734 | 1.763 | 1.796 | | 88 mV | an LED: red, orange, yellow or an older green |
-| a yellow LED | 1.793 | 1.837 | 1.865 | 1.873 | 104 mV | the same |
-| a green LED | 2.166 | 2.208 | 2.416 | 2.481 | 314 mV | an LED: blue, white or a newer green |
-| a white LED | 2.628 | 2.817 | | | | the same, by its 2.817 V at 200 uA |
-| a blue LED | | | | | | nothing flows: 7.6 mV across the resistor with 2.73 V on the part |
+| a 1N5819 | 0.110 | 0.129 | 0.150 | 0.183 | 0.215 | a Schottky or a germanium diode; turned round, nothing |
+| a 1N4729A (3.6 V), as a diode | 0.596 | 0.630 | 0.646 | 0.659 | 0.692 | a silicon junction |
+| a 1N4727A (3 V), as a diode | 0.455 | 0.613 | 0.656 | 0.695 | 0.721 | a silicon junction |
+| the 1N4729A turned round | 1.970 | 2.072 | 2.221 | 2.527 | | with the other way, a zener diode |
+| the 1N4727A turned round | 1.105 | 1.477 | 1.905 | 2.146 | 2.463 | with the other way, a zener diode |
+| a red LED | 1.620 | 1.703 | 1.753 | 1.823 | 1.858 | an LED: red, orange, yellow or an older green |
+| a yellow LED | 1.757 | 1.793 | 1.837 | 1.865 | 1.873 | the same |
+| a green LED | 2.126 | 2.166 | 2.208 | 2.417 | 2.481 | an LED: blue, white or a newer green |
+| a white LED | 2.572 | 2.628 | 2.817 | | | the same, by its 2.817 V at 200 uA |
+| the green LED behind 9.9 kohm | 2.152 | | | | | the same, by its voltage at 50 uA |
+| a white LED behind 9.9 kohm | 2.504 | | | | | the same |
+| a blue LED behind 9.9 kohm | 2.430 | | | | | the same |
 
-- Every part that conducted is in the row of the table above that its kind belongs to.
-  The yellow LED and the red one are 0.06 V apart at 100 uA: the row they share is not
-  split by colour.
-- The green LED, the white one and the zener turned round gain 0.3 to 0.65 V for each
-  tenfold of current, where the 0.1 V of the rule is what the others gain. The rule only
-  chooses the row, and each of the three is in its row by a margin.
+- Every part is in the row of its kind. The red LED and the yellow one are 0.015 V apart
+  at 1 mA: the row they share is not split by colour.
 - The white LED was first said to be an open circuit: its current begins in the last
   levels of the sweep and left 47 mV across the resistor over the top quarter, under the
-  60 mV that count as a current. `curve` read it at 100 and at 200 uA all the while. That
-  is what the exception in step 3 is for; with it the nine captures read as the table has
-  them.
-- The blue LED, its long lead on the resistor's side as the others, does not conduct at
-  what the generator reaches: `curve` reads no current of it. It is told from an open
-  circuit by nothing here. A larger resistor makes the same current a larger voltage;
-  that was not tried.
-- The zener was named by the owner as 1N4279A, from a kit that has 1N4727A (3 V) to
-  1N4756A (47 V); which of them it was is not established. Its knee at 500 uA is at
-  2.526 V.
+  60 mV that count as a current, while `curve` read it at 100 and at 200 uA. That is what
+  the exception in step 3 is for.
+- The green LED gains 0.36 V from 50 uA to 1 mA, and the two zeners turned round more
+  than that, where the junctions and the red and yellow LEDs gain 0.10 to 0.27 V. With one
+  0.1 V for every row the green LED read at 50 or 200 uA fell in the row under its own;
+  hence the last bound's own rate. Behind 9.9 kohm the three LEDs reach 50 to 85 uA, under
+  what was read before; hence the smaller currents behind a large resistor.
+- A zener turned round and read alone is an LED to this tool: the 1N4727A's 2.463 V at
+  1 mA is within 0.02 V of the green LED's. Read both ways it is a zener. Its knee is
+  soft: 1.1 V at 50 uA and 2.46 V at 1 mA, for a part of 3 V.
+- The first capture named for a blue LED, behind 330 ohm, has no current in it (7.6 mV
+  across the resistor with 2.73 V on the part), and a blue LED behind 9.9 kohm later
+  that morning conducts 50 uA at 2.430 V. So the first was not of a blue LED that conducts as
+  placed; whether it was the wrong way round or not in contact is not established, and
+  it was not repeated behind 330 ohm.
+
+Not kept, from the second round: a BAT85 as placed, whose points are scattered over the
+plot and read as a part with memory (101 mV rms between the sweep going up and coming
+down; the same BAT85 turned round passed nothing); a 1N5817 through which nothing flowed
+as placed; and a UF4007 that the owner said was badly connected. Each is to be taken
+again.
 
 ## A part of three legs
 
