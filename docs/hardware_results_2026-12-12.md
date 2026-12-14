@@ -121,7 +121,7 @@ number went from 4 decimals to 3 or back the readings started over.
 The code was changed that afternoon (README): with PRM on the decimals alone do not start
 the readings over, the ones kept go to the fewer decimals, and a reading of too many
 counts is kept at fewer. And up and down are in the multimeter's list of keys for an
-order. Both in emulation; the image with them has not been on the unit.
+order. Both in emulation first; the image with them was flashed that evening (below).
 
 Earlier that afternoon, with the orders' answers not shown: an order of the blue key
 after which the place went on being painted and readings were kept, and a second one
@@ -129,8 +129,38 @@ after which the paints stopped (2 in 5 s, none in the 17 s after). What the firs
 answered is not known. Under that HOLD each order of PRM was followed by one paint and
 an empty graph.
 
+## The third image, in the evening
+
+With those two changes and the same options: sha256
+`26001a93d7643ccb1629e8bd4e4c5d701f4ffd3ffdc7eede7f60d6a18ee5c41c`, 760964 bytes, ending at
+`0x080C0C84`. `third_image.txt` has what was printed.
+
+- Before flashing, with the second image: `ms[0xF5D]` read as `00`, and up, down, up, down
+  pressed by hand under `fnlink.py keys` (`keys_up_down.txt`): four presses in 24 s, 347
+  reads of the seven blocks of stock's state, and no change in any of them. Then `verify`
+  against the second image, 760740 of 760740 bytes, and a dump of the settings page.
+- The flashing tool: `Size: 743 KB (760964 bytes)`, `SHA256: 26001a93d7643ccb...`,
+  `Firmware flashed`.
+- After it: `verify` against the third image, 760964 of 760964 bytes, the application
+  area exactly it; the calibration table identical in the dumps of before and after;
+  `info` with the graph's line and `the two keys go as orders too`.
+- `press down`: sent by the scan, and `trend` has the graph not on the screen. `press up`:
+  sent, and the graph on the screen at its first pace.
+- `press prm`: sent, `REF on`. Twenty seconds later 39 readings kept, in mV with 3
+  decimals, from -6.100 to 23.900 (`trend_prm_1.txt`); ten seconds after that 58, the 39
+  first among them unchanged (`trend_prm_2.txt`). `press prm` again: sent, no `REF`, and
+  5 s later 10 kept, in V with 4 decimals.
+- The owner's video of the screen in between: `REF`, `4.7000 mV`, the graph with its line
+  advancing from the left and `23.900`, `1min`, `-6.100` beside it.
+
+So with PRM on the readings are kept across the change of decimals of stock's number, and
+the two keys go as orders. In the 58 readings one in eight equals the one before it
+(places 15, 23, 31, 39, 47 and 55), as in the morning's 112 without PRM (places 9, 25, 33,
+41, 49, 96 and 104 of `trend_1.txt`).
+
 ## Not established
 
+- Why one reading in eight of the graph equals the one before it.
 - The graph at five and fifteen minutes over the whole of that time: two minutes of each
   were timed.
 - A change of range with a signal on the leads, with the graph on.

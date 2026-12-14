@@ -306,6 +306,44 @@ for folder in ("2026-12-01_response/same_signal", "2026-12-01_low_frequency/odd_
     check("kept: both probes on one point under several tones (%s): open" % folder, got["kind"] == "open",
           "%s loop %.1f mV" % (got["kind"], 1e3 * got["measure"]["loop"]))
 
+# ---- the bench of 2026-12-14: the same sine through a resistor marked 330 ohm, its value not measured; LEDs of four
+# colours, a 1N5819 and a zener, the last two both ways round
+D = S / "2026-12-14_diodes"
+diodes_base = fnlink.channel_match(D / "same_signal")
+diodes = {f.name: fnlink.component_verdict(f, 330.0, diodes_base) for f in D.iterdir() if f.is_dir()}
+seen = {name: (got["kind"], got.get("family"), round(got["volts"], 3) if "volts" in got else None, got.get("amperes"))
+        for name, got in diodes.items()}
+check("diodes: the yellow LED is of the row of red, orange and yellow by its 1.873 V at 1 mA, the green one of the row of blue, "
+      "white and newer green by its 2.481 V, the 1N5819 a Schottky by its 0.215 V, the zener a silicon junction as placed by "
+      "its 0.692 V",
+      [seen[n] for n in ("led_yellow", "led_green", "1n5819", "zener")]
+      == [("knee", 3, 1.873, 1e-3), ("knee", 4, 2.481, 1e-3), ("knee", 0, 0.215, 1e-3), ("knee", 1, 0.692, 1e-3)], str(seen))
+check("diodes: the white LED, whose current only begins in the last levels of the sweep (47 mV across the resistor over its "
+      "top quarter, under what counts as a current), is a knee of that same row by its 2.817 V at 200 uA, not an open circuit",
+      seen["led_white"] == ("knee", 4, 2.817, 200e-6) and "the sweep does not reach 1 mA" in diodes["led_white"]["lines"][0]
+      and 0.04 < fnlink.component_top(diodes["led_white"]["points"], 330.0)[0] < fnlink.COMPONENT_OPEN_BASE,
+      str(seen["led_white"]))
+was, fnlink.COMPONENT_LED_OVER = fnlink.COMPONENT_LED_OVER, 2.9
+under = fnlink.component_verdict(D / "led_blue", 330.0, diodes_base)
+fnlink.COMPONENT_LED_OVER = was
+check("diodes: the blue LED, the right way round, is nothing that flows (7.6 mV across the resistor with 2.73 V on it), and the "
+      "line says an LED of a higher knee may be what it is; the 1N5819 turned round and no part say the same; with the voltage "
+      "from which that is said put over what the part gets, it is not said",
+      [seen[n][0] for n in ("led_blue", "1n5819_reversed", "same_signal")] == ["open"] * 3
+      and all("an LED whose knee is over the 2.7" in diodes[n]["lines"][0] for n in ("led_blue", "1n5819_reversed", "same_signal"))
+      and under["kind"] == "open" and "an LED whose knee" not in under["lines"][0] and was == 2.3,
+      str([diodes[n]["lines"][0][-120:] for n in ("led_blue", "1n5819_reversed")]))
+pair = fnlink.component_both(diodes["zener"], diodes["zener_reversed"])
+one = fnlink.component_both(diodes["1n5819"], diodes["1n5819_reversed"])
+check("diodes, both ways round: the zener is a zener, a silicon junction one way and a knee at 2.526 V at 500 uA the other; the "
+      "1N5819 conducts one way only and is a Schottky",
+      pair["kind"] == "zener" and seen["zener_reversed"] == ("knee", 4, 2.526, 500e-6)
+      and one["kind"] == "diode" and "a Schottky or a germanium diode" in one["lines"][0],
+      "%s %s %s" % (pair["kind"], one["kind"], seen["zener_reversed"]))
+loops = [1e3 * got["measure"]["loop"] for got in diodes.values()]
+check("diodes: the nine captures leave 4.5 to 7.5 mV between the sweep going up and coming down",
+      4.4 < min(loops) and max(loops) < 7.6, "%.2f to %.2f" % (min(loops), max(loops)))
+
 # ---- the bench of 2026-12-11: a sine of 100 Hz through a resistor marked 2 kohm, its value not measured
 B = S / "2026-12-11_component"
 bench_base = fnlink.channel_match(B / "same_signal")

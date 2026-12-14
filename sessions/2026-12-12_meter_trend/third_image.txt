@@ -1,0 +1,52 @@
+# The third image of the day (26001a93..., 760964 bytes): PRM's readings kept at fewer decimals, up and down as orders.
+# What the commands printed, as the owner pasted it; the prompts and the paths are left out.
+
+# With the second image still on the unit: fnlink.py read 0x20001055 1, then the guided log of keys_up_down.txt
+20001055  00                                               .
+
+# fnlink.py verify <the second image>, then dump-cal (its output to a file)
+  760740 / 760740 bytes
+MATCH    the application area of the MCU flash is exactly this image
+  4096 / 4096 bytes
+  4096 / 4096 bytes
+
+# scripts/iap_flash.py flash <the third image> (OpenScope-2C53T's tool), the unit in upgrade mode
+Flash plan
+  Size:    743 KB  (760964 bytes)
+  SHA256:  26001a93d7643ccb...  (unrecognized - flash at your own risk)
+Flashing
+  Writing image               100%
+  Device flashing & verifying 100%
+Done
+  Firmware flashed - the device is rebooting into the new image.
+
+# fnlink.py verify <the third image>, dump-cal, cal-info <before> <after> (the SAME line), info (two lines)
+  760964 / 760964 bytes
+MATCH    the application area of the MCU flash is exactly this image
+  4096 / 4096 bytes
+  4096 / 4096 bytes
+SAME     the calibration table is identical in both; what differs is outside it
+system mode  1 (multimeter)
+screen       the multimeter's: up puts a graph of the last readings where the three boxes are, up again makes it slower, down brings the boxes back (trend); the two keys go as orders too (press up, press down)
+
+# function dcv (last line); press down (its result); trend (first line); press up (its result); trend (first line)
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 1, unit code 0, HOLD off
+result       sent by the instrument's key scan
+graph        not on the screen: the boxes are; a reading every 0.536 s, 112 of them 1 min; 3 kept of 112; 532 paints so far (modulo 65536)
+result       sent by the instrument's key scan
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 6 kept of 112; 543 paints so far (modulo 65536)
+
+# press prm (result and the meter's line); sleep 20; trend (trend_prm_1.txt); sleep 10; trend (trend_prm_2.txt);
+# press prm; sleep 5; trend (two lines)
+result       sent by the instrument's key scan
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 0, HOLD off, REF on (PRM: the number is the reading less its reference)
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 39 kept of 112; 875 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 3 decimals
+from         -6.100 to 23.900; the last 22.900
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 58 kept of 112; 937 paints so far (modulo 65536)
+of           DC Voltage, less PRM's reference, in mV with 3 decimals
+from         -6.100 to 23.900; the last -3.200
+result       sent by the instrument's key scan
+meter        menu 1 (voltage), measuring 1 (DC Voltage), variant 1, screen byte 0, unit code 1, HOLD off, state value -0.0082 V
+graph        on the screen; a reading every 0.536 s, 112 of them 1 min; 10 kept of 112; 972 paints so far (modulo 65536)
+of           DC Voltage, in V with 4 decimals
