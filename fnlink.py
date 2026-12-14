@@ -1184,6 +1184,8 @@ COMPONENT_FLAT = 0.06           # volts: a sinusoid of CH2 smaller than a count 
 COMPONENT_TAU_SAMPLES = 5       # with no tone, a time constant shorter than this many samples is not fitted
 # Both over the top quarter of the sweep, where a part that conducts at all conducts most:
 COMPONENT_OPEN, COMPONENT_OPEN_BASE = 0.15, 0.06    # volts across the resistor at most: nothing flows that can be told
+COMPONENT_LATE = 2              # ... unless `curve` reads the part at this many of its currents, 100 uA to 1 mA: a knee
+COMPONENT_LED_OVER = 2.3        # volts the part gets with nothing flowing, from which an LED may be what does not conduct yet
 COMPONENT_SHORT = 0.12          # volts across the part at most: nothing across it that can be told
 COMPONENT_LINE = 0.05           # volts rms left by a straight line through the levels: a resistor (0.019 to 0.021 with
 #                                 the probes on one point; 0.095 to 0.198 with the kept diodes and the LED)
@@ -1436,10 +1438,17 @@ def component_verdict(folder, ohms: float, match=None, probe: float = COMPONENT_
     slope, zero, left = component_line(points, ohms)
     drop, held_v, gen = component_top(points, ohms)
     limit = COMPONENT_OPEN_BASE if match else COMPONENT_OPEN
-    if drop < limit:
+    # A knee that begins in the last levels of the sweep leaves little across the resistor over its top quarter, and
+    # is a knee all the same if `curve` reads it at two of its currents: a white LED behind 330 ohm (2026-12-14).
+    late = [a for a in CURVE_CURRENTS if CURVE_SLOPE_FROM <= a <= 1e-3 and curve_voltage_at(points, a) is not None]
+    late_knee = len(late) >= COMPONENT_LATE and component_current_at(points, top_v / 2) <= COMPONENT_KNEE * top_i
+    if drop < limit and not late_knee:
         out.update(kind="open", at_least=ohms * (gen - limit) / limit)
         say("nothing flows that this can tell: %s across the resistor at the top of the sweep. An open circuit, more than %s, or "
-            "a diode or an LED the wrong way round (turn the part round and capture again)" % (_eng(drop, "V"), _eng(out["at_least"], "ohm")))
+            "a diode or an LED the wrong way round (turn the part round and capture again)%s"
+            % (_eng(drop, "V"), _eng(out["at_least"], "ohm"),
+               "; or an LED whose knee is over the %.2f V it gets here, as a blue one read: a larger resistor between the "
+               "probes tells a smaller current" % held_v if held_v >= COMPONENT_LED_OVER else ""))
     elif held_v < COMPONENT_SHORT:
         out.update(kind="short", at_most=ohms * COMPONENT_SHORT / (gen - COMPONENT_SHORT))
         say("nothing across it that this can tell: %s at the top of the sweep. A short circuit, or less than %s" % (

@@ -195,7 +195,8 @@ not on its entry 5 they do nothing; with `0xB` there and the menu on entry 5 the
 command. Run in emulation over those cases, the handlers change that one byte or none,
 and get to `0x0800A3CA` and `0x0800ABA4` in the last. Twenty-one instructions of the
 image store that byte, these two among them; what puts `0xB` in it, and what the command
-does, were not read. With 0 in it, as it is in the RAM of the unit that the tests run on,
+does, were not read. With 0 in it, as it is in the RAM of the unit that the tests run on
+and as it read on the unit on 2026-12-12 before the two keys were first ordered,
 up and down change nothing of stock's: that is what `--meter-trend` goes by to take the
 two as orders.
 

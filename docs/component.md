@@ -36,7 +36,10 @@ junction one way and a higher knee the other is a zener; nothing both ways is no
    wrong values.
 3. **A part that does not** is read off `curve`'s points. Under 0.15 V across the resistor
    over the top quarter of the sweep (0.06 V with `--base`): nothing flows that it can
-   tell. Under 0.12 V across the part there: a short. A straight line through the points
+   tell, unless `curve` reads the part at two of its currents from 100 uA up, which is a
+   knee that begins in the last levels of the sweep (a white LED behind 330 ohm). Where
+   nothing flows and the part gets 2.3 V or more, the line adds that an LED of a higher
+   knee reads so too. Under 0.12 V across the part there: a short. A straight line through the points
    that leaves under 50 mV rms and crosses zero within 0.12 V: a resistor, its value from
    the line's slope. Otherwise, if the current at half the top voltage is under a fifth of
    the top current, a knee, and the family goes by its voltage at 1 mA:
@@ -110,9 +113,9 @@ ends); a wire, 10 ohm, nothing, 1 Mohm; junctions of each row of the table; capa
 22 nF, 20 % at 22 uF), 100 uF and 1000 uF, which it bounds, 4.7 nF, which is open to it,
 and 1 uF with 2.2 kohm across it; and, for `--reverse`, a zener, two junctions back to
 back, and a capacitor that leaks one way. Real resistors and real capacitors under the
-sine came with the bench below. No capture of a Schottky or a germanium diode, of a
-zener or of an LED that is not red is kept, so the first and last rows of the table, the
-split of the LEDs by colour and the zener have no real part behind them yet. The unit's
+sine came with the bench below, and a Schottky, a zener and LEDs of four more colours
+with the one of 2026-12-14. No capture of a germanium diode or of an infrared LED is
+kept, nor of a zener of over 3.6 V. The unit's
 levels are not of equal width ([`curve.md`](curve.md)); what that does to a capacitor read
 from a sine is not known.
 
@@ -152,6 +155,42 @@ What that does and does not show:
   1 kohm and 2.2 mA.
 - The first three captures of the day had a CH1 that did not move, and `component` refused
   them: the clips and hooks were on the parts' own leads, and it was a contact.
+
+## Diodes and LEDs at the bench, 2026-12-14
+
+The same circuit and the same sine, with a resistor marked 330 ohm (not measured) and the
+captures in [`sessions/2026-12-14_diodes`](../sessions/2026-12-14_diodes). What `curve`
+reads of each, in volts, with those of the red LED of 2026-12-11 behind its 2 kohm:
+
+| The part | 100 uA | 200 uA | 500 uA | 1 mA | For each tenfold | `component` says |
+|---|---|---|---|---|---|---|
+| a 1N5819 | 0.129 | 0.150 | 0.183 | 0.215 | 137 mV | a Schottky or a germanium diode; turned round, nothing |
+| the zener, as a diode | 0.630 | 0.646 | 0.659 | 0.692 | 91 mV | a silicon junction |
+| the zener turned round | 2.072 | 2.221 | 2.526 | | 650 mV | with the other way, a zener diode |
+| a red LED (2026-12-11) | 1.734 | 1.763 | 1.796 | | 88 mV | an LED: red, orange, yellow or an older green |
+| a yellow LED | 1.793 | 1.837 | 1.865 | 1.873 | 104 mV | the same |
+| a green LED | 2.166 | 2.208 | 2.416 | 2.481 | 314 mV | an LED: blue, white or a newer green |
+| a white LED | 2.628 | 2.817 | | | | the same, by its 2.817 V at 200 uA |
+| a blue LED | | | | | | nothing flows: 7.6 mV across the resistor with 2.73 V on the part |
+
+- Every part that conducted is in the row of the table above that its kind belongs to.
+  The yellow LED and the red one are 0.06 V apart at 100 uA: the row they share is not
+  split by colour.
+- The green LED, the white one and the zener turned round gain 0.3 to 0.65 V for each
+  tenfold of current, where the 0.1 V of the rule is what the others gain. The rule only
+  chooses the row, and each of the three is in its row by a margin.
+- The white LED was first said to be an open circuit: its current begins in the last
+  levels of the sweep and left 47 mV across the resistor over the top quarter, under the
+  60 mV that count as a current. `curve` read it at 100 and at 200 uA all the while. That
+  is what the exception in step 3 is for; with it the nine captures read as the table has
+  them.
+- The blue LED, its long lead on the resistor's side as the others, does not conduct at
+  what the generator reaches: `curve` reads no current of it. It is told from an open
+  circuit by nothing here. A larger resistor makes the same current a larger voltage;
+  that was not tried.
+- The zener was named by the owner as 1N4279A, from a kit that has 1N4727A (3 V) to
+  1N4756A (47 V); which of them it was is not established. Its knee at 500 uA is at
+  2.526 V.
 
 ## A part of three legs
 
