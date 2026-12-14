@@ -1185,7 +1185,6 @@ COMPONENT_TAU_SAMPLES = 5       # with no tone, a time constant shorter than thi
 # Both over the top quarter of the sweep, where a part that conducts at all conducts most:
 COMPONENT_OPEN, COMPONENT_OPEN_BASE = 0.15, 0.06    # volts across the resistor at most: nothing flows that can be told
 COMPONENT_LATE = 2              # ... unless `curve` reads the part at this many of its currents, 100 uA to 1 mA: a knee
-COMPONENT_LED_OVER = 2.3        # volts the part gets with nothing flowing, from which an LED may be what does not conduct yet
 COMPONENT_SHORT = 0.12          # volts across the part at most: nothing across it that can be told
 COMPONENT_LINE = 0.05           # volts rms left by a straight line through the levels: a resistor (0.019 to 0.021 with
 #                                 the probes on one point; 0.095 to 0.198 with the kept diodes and the LED)
@@ -1200,7 +1199,13 @@ COMPONENT_KNEES = ((0.12, 0.42, "a Schottky or a germanium diode"),
                    (0.85, 1.45, "two silicon junctions in series (a Darlington's base and emitter, two diodes), or an infrared LED"),
                    (1.45, 2.30, "an LED: red, orange, yellow or an older green"),
                    (2.30, 9.99, "an LED: blue, white or a newer green; or a zener of under 3 V the wrong way round"))
-COMPONENT_DECADE = 0.1          # volts a tenfold of current, to bring a voltage read at another current to 1 mA
+# Volts that each row's lower bound comes down for a tenfold less current than 1 mA, where the sweep does not reach
+# 1 mA. 0.1 is what the junctions and the red and yellow LEDs kept gain for a tenfold (0.09 to 0.16); the last row's
+# is what the green LED of 2026-12-14 gains, 2.15 V at 50 uA and 2.48 V at 1 mA, so that it is in its row at any of them.
+COMPONENT_DECADES = (0.1, 0.1, 0.1, 0.1, 0.28)
+# Currents under `curve`'s lowest that are read too where they are this many volts across the resistor: 20 uA from
+# 5 kohm, 50 uA from 2 kohm. A blue, a white and a green LED behind 9.9 kohm reach 50 to 85 uA (2026-12-14).
+COMPONENT_SMALL, COMPONENT_SMALL_DROP = (10e-6, 20e-6, 50e-6), 0.1
 # A silicon junction's size, by its voltage at 1 mA read with --base: the kept small diodes and transistors
 # (two 1N4148 in four captures, a 1N4007, a BC547B) gave 0.616 to 0.635 V, a 1N5408 (3 A) 0.569 V and a 6A6
 # (6 A) 0.495 V. The limits are half way between; one part stands behind each of the two lower bands.
@@ -1373,6 +1378,21 @@ def component_current_at(points, volts: float) -> float:
     return by_volts[0][1] if volts < by_volts[0][0] else by_volts[-1][1]
 
 
+def component_currents(ohms: float) -> list:
+    """The currents a knee is read at behind `ohms`: `curve`'s from 100 uA, and the smaller ones that are
+    COMPONENT_SMALL_DROP across that resistor."""
+    return [a for a in COMPONENT_SMALL if a * ohms >= COMPONENT_SMALL_DROP] + [a for a in CURVE_CURRENTS if a >= CURVE_SLOPE_FROM]
+
+
+def component_family(volts: float, amperes: float):
+    """The row of COMPONENT_KNEES for a knee of `volts` at `amperes`, 1 mA or less: each row's bounds are its bounds
+    at 1 mA less COMPONENT_DECADES for each tenfold; None under the first row."""
+    tenfolds = math.log10(1e-3 / amperes)
+    lows = [low - rate * tenfolds for (low, _, _), rate in zip(COMPONENT_KNEES, COMPONENT_DECADES)]
+    highs = lows[1:] + [COMPONENT_KNEES[-1][1]]
+    return next((k for k in range(len(lows)) if lows[k] <= volts < highs[k]), None)
+
+
 def component_verdict(folder, ohms: float, match=None, probe: float = COMPONENT_PROBE_OHMS) -> dict:
     """What the part between CH2's point and ground is, with OHMS between CH1's point and CH2's.
 
@@ -1445,10 +1465,7 @@ def component_verdict(folder, ohms: float, match=None, probe: float = COMPONENT_
     if drop < limit and not late_knee:
         out.update(kind="open", at_least=ohms * (gen - limit) / limit)
         say("nothing flows that this can tell: %s across the resistor at the top of the sweep. An open circuit, more than %s, or "
-            "a diode or an LED the wrong way round (turn the part round and capture again)%s"
-            % (_eng(drop, "V"), _eng(out["at_least"], "ohm"),
-               "; or an LED whose knee is over the %.2f V it gets here, as a blue one read: a larger resistor between the "
-               "probes tells a smaller current" % held_v if held_v >= COMPONENT_LED_OVER else ""))
+            "a diode or an LED the wrong way round (turn the part round and capture again)" % (_eng(drop, "V"), _eng(out["at_least"], "ohm")))
     elif held_v < COMPONENT_SHORT:
         out.update(kind="short", at_most=ohms * COMPONENT_SHORT / (gen - COMPONENT_SHORT))
         say("nothing across it that this can tell: %s at the top of the sweep. A short circuit, or less than %s" % (
@@ -1470,13 +1487,12 @@ def component_verdict(folder, ohms: float, match=None, probe: float = COMPONENT_
             say("of the E24 series, %s is the nearest; %s" % (_eng(nearest, "ohm"), "it is the only one in that range" if len(series) == 1
                 else "%s are in that range" % ", ".join(_eng(r, "ohm") for r in series)))
     else:
-        reached = [(a, curve_voltage_at(points, a)) for a in CURVE_CURRENTS if a >= CURVE_SLOPE_FROM]
+        reached = [(a, curve_voltage_at(points, a)) for a in component_currents(ohms)]
         reached = [(a, v) for a, v in reached if v is not None]
         at = [(a, v) for a, v in reached if a <= 1e-3]
         if at and component_current_at(points, top_v / 2) <= COMPONENT_KNEE * top_i:
             amperes, volts = at[-1]
-            at_1ma = volts + COMPONENT_DECADE * math.log10(1e-3 / amperes)
-            family = next((k for k, (low, high, _) in enumerate(COMPONENT_KNEES) if low <= at_1ma < high), None)
+            family = component_family(volts, amperes)
             out.update(kind="knee", volts=volts, amperes=amperes, family=family)
             if family is None:
                 say("it conducts with a knee, %.3f V at %s, which is under any junction this tool knows" % (volts, _eng(amperes, "A")))
