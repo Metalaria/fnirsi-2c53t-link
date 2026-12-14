@@ -1051,19 +1051,16 @@ def curve_pairs(folder) -> tuple:
     return sweeping, len(pairs) - len(sweeping)
 
 
-def curve_points(folder, ohms: float, match=None) -> tuple:
-    """The curve of the part between CH2's point and ground, with OHMS between CH1's point and CH2's:
-    ([(volts across the part, amperes through it, samples)], pairs of records, sample period).
+def curve_levels(folder, match=None) -> tuple:
+    """Each level CH1 takes in a folder's records (a count of its converter), in the order of the level:
+    ([(the level in volts, the voltage before the resistor, the voltage at CH2's point, samples)], pairs of
+    records, sample period).
 
-    One point per level CH1 takes (a count of its converter): CH2's samples at that level are averaged,
-    which gives the voltage finer than a count of CH2. `match` is channel_match's of a capture of the same
-    signal on both channels. With it, the voltage before the resistor is what CH2 itself read at that
-    level of CH1 in that capture, so the drop across the resistor is a difference of two readings of CH2,
-    and levels that capture has fewer than CURVE_MIN_SAMPLES of are left out; without it the two channels
-    are taken to agree. Points come in the order of CH1's level."""
+    CH2's samples at a level are averaged, which gives the voltage finer than a count of CH2. `match` is
+    channel_match's of a capture of the same signal on both channels. With it, the voltage before the
+    resistor is what CH2 itself read at that level of CH1 in that capture, and levels that capture has fewer
+    than CURVE_MIN_SAMPLES of are left out; without it the two channels are taken to agree."""
     pairs, still = curve_pairs(folder)
-    if ohms <= 0:
-        raise LinkError("--ohms is the resistor between the two probes, in ohms")
     if not pairs:
         raise LinkError("CH1 does not sweep in any of the %d pairs of %s: there is no curve to draw" % (still, folder))
     levels = {}
@@ -1074,7 +1071,7 @@ def curve_points(folder, ohms: float, match=None) -> tuple:
             level = levels.setdefault(x, [0, 0.0])
             level[0] += 1
             level[1] += y
-    points = []
+    out = []
     for x in sorted(levels):
         count, total = levels[x]
         if count < CURVE_MIN_SAMPLES:
@@ -1087,10 +1084,23 @@ def curve_points(folder, ohms: float, match=None) -> tuple:
                 continue
             across = (total / count - match["offset"]) / match["gain"]
             before = (same - match["offset"]) / match["gain"]
-        points.append((across, (before - across) / ohms, count))
-    if len(points) < CURVE_MIN_LEVELS:
-        raise LinkError("CH1 takes %d levels in %s: there is no sweep to draw a curve from" % (len(points), folder))
-    return points, len(pairs), pairs[0][0]["settings"]["sample_period"]
+        out.append((x, before, across, count))
+    if len(out) < CURVE_MIN_LEVELS:
+        raise LinkError("CH1 takes %d levels in %s: there is no sweep to draw a curve from" % (len(out), folder))
+    return out, len(pairs), pairs[0][0]["settings"]["sample_period"]
+
+
+def curve_points(folder, ohms: float, match=None) -> tuple:
+    """The curve of the part between CH2's point and ground, with OHMS between CH1's point and CH2's:
+    ([(volts across the part, amperes through it, samples)], pairs of records, sample period).
+
+    One point per level CH1 takes, as curve_levels gives them: with `match` the drop across the resistor is
+    a difference of two readings of CH2. Points come in the order of CH1's level."""
+    curve_pairs(folder)                 # no records at all is said before a wrong --ohms
+    if ohms <= 0:
+        raise LinkError("--ohms is the resistor between the two probes, in ohms")
+    levels, pairs, period = curve_levels(folder, match)
+    return [(across, (before - across) / ohms, count) for _, before, across, count in levels], pairs, period
 
 
 def curve_smooth(points) -> list:
@@ -1671,6 +1681,156 @@ def cmd_transistor(args) -> int:
                                     else "nothing flows" if v["kind"] == "open" else v["lines"][0]))
     for k, line in enumerate(transistor_verdict(ways)["lines"]):
         print("%-12s %s" % ("transistor" if k == 0 else "", line))
+    return 0
+
+
+# ---- `gain`: a transistor's current gain, from two captures of one circuit
+# The generator goes through one resistor to the base and through another to the collector, the emitter on its
+# ground (an NPN); CH1 stays on the generator's end of both, and CH2 is on the base in one capture and on the
+# collector in the other. At each level of CH1 the first gives the base current and the second the collector's.
+# Both legs hang from the one generator, so the collector is over the base's voltage exactly while the collector's
+# current times its resistor is under the base's times its own: while the gain is under the resistors' ratio.
+# Over that the transistor is saturated and only a bound is given.
+GAIN_CURRENTS = (100e-6, 200e-6, 500e-6, 1e-3, 2e-3, 5e-3, 10e-3)     # collector currents the gain is given at
+GAIN_BASE_DROP = 0.25           # volts across the base's resistor under which no base current is read: six counts
+GAIN_COLLECTOR_DROP = 0.1       # the same for the collector's resistor, as for a part's small currents
+
+
+def gain_points(on_base, on_collector, base_ohms: float, collector_ohms: float, match=None, pnp: bool = False,
+                probe: float = COMPONENT_PROBE_OHMS) -> tuple:
+    """([{"generator", "vbe", "ib", "vce", "ic", "base_drop", "collector_drop", "samples"}], pairs of the two
+    captures): one for each level of CH1 that both captures have, in the order of the level. The two drops are
+    the volts across each resistor that are the transistor's own doing: with an NPN, what CH2's megohm on the
+    base takes through the base's resistor is left out of the first, so that no transistor at all gives none.
+
+    An NPN has its emitter on the generator's ground and each resistor from the generator to a leg. A PNP has
+    its emitter on the generator and each resistor from a leg to ground, so the resistors' drops are what CH2
+    reads. Voltages and currents are given positive for both.
+
+    The megohm of CH2 is on the collector in the capture the collector's current is read from, and takes a
+    part of the resistor's current there: it is taken off (an NPN) or added (a PNP). It is not on the base in
+    that capture, so the base's current there is all of its resistor's, as read in the other."""
+    if base_ohms <= 0 or collector_ohms <= 0:
+        raise LinkError("--rb and --rc are the two resistors, to the base and to the collector, in ohms")
+    first, base_pairs, _ = curve_levels(on_base, match)
+    second, collector_pairs, _ = curve_levels(on_collector, match)
+    at_base = {x: across for x, _, across, _ in first}
+    out = []
+    for x, before, across, count in second:
+        if x not in at_base:
+            continue
+        b = at_base[x]
+        if pnp:
+            vbe, base_drop, vce, collector_drop = before - b, b, before - across, across
+            ic, own = across / collector_ohms + across / probe, base_drop
+        else:
+            vbe, base_drop, vce, collector_drop = b, before - b, across, before - across
+            ic, own = (before - across) / collector_ohms - across / probe, base_drop - b * base_ohms / probe
+        out.append({"generator": before, "vbe": vbe, "ib": base_drop / base_ohms, "vce": vce, "ic": ic,
+                    "base_drop": own, "collector_drop": collector_drop, "samples": count})
+    if len(out) < CURVE_MIN_LEVELS:
+        raise LinkError("the two captures share %d levels of CH1: they are not of one sweep" % len(out))
+    return out, (base_pairs, collector_pairs)
+
+
+def gain_verdict(points: list, base_ohms: float, collector_ohms: float) -> dict:
+    """What the points of gain_points say: {"kind", "lines"} and, by kind:
+
+    "gain": "at" [(collector current, gain, base current, volts on the collector)] for each of GAIN_CURRENTS
+    the transistor reaches while its collector is not under its base, "active" (the least and the most
+    collector current of that stretch), "top" (the gain at its end) and "saturates" (whether the sweep goes
+    on past it). "saturated": it is saturated wherever both currents are read, and "over" is the collector
+    current over the base current at the sweep's top, which its gain is more than. "no base": no base current is read.
+    "no collector": a base current and no collector current, and "under" what the gain is less than."""
+    read = [p for p in points if p["base_drop"] >= GAIN_BASE_DROP]
+    top = points[-1]
+    if read:
+        moved = max(p["vbe"] for p in read) - min(p["vbe"] for p in read)
+        drop = max(p["base_drop"] for p in read) - min(p["base_drop"] for p in read)
+        if moved > drop:
+            return {"kind": "not a base", "lines": [
+                "CH2 was not on a base that conducts: where a current is read, the voltage from base to emitter moves %s "
+                "and the drop across the base's resistor %s, and a junction holds its voltage while its current grows. "
+                "The other kind of transistor (--pnp is for a PNP wired as one), the legs, or the two folders exchanged"
+                % (_eng(moved, "V"), _eng(drop, "V"))]}
+    if not read:
+        return {"kind": "no base", "lines": [
+            "no base current that this can read: %s across the base's resistor at the top of the sweep, where it takes %s. "
+            "The legs, the contacts, or the other kind of transistor (--pnp is for a PNP wired as one)"
+            % (_eng(max(p["base_drop"] for p in points), "V"), _eng(GAIN_BASE_DROP, "V"))]}
+    both = [p for p in read if p["collector_drop"] >= GAIN_COLLECTOR_DROP]
+    if not both:
+        under = GAIN_COLLECTOR_DROP / collector_ohms / read[-1]["ib"]
+        return {"kind": "no collector", "under": under, "lines": [
+            "%s into the base at the top of the sweep and no collector current that this can read (under %s): a gain "
+            "under %.0f, or the collector's leg is not the collector" % (
+                _eng(read[-1]["ib"], "A"), _eng(GAIN_COLLECTOR_DROP / collector_ohms, "A"), under)]}
+    active = [p for p in both if p["vce"] >= p["vbe"]]
+    if len(active) < 3:
+        # the last three levels of the sweep, where both drops are largest: a saturated transistor passes less
+        # collector current for its base current than its gain would
+        last = both[-3:]
+        ic, ib = sum(p["ic"] for p in last) / len(last), sum(p["ib"] for p in last) / len(last)
+        return {"kind": "saturated", "over": ic / ib, "lines": [
+            "saturated wherever its two currents are read: the collector is under the base's voltage from %s into the "
+            "base on. Its gain is over %.0f (%s through the collector for %s into the base at the sweep's top)" % (
+                _eng(both[0]["ib"], "A"), ic / ib, _eng(ic, "A"), _eng(ib, "A")),
+            "a gain is read only while it is under the resistor to the base over the one to the collector, %.0f here: a "
+            "smaller resistor to the collector, or a larger one to the base" % (base_ohms / collector_ohms)]}
+    smooth = []
+    for k in range(len(active)):
+        near = active[max(0, k - 1):k + 2]
+        weight = sum(p["samples"] for p in near)
+        smooth.append(tuple(sum(p[key] * p["samples"] for p in near) / weight for key in ("ic", "ib", "vce")))
+    at = []
+    for amperes in GAIN_CURRENTS:
+        found = None
+        for (i0, b0, v0), (i1, b1, v1) in zip(smooth, smooth[1:]):
+            if i0 < amperes <= i1:
+                part = (amperes - i0) / (i1 - i0)
+                found = (amperes, amperes / (b0 + (b1 - b0) * part), b0 + (b1 - b0) * part, v0 + (v1 - v0) * part)
+        if found:
+            at.append(found)
+    low, high = smooth[0], smooth[-1]
+    saturates = active[-1] is not both[-1]
+    lines = ["%.0f at %s through the collector (%s into the base, %.2f V on the collector)" % (g, _eng(a, "A"), _eng(b, "A"), v)
+             for a, g, b, v in at]
+    if not at:
+        lines.append("%.0f at %s through the collector (%s into the base, %.2f V on the collector): none of the round "
+                     "currents is reached" % (high[0] / high[1], _eng(high[0], "A"), _eng(high[1], "A"), high[2]))
+    if saturates:
+        lines.append("read from %s to %s through the collector; over that its gain is more than the resistor to the base "
+                     "over the one to the collector, %.0f, and it is saturated (the collector under the base's voltage), up "
+                     "to the sweep's %s. A smaller resistor to the collector reads further" % (
+                         _eng(low[0], "A"), _eng(high[0], "A"), base_ohms / collector_ohms, _eng(top["ic"], "A")))
+    else:
+        lines.append("read from %s to %s through the collector, the top of the sweep, with %.2f V left on the collector "
+                     "there: not saturated" % (_eng(low[0], "A"), _eng(high[0], "A"), active[-1]["vce"]))
+    return {"kind": "gain", "at": at, "active": (low[0], high[0]), "top": high[0] / high[1], "saturates": saturates, "lines": lines}
+
+
+def cmd_gain(args) -> int:
+    """A transistor's current gain from two captures of one circuit, CH2 on its base and CH2 on its collector."""
+    match = channel_match(args.base) if args.base else None
+    if match and match["left"] > CURVE_REFERENCE_LEFT:
+        raise LinkError("%s is not the same signal on both channels: CH2 is %s rms away from its line on CH1" % (args.base, _eng(match["left"], "V")))
+    points, pairs = gain_points(args.on_base, args.on_collector, args.rb, args.rc, match, args.pnp)
+    print("records      %d pairs with CH2 on the base in %s, %d with CH2 on the collector in %s%s" % (
+        pairs[0], args.on_base, pairs[1], args.on_collector, "; CH2 against itself in %s" % args.base if match else "; no --base"))
+    print("circuit      %s: %s to the base, %s to the collector; %d levels of CH1 in both captures" % (
+        "a PNP, its emitter on the generator" if args.pnp else "an NPN, its emitter on ground",
+        _eng(args.rb, "ohm"), _eng(args.rc, "ohm"), len(points)))
+    top = points[-1]
+    print("sweep        up to %.2f V on the generator; there %s into the base with %.3f V on it, %s through the collector "
+          "with %.2f V on it" % (top["generator"], _eng(top["ib"], "A"), top["vbe"], _eng(top["ic"], "A"), top["vce"]))
+    for k, line in enumerate(gain_verdict(points, args.rb, args.rc)["lines"]):
+        print("%-12s %s" % ("gain" if k == 0 else "", line))
+    if args.csv:
+        with open(args.csv, "w", newline="") as f:
+            f.write("generator,vbe,ib,vce,ic,samples\n")
+            for p in points:
+                f.write("%.4f,%.4f,%.9f,%.4f,%.7f,%d\n" % (p["generator"], p["vbe"], p["ib"], p["vce"], p["ic"], p["samples"]))
+        print("csv          %d levels written to %s" % (len(points), args.csv))
     return 0
 
 
@@ -5243,6 +5403,17 @@ def main(argv=None, transport=None) -> int:
     p.add_argument("--ohms", type=float, required=True, help="the resistor between the two probes, in ohms")
     p.add_argument("--base", metavar="FOLDER", help="folder taken with no part, as for `component`")
     p.set_defaults(fn=cmd_transistor, offline=True)
+    p = sub.add_parser("gain", help="a transistor's current gain from two captures of one circuit: the generator through one "
+                                     "resistor to the base and through another to the collector, CH1 on the generator, CH2 on "
+                                     "the base and then on the collector (no device needed)")
+    p.add_argument("on_base", help="folder written by `scope` with CH2 on the transistor's base")
+    p.add_argument("on_collector", help="folder written by `scope` with CH2 on its collector, nothing else changed")
+    p.add_argument("--rb", type=float, required=True, help="the resistor to the base, in ohms")
+    p.add_argument("--rc", type=float, required=True, help="the resistor to the collector, in ohms")
+    p.add_argument("--pnp", action="store_true", help="a PNP: its emitter on the generator, each resistor from a leg to ground")
+    p.add_argument("--base", metavar="FOLDER", help="folder taken with both probes on one point, as for `curve`")
+    p.add_argument("--csv", type=Path, metavar="OUT", help="also write each level: generator, vbe, ib, vce, ic, samples")
+    p.set_defaults(fn=cmd_gain, offline=True)
     p = sub.add_parser("levels", help="how wide each level of the records is, from records saved by `scope` of a slow smooth ramp (no device needed)")
     p.add_argument("folder", type=Path, help="records of a triangle of a few hertz after a resistor and a capacitor, on one channel or both")
     p.add_argument("--csv", type=Path, metavar="OUT", help="also write a row per level: channel, level, samples, width, how far its centre is from an even scale")
