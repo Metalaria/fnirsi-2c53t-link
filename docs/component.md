@@ -303,14 +303,55 @@ there.
 current under 0.1 V across its own. The collector's voltage is not held: it is the
 generator's less the resistor's drop, a different one at each current, and it is printed.
 A Darlington's gain is over any ratio these resistors make with currents the generator
-gives. The two folders exchanged are not always told from the two in order. Without
-`--base` the two channels' difference is in the result: 16 % at 1 mA and 7 % at 2 mA on a
-built transistor of gain 100.
+gives. Without `--base` the two channels' difference is in the result: 16 % at 1 mA and
+7 % at 2 mA on a built transistor of gain 100.
 
-**Built records only.** Transistors of gain 5, 100, 250 (a PNP) and 450, one whose gain
-grows with the current, a Darlington, no transistor, a collector that takes nothing and
-each kind read as the other (`test/test_gain.py`): the gain within 4 to 6 % where one is
-given. No real transistor has been read with it yet.
+**What else it says.** A saturated transistor's bound is given at each round current too,
+with how far the collector is under the base there. An NPN's two folders exchanged are
+refused: with the transistor off, CH2 reads all of the generator behind the collector's
+resistor and, behind 100 kohm, the 0.91 of it that its own megohm leaves; exchanged, they
+would read as a gain near the resistors' ratio. A PNP's are not told. And a line
+`emitter` when the voltage from base to emitter grows with the current as through a
+resistance in the emitter's own path, of 10 ohm or more and 0.06 V or more at the sweep's
+top: the gain does not go by it, both currents being read across their own resistors, but
+the voltages printed do.
+
+**Built records.** Transistors of gain 5, 100, 250 (a PNP), 290 and 450, one whose gain
+grows with the current, a Darlington, no transistor, a collector that takes nothing, each
+kind read as the other, and 0, 5 and 47 ohm in the emitter's path (`test/test_gain.py`):
+the gain within 4 to 6 % where one is given.
+
+### One BC547B, 2026-12-14
+
+The first real transistor, on one unit: the sine of 100 Hz and 3.0 V, a resistor read as
+99.77 kohm by a Brymen BM869s to the base and one read as 330.62 ohm to the collector, a
+ratio of 302, against a capture with no transistor
+([`sessions/2026-12-14_gain`](../sessions/2026-12-14_gain/README.md)).
+
+| The transistor | It says |
+|---|---|
+| as placed | saturated wherever its two currents are read; its gain is over 312 (5.6 mA through the collector for 17.9 uA into the base at the sweep's top); over 314 at 2 mA and over 313 at 5 mA, the collector 0.03 and 0.06 V under the base |
+| turned half a turn, its outer legs exchanged | 24 uA into the base, 0.605 V on it, and no collector current that is read: a gain under 13 |
+
+- From 1.4 to 5.4 mA through the collector, its current over the base's is between 308
+  and 321 at each of 38 levels, 313.5 on average, while the collector goes from 0.02 to
+  0.07 V under the base. That ratio is what the gain is at least. The gain itself is not
+  read: it is over the 302 these resistors allow.
+- The outer leg that was on the collector's resistor as first placed is the collector:
+  the other way round the gain is under 13. `transistor` did not tell this BC547B's
+  collector on 2026-12-11, its two junctions being 11 mV apart.
+- As placed, the voltage from base to emitter is 0.886 V at the sweep's top, and it grows
+  with the current as with 43 ohm in the emitter's own path. A BAT85 captured that
+  morning on the same breadboard rose 0.089 V from 1 to 5 mA, less than 43 ohm alone
+  would add, so the resistance was not in that circuit. Where it was in this one, a
+  contact or a lead, is not established.
+- The generator's end of the resistors reached 2.72 V with 5.7 mA taken from it, and
+  3.01 V with the transistor turned.
+- Two things were added after these captures: the bound at each round current, and the
+  refusal of exchanged folders, which these two read as a gain.
+
+Not done: resistors of a larger ratio, with which this transistor's gain would be read;
+a PNP; any other transistor.
 
 ## The curve on the instrument's own screen
 
