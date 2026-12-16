@@ -1694,6 +1694,11 @@ def cmd_transistor(args) -> int:
 GAIN_CURRENTS = (100e-6, 200e-6, 500e-6, 1e-3, 2e-3, 5e-3, 10e-3)     # collector currents the gain is given at
 GAIN_BASE_DROP = 0.25           # volts across the base's resistor under which no base current is read: six counts
 GAIN_COLLECTOR_DROP = 0.1       # the same for the collector's resistor, as for a part's small currents
+# A resistance in the emitter's own path is said when the fit gives this many ohms or more and they make this many
+# volts or more at the sweep's top. On built records the fit gave -5 to +10 ohm, under 30 mV, with 0 and with 5 ohm
+# there, and 14 to 20 and 43 to 48 with 20 and with 47; a BC547B of 2026-12-14 read 43 ohm and 0.25 V.
+GAIN_PATH_OHMS, GAIN_PATH = 10.0, 0.06
+GAIN_OFF = (0.2, 0.45)          # volts on the generator between which a silicon transistor is off and CH2 is read well
 
 
 def gain_points(on_base, on_collector, base_ohms: float, collector_ohms: float, match=None, pnp: bool = False,
@@ -1715,6 +1720,20 @@ def gain_points(on_base, on_collector, base_ohms: float, collector_ohms: float, 
     first, base_pairs, _ = curve_levels(on_base, match)
     second, collector_pairs, _ = curve_levels(on_collector, match)
     at_base = {x: across for x, _, across, _ in first}
+    # An NPN that is off leaves each resistor with CH2's megohm alone after it: CH2 reads the generator less what
+    # its megohm drops across that resistor, 9 % behind 100 kohm and nothing behind 330 ohm. The other way about
+    # is the two folders exchanged, which would read as a gain near the resistors' ratio.
+    off = [(b / before, across / before) for x, before, across, _ in second
+           for b in [at_base.get(x)] if b is not None and GAIN_OFF[0] <= before <= GAIN_OFF[1]]
+    gap = probe / (probe + collector_ohms) - probe / (probe + base_ohms)
+    if not pnp and len(off) >= 4 and abs(gap) >= 0.03:
+        follows = [sum(pair[k] for pair in off) / len(off) for k in (0, 1)]
+        if (follows[1] - follows[0]) * gap < 0 and abs(follows[1] - follows[0]) > abs(gap) / 2:
+            raise LinkError("the two folders look exchanged: with the transistor off, from %.2f to %.2f V on the generator, CH2 "
+                            "reads %.3f of it in the first and %.3f in the second, and its own megohm leaves it %.3f behind "
+                            "the base's resistor and %.3f behind the collector's" % (
+                                GAIN_OFF[0], GAIN_OFF[1], follows[0], follows[1], probe / (probe + base_ohms),
+                                probe / (probe + collector_ohms)))
     out = []
     for x, before, across, count in second:
         if x not in at_base:
@@ -1733,14 +1752,55 @@ def gain_points(on_base, on_collector, base_ohms: float, collector_ohms: float, 
     return out, (base_pairs, collector_pairs)
 
 
+def gain_at(points: list) -> list:
+    """[(collector current, collector current over base current, base current, volts on the collector, volts from
+    base to emitter)] at each of GAIN_CURRENTS that these points pass going up, each point taken with its two
+    neighbours weighted by their samples."""
+    smooth = []
+    for k in range(len(points)):
+        near = points[max(0, k - 1):k + 2]
+        weight = sum(p["samples"] for p in near)
+        smooth.append(tuple(sum(p[key] * p["samples"] for p in near) / weight for key in ("ic", "ib", "vce", "vbe")))
+    at = []
+    for amperes in GAIN_CURRENTS:
+        found = None
+        for one, two in zip(smooth, smooth[1:]):
+            if one[0] < amperes <= two[0]:
+                part = (amperes - one[0]) / (two[0] - one[0])
+                ib, vce, vbe = (one[k] + (two[k] - one[k]) * part for k in (1, 2, 3))
+                found = (amperes, amperes / ib, ib, vce, vbe)
+        if found:
+            at.append(found)
+    return at, smooth
+
+
+def gain_path(points: list):
+    """Ohms that read as being in the emitter's own path, or None. The voltage from base to emitter is fitted, over
+    the levels at which a base current is read, as a constant, a junction's logarithm of the emitter's current and
+    a resistance times it. The resistance is given when it is GAIN_PATH_OHMS or more and makes GAIN_PATH volts or
+    more at the sweep's top.
+
+    The gain does not go by it: both currents are read across their own resistors. The voltages printed do."""
+    read = [p for p in points if p["base_drop"] >= GAIN_BASE_DROP and p["ic"] + p["ib"] > 0]
+    if len(read) < 9:
+        return None
+    currents = [p["ic"] + p["ib"] for p in read]
+    fit = _fit3(([1.0] * len(read), [math.log(i) for i in currents], currents), [p["vbe"] for p in read])
+    if fit is None or fit[2] < GAIN_PATH_OHMS or fit[2] * max(currents) < GAIN_PATH:
+        return None
+    return fit[2]
+
+
 def gain_verdict(points: list, base_ohms: float, collector_ohms: float) -> dict:
     """What the points of gain_points say: {"kind", "lines"} and, by kind:
 
     "gain": "at" [(collector current, gain, base current, volts on the collector)] for each of GAIN_CURRENTS
     the transistor reaches while its collector is not under its base, "active" (the least and the most
     collector current of that stretch), "top" (the gain at its end) and "saturates" (whether the sweep goes
-    on past it). "saturated": it is saturated wherever both currents are read, and "over" is the collector
-    current over the base current at the sweep's top, which its gain is more than. "no base": no base current is read.
+    on past it). "saturated": it is saturated wherever both currents are read, "over" is the collector
+    current over the base current at the sweep's top, which its gain is more than, and "at least" has that same
+    ratio at each of GAIN_CURRENTS reached, with how far the collector is under the base there.
+    "no base": no base current is read.
     "no collector": a base current and no collector current, and "under" what the gain is less than."""
     read = [p for p in points if p["base_drop"] >= GAIN_BASE_DROP]
     top = points[-1]
@@ -1771,26 +1831,17 @@ def gain_verdict(points: list, base_ohms: float, collector_ohms: float) -> dict:
         # collector current for its base current than its gain would
         last = both[-3:]
         ic, ib = sum(p["ic"] for p in last) / len(last), sum(p["ib"] for p in last) / len(last)
-        return {"kind": "saturated", "over": ic / ib, "lines": [
+        least = [(a, ratio, b, vbe - vce) for a, ratio, b, vce, vbe in gain_at(both)[0]]
+        return {"kind": "saturated", "over": ic / ib, "at least": least, "lines": [
             "saturated wherever its two currents are read: the collector is under the base's voltage from %s into the "
             "base on. Its gain is over %.0f (%s through the collector for %s into the base at the sweep's top)" % (
-                _eng(both[0]["ib"], "A"), ic / ib, _eng(ic, "A"), _eng(ib, "A")),
+                _eng(both[0]["ib"], "A"), ic / ib, _eng(ic, "A"), _eng(ib, "A"))] + [
+            "over %.0f at %s through the collector (%s into the base, the collector %.2f V under the base)" % (ratio, _eng(a, "A"), _eng(b, "A"), under)
+            for a, ratio, b, under in least] + [
             "a gain is read only while it is under the resistor to the base over the one to the collector, %.0f here: a "
             "smaller resistor to the collector, or a larger one to the base" % (base_ohms / collector_ohms)]}
-    smooth = []
-    for k in range(len(active)):
-        near = active[max(0, k - 1):k + 2]
-        weight = sum(p["samples"] for p in near)
-        smooth.append(tuple(sum(p[key] * p["samples"] for p in near) / weight for key in ("ic", "ib", "vce")))
-    at = []
-    for amperes in GAIN_CURRENTS:
-        found = None
-        for (i0, b0, v0), (i1, b1, v1) in zip(smooth, smooth[1:]):
-            if i0 < amperes <= i1:
-                part = (amperes - i0) / (i1 - i0)
-                found = (amperes, amperes / (b0 + (b1 - b0) * part), b0 + (b1 - b0) * part, v0 + (v1 - v0) * part)
-        if found:
-            at.append(found)
+    at, smooth = gain_at(active)
+    at = [found[:4] for found in at]
     low, high = smooth[0], smooth[-1]
     saturates = active[-1] is not both[-1]
     lines = ["%.0f at %s through the collector (%s into the base, %.2f V on the collector)" % (g, _eng(a, "A"), _eng(b, "A"), v)
@@ -1823,8 +1874,13 @@ def cmd_gain(args) -> int:
     top = points[-1]
     print("sweep        up to %.2f V on the generator; there %s into the base with %.3f V on it, %s through the collector "
           "with %.2f V on it" % (top["generator"], _eng(top["ib"], "A"), top["vbe"], _eng(top["ic"], "A"), top["vce"]))
-    for k, line in enumerate(gain_verdict(points, args.rb, args.rc)["lines"]):
+    verdict = gain_verdict(points, args.rb, args.rc)
+    for k, line in enumerate(verdict["lines"]):
         print("%-12s %s" % ("gain" if k == 0 else "", line))
+    path = gain_path(points) if verdict["kind"] in ("gain", "saturated") else None
+    if path:
+        print("emitter      from base to emitter the voltage grows with the current as with %s in the emitter's own path, "
+              "more than a junction's: a contact, or a lead. The gain does not go by it; the voltages above do" % _eng(path, "ohm"))
     if args.csv:
         with open(args.csv, "w", newline="") as f:
             f.write("generator,vbe,ib,vce,ic,samples\n")

@@ -133,7 +133,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("an NPN of gain 450 with the same resistors, whose ratio is 302: saturated wherever it conducts, its gain said to be "
           "over a number between 302 and 450, and the ratio named as what it must be under",
           got["kind"] == "saturated" and 302 < got["over"] < 450 and "saturated wherever" in got["lines"][0]
-          and "302 here" in got["lines"][1], "%s %s %s" % (got["kind"], got.get("over"), got["lines"][-1:]))
+          and "302 here" in got["lines"][-1], "%s %s %s" % (got["kind"], got.get("over"), got["lines"][-1:]))
+    least = {a: (ratio, under) for a, ratio, _, under in got.get("at least", [])}
+    check("the same: at 2 and 5 mA through the collector it gives what the gain is over there, between 302 and 450, with the "
+          "collector under the base at both, and a line for each",
+          sorted(least)[-2:] == [2e-3, 5e-3] and all(302 < least[a][0] < 450 and least[a][1] > 0 for a in (2e-3, 5e-3))
+          and sum(line.startswith("over ") for line in got["lines"]) == len(least), str(least))
     got, points = built("n450_100", Transistor(450, rc=100.0), seed=11)
     gains = {a: g for a, g, _, _ in got.get("at", [])}
     check("the same transistor behind 100 kohm and 100 ohm, a ratio of 1000: within 6 % of 450 at 2, 5 and 10 mA, not saturated",
@@ -185,7 +190,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a Darlington of gain 20000 behind the same resistors is saturated wherever it conducts: no gain is given, it is said "
           "to be over what the collector's resistor lets through (some hundreds), and a change of resistor is proposed",
           got["kind"] == "saturated" and 150 < got["over"] < 20000 and "saturated wherever" in got["lines"][0]
-          and "larger one to the base" in got["lines"][1], "%s %s" % (got["kind"], got.get("over")))
+          and "larger one to the base" in got["lines"][-1], "%s %s" % (got["kind"], got.get("over")))
     got, points = built("darlington_1m", Transistor(20000, leak=2e-17, junctions=2, floor=0.75, rb=10e6, rc=100.0), seed=6)
     check("the same Darlington behind 10 Mohm and 100 ohm conducts with CH2's megohm on its base taking most of the resistor's "
           "current: it is not read as a gain of the transistor's (no base current, or not a base)",
@@ -206,6 +211,54 @@ with tempfile.TemporaryDirectory() as tmp:
           "2.45 V on the generator, and the gain of 100 is within 4 % at 1 mA",
           2.3 < max(p["generator"] for p in points) < 2.5 and got["kind"] == "gain" and abs(gains.get(1e-3, 0) / 100 - 1) < 0.04,
           "%s %s" % (max(p["generator"] for p in points), gains))
+    # ---- a resistance in the emitter's own path: the gain is the same, and the resistance is said
+    def with_path(beta: float, ohms: float):
+        """What CH2 reads on the base and on the collector of an NPN with `ohms` between its emitter and ground."""
+        nvt, leak = NVT, 2e-17
+
+        def base_current(vg: float, probe: bool) -> float:
+            def left(ib: float) -> float:
+                vb = nvt * math.log(ib / leak + 1) + ohms * (beta + 1) * ib
+                return vb + RB * (ib + (vb / PROBE if probe else 0.0)) - vg
+            return solve(left, 0.0, max(vg, 0.0) / RB) if vg > 0 else 0.0
+
+        def on_base(vg: float) -> float:
+            ib = base_current(vg, True)
+            return nvt * math.log(ib / leak + 1) + ohms * (beta + 1) * ib
+
+        def on_collector(vg: float) -> float:
+            return (vg - RC * beta * base_current(vg, False)) / (1 + RC / PROBE)
+        return on_base, on_collector
+
+    paths = {}
+    for ohms in (0.0, 5.0, 47.0):
+        on_base, on_collector = with_path(100, ohms)
+        write(tmp / ("path%d_b" % ohms), on_base, seed=40)
+        write(tmp / ("path%d_c" % ohms), on_collector, seed=41)
+        points, _ = fnlink.gain_points(tmp / ("path%d_b" % ohms), tmp / ("path%d_c" % ohms), RB, RC, match)
+        got = fnlink.gain_verdict(points, RB, RC)
+        paths[ohms] = (got["kind"], {a: g for a, g, _, _ in got.get("at", [])}.get(1e-3, 0), fnlink.gain_path(points))
+    check("47 ohm between the emitter and ground: the gain of 100 at 1 mA is within 4 % as with none, and the resistance is "
+          "given as 38 to 56 ohm; with none and with 5 ohm no resistance is given",
+          all(kind == "gain" and abs(g / 100 - 1) < 0.04 for kind, g, _ in paths.values())
+          and paths[0.0][2] is None and paths[5.0][2] is None and paths[47.0][2] is not None and 38 < paths[47.0][2] < 56, str(paths))
+    text = said(tmp / "path47_b", tmp / "path47_c", "--rb", RB, "--rc", RC, "--base", tmp / "same")
+    plain = said(tmp / "n100_b", tmp / "n100_c", "--rb", RB, "--rc", RC, "--base", tmp / "same")
+    check("the command says it in a line of its own, `emitter`, and that the gain does not go by it; with none it has no such line",
+          "\nemitter      " in text and "The gain does not go by it" in text and "emitter      " not in plain, text[-260:])
+    # ---- the two folders exchanged
+    text = said(tmp / "n100_c", tmp / "n100_b", "--rb", RB, "--rc", RC, "--base", tmp / "same")
+    check("an NPN's two folders exchanged are refused: with the transistor off CH2 reads 0.91 of the generator behind the "
+          "base's resistor and all of it behind the collector's, and here it is the other way about",
+          text.startswith("rc=") or "look exchanged" in text, text[:200])
+    # ---- 1 Mohm and 2 kohm, a ratio of 500: small currents, CH2's megohm as large as the base's resistor
+    for name, pnp in (("an NPN", False), ("a PNP", True)):
+        got, points = built("large_%d" % pnp, Transistor(290, rb=1e6, rc=2000.0), pnp=pnp, seed=50)
+        gains = {a: g for a, g, _, _ in got.get("at", [])}
+        check("%s of gain 290 behind 1 Mohm and 2 kohm: within 5 %% of 290 at 500 uA through the collector, not saturated, "
+              "the sweep's top under 1 mA" % name,
+              got["kind"] == "gain" and abs(gains.get(500e-6, 0) / 290 - 1) < 0.05 and not got["saturates"] and got["active"][1] < 1e-3,
+              "%s %s" % (gains, got["lines"][-1:]))
     # ---- with no --base the two channels' difference is in the gain
     bare = fnlink.gain_verdict(fnlink.gain_points(tmp / "n100_b", tmp / "n100_c", RB, RC, None)[0], RB, RC)
     worse = {a: g for a, g, _, _ in bare.get("at", [])}
@@ -227,6 +280,51 @@ with tempfile.TemporaryDirectory() as tmp:
         name.write_bytes(STATE + bytes([0] + [140] * 1023))
     text = said(tmp / "still", tmp / "n100_c", "--rb", RB, "--rc", RC)
     check("a capture in which CH1 does not sweep is refused", text.startswith("rc=") or "does not sweep" in text, text[:120])
+
+# ---- the bench of 2026-12-14: one BC547B behind 99.77 kohm and 330.62 ohm (a Brymen BM869s), as placed and turned
+B = ROOT / "sessions" / "2026-12-14_gain"
+bench = fnlink.channel_match(B / "same_signal")
+RB_BENCH = 99770.0
+points, _ = fnlink.gain_points(B / "bc547b_b", B / "bc547b_c", RB_BENCH, RC, bench)
+got = fnlink.gain_verdict(points, RB_BENCH, RC)
+least = {a: (ratio, under) for a, ratio, _, under in got.get("at least", [])}
+check("bench: the BC547B as placed is saturated wherever its currents are read, with resistors whose ratio is 302: its gain is "
+      "over 312, and over 314 and 313 at 2 and 5 mA with the collector 0.03 and 0.06 V under the base",
+      got["kind"] == "saturated" and abs(got["over"] - 312.1) < 0.6 and sorted(least) == [2e-3, 5e-3]
+      and abs(least[2e-3][0] - 313.6) < 0.6 and abs(least[5e-3][0] - 313.1) < 0.6
+      and abs(least[2e-3][1] - 0.025) < 0.004 and abs(least[5e-3][1] - 0.060) < 0.004 and "302 here" in got["lines"][-1],
+      "%s %s" % (got.get("over"), least))
+ratios = [p["ic"] / p["ib"] for p in points if 1.4e-3 < p["ic"] < 5.4e-3]
+check("bench: from 1.4 to 5.4 mA through the collector, the collector's current over the base's is between 308 and 321 at "
+      "each of the 38 levels, 313.5 on average", len(ratios) == 38 and 308 < min(ratios) and max(ratios) < 321
+      and abs(sum(ratios) / len(ratios) - 313.5) < 0.3, "%d: %.1f to %.1f, %.1f" % (len(ratios), min(ratios), max(ratios), sum(ratios) / len(ratios)))
+path = fnlink.gain_path(points)
+check("bench: the voltage from base to emitter, 0.886 V at the sweep's top, grows with the current as with 43 ohm in the "
+      "emitter's path", path is not None and abs(path - 42.9) < 0.6 and abs(points[-1]["vbe"] - 0.886) < 0.003, str(path))
+turned, _ = fnlink.gain_points(B / "bc547b_turned_b", B / "bc547b_turned_c", RB_BENCH, RC, bench)
+got = fnlink.gain_verdict(turned, RB_BENCH, RC)
+check("bench: the same transistor turned half a turn takes 24 uA into its base at the top, 0.605 V on it, and no collector "
+      "current that is read: a gain under 13",
+      got["kind"] == "no collector" and abs(got["under"] - 12.6) < 0.2 and abs(turned[-1]["ib"] - 24.1e-6) < 0.3e-6
+      and abs(turned[-1]["vbe"] - 0.605) < 0.003, "%s %s" % (got["kind"], got.get("under")))
+for name in ("bc547b", "bc547b_turned"):
+    as_pnp = fnlink.gain_verdict(fnlink.gain_points(B / (name + "_b"), B / (name + "_c"), RB_BENCH, RC, bench, True)[0], RB_BENCH, RC)
+    check("bench: %s read with --pnp: CH2 was not on a base that conducts" % name, as_pnp["kind"] == "not a base", as_pnp["kind"])
+text = said(B / "bc547b_b", B / "bc547b_c", "--rb", RB_BENCH, "--rc", RC, "--base", B / "same_signal")
+wrong = said(B / "bc547b_b", B / "bc547b_c", "--rb", RB_BENCH, "--rc", RC, "--base", B / "same_signal", "--pnp")
+check("bench: the command gives the bound's lines and the line `emitter` with 42.9ohm for the transistor as placed, and no "
+      "such line where it gives no gain, as with --pnp",
+      "over 314 at 2mA through the collector" in text and "\nemitter      " in text and "42.9ohm" in text
+      and "not on a base that conducts" in wrong and "emitter      " not in wrong, text[-200:] + wrong[-120:])
+try:
+    fnlink.gain_points(B / "bc547b_c", B / "bc547b_b", RB_BENCH, RC, bench)
+    exchanged = "read"
+except fnlink.LinkError as error:
+    exchanged = str(error)
+check("bench: the two folders exchanged are refused: with the transistor off CH2 reads 0.98 of the generator in the one given "
+      "as the base's and 0.90 in the other", "look exchanged" in exchanged and "0.981" in exchanged and "0.901" in exchanged, exchanged[:120])
+bare = fnlink.gain_verdict(fnlink.gain_points(B / "bc547b_b", B / "bc547b_c", RB_BENCH, RC, None)[0], RB_BENCH, RC)
+check("bench: with no --base the same bound, over 312", bare["kind"] == "saturated" and abs(bare["over"] - 311.6) < 0.6, str(bare.get("over")))
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
