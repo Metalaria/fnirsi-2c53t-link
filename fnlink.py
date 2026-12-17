@@ -1703,10 +1703,11 @@ GAIN_OFF = (0.2, 0.45)          # volts on the generator between which a silicon
 
 def gain_points(on_base, on_collector, base_ohms: float, collector_ohms: float, match=None, pnp: bool = False,
                 probe: float = COMPONENT_PROBE_OHMS) -> tuple:
-    """([{"generator", "vbe", "ib", "vce", "ic", "base_drop", "collector_drop", "samples"}], pairs of the two
-    captures): one for each level of CH1 that both captures have, in the order of the level. The two drops are
-    the volts across each resistor that are the transistor's own doing: with an NPN, what CH2's megohm on the
-    base takes through the base's resistor is left out of the first, so that no transistor at all gives none.
+    """([{"generator", "vbe", "ib", "vce", "ic", "base_drop", "base_resistor", "collector_drop", "samples"}],
+    pairs of the two captures): one for each level of CH1 that both captures have, in the order of the level.
+    The two drops are the volts across each resistor that are the transistor's own doing: with an NPN, what
+    CH2's megohm on the base takes through the base's resistor is left out of the first, so that no transistor
+    at all gives none. "base_resistor" is all of the volts across the base's resistor.
 
     An NPN has its emitter on the generator's ground and each resistor from the generator to a leg. A PNP has
     its emitter on the generator and each resistor from a leg to ground, so the resistors' drops are what CH2
@@ -1746,7 +1747,7 @@ def gain_points(on_base, on_collector, base_ohms: float, collector_ohms: float, 
             vbe, base_drop, vce, collector_drop = b, before - b, across, before - across
             ic, own = (before - across) / collector_ohms - across / probe, base_drop - b * base_ohms / probe
         out.append({"generator": before, "vbe": vbe, "ib": base_drop / base_ohms, "vce": vce, "ic": ic,
-                    "base_drop": own, "collector_drop": collector_drop, "samples": count})
+                    "base_drop": own, "base_resistor": base_drop, "collector_drop": collector_drop, "samples": count})
     if len(out) < CURVE_MIN_LEVELS:
         raise LinkError("the two captures share %d levels of CH1: they are not of one sweep" % len(out))
     return out, (base_pairs, collector_pairs)
@@ -1774,13 +1775,20 @@ def gain_at(points: list) -> list:
     return at, smooth
 
 
-def gain_path(points: list):
+def gain_path(points: list, pnp: bool = False):
     """Ohms that read as being in the emitter's own path, or None. The voltage from base to emitter is fitted, over
     the levels at which a base current is read, as a constant, a junction's logarithm of the emitter's current and
     a resistance times it. The resistance is given when it is GAIN_PATH_OHMS or more and makes GAIN_PATH volts or
     more at the sweep's top.
 
-    The gain does not go by it: both currents are read across their own resistors. The voltages printed do."""
+    The gain does not go by it: both currents are read across their own resistors. The voltages printed do.
+
+    None for a PNP. An NPN's base is read by CH2 from ground. A PNP's is the generator's reading less CH2's, and
+    that difference moves with the level by what the two channels differ: a BC557B of 2026-12-16 read 0.55 to
+    0.73 V from emitter to base along the sweep with 0.7 mA through its emitter, and 0.54 to 0.73 V with 2 uA,
+    5 mV apart on average level by level, and the fit made 143 ohm of the first."""
+    if pnp:
+        return None
     read = [p for p in points if p["base_drop"] >= GAIN_BASE_DROP and p["ic"] + p["ib"] > 0]
     if len(read) < 9:
         return None
@@ -1805,14 +1813,18 @@ def gain_verdict(points: list, base_ohms: float, collector_ohms: float) -> dict:
     read = [p for p in points if p["base_drop"] >= GAIN_BASE_DROP]
     top = points[-1]
     if read:
-        moved = max(p["vbe"] for p in read) - min(p["vbe"] for p in read)
-        drop = max(p["base_drop"] for p in read) - min(p["base_drop"] for p in read)
+        # Over the upper half of the sweep a junction holds its voltage and its resistor takes what the generator
+        # adds. The other kind of transistor, read as this one, does the opposite. The resistor's whole drop is
+        # used, not the transistor's own share of it: behind a megohm CH2's own megohm takes as much again.
+        upper = [p for p in points if p["generator"] >= top["generator"] / 2]
+        moved = max(p["vbe"] for p in upper) - min(p["vbe"] for p in upper)
+        drop = max(p["base_resistor"] for p in upper) - min(p["base_resistor"] for p in upper)
         if moved > drop:
             return {"kind": "not a base", "lines": [
-                "CH2 was not on a base that conducts: where a current is read, the voltage from base to emitter moves %s "
-                "and the drop across the base's resistor %s, and a junction holds its voltage while its current grows. "
-                "The other kind of transistor (--pnp is for a PNP wired as one), the legs, or the two folders exchanged"
-                % (_eng(moved, "V"), _eng(drop, "V"))]}
+                "CH2 was not on a base that conducts: over the upper half of the sweep the voltage from base to emitter "
+                "moves %s and the drop across the base's resistor %s, and a junction holds its voltage while its current "
+                "grows. The other kind of transistor (--pnp is for a PNP wired as one), the legs, or the two folders "
+                "exchanged" % (_eng(moved, "V"), _eng(drop, "V"))]}
     if not read:
         return {"kind": "no base", "lines": [
             "no base current that this can read: %s across the base's resistor at the top of the sweep, where it takes %s. "
@@ -1877,7 +1889,7 @@ def cmd_gain(args) -> int:
     verdict = gain_verdict(points, args.rb, args.rc)
     for k, line in enumerate(verdict["lines"]):
         print("%-12s %s" % ("gain" if k == 0 else "", line))
-    path = gain_path(points) if verdict["kind"] in ("gain", "saturated") else None
+    path = gain_path(points, args.pnp) if verdict["kind"] in ("gain", "saturated") else None
     if path:
         print("emitter      from base to emitter the voltage grows with the current as with %s in the emitter's own path, "
               "more than a junction's: a contact, or a lead. The gain does not go by it; the voltages above do" % _eng(path, "ohm"))
