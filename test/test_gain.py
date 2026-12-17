@@ -326,5 +326,91 @@ check("bench: the two folders exchanged are refused: with the transistor off CH2
 bare = fnlink.gain_verdict(fnlink.gain_points(B / "bc547b_b", B / "bc547b_c", RB_BENCH, RC, None)[0], RB_BENCH, RC)
 check("bench: with no --base the same bound, over 312", bare["kind"] == "saturated" and abs(bare["over"] - 311.6) < 0.6, str(bare.get("over")))
 
+# ---- the bench of 2026-12-16: the same BC547B and a BC557B behind 1.0001 Mohm and 1993 ohm (a Brymen BM869s)
+B2 = ROOT / "sessions" / "2026-12-16_gain"
+second = fnlink.channel_match(B2 / "same_signal")
+RB2, RC2 = 1000100.0, 1993.0
+
+
+def bench2(name: str, pnp: bool):
+    points, _ = fnlink.gain_points(B2 / (name + "_b"), B2 / (name + "_c"), RB2, RC2, second, pnp)
+    return points, fnlink.gain_verdict(points, RB2, RC2)
+
+
+def spread(points: list) -> tuple:
+    """(levels, least, most, mean) of collector over base current where a gain is read."""
+    ratios = [p["ic"] / p["ib"] for p in points
+              if p["base_drop"] >= fnlink.GAIN_BASE_DROP and p["collector_drop"] >= fnlink.GAIN_COLLECTOR_DROP and p["vce"] >= p["vbe"]]
+    return len(ratios), min(ratios), max(ratios), sum(ratios) / len(ratios)
+
+
+points, got = bench2("bc547b", False)
+gains = {a: g for a, g, _, _ in got.get("at", [])}
+check("bench 2: the BC547B behind a ratio of 502 is read: 307 at 500 uA through the collector, from 272 to 749 uA, not saturated",
+      got["kind"] == "gain" and sorted(gains) == [500e-6] and abs(gains[500e-6] - 307.0) < 0.6 and not got["saturates"]
+      and abs(got["active"][0] - 272e-6) < 2e-6 and abs(got["active"][1] - 749e-6) < 2e-6, "%s %s" % (gains, got.get("active")))
+levels, least, most, mean = spread(points)
+check("bench 2: its collector's current over its base's is between 300 and 327 at each of 36 levels, 314.5 on average, and no "
+      "resistance is read in its emitter's path",
+      levels == 36 and 300 < least and most < 327.5 and abs(mean - 314.5) < 0.3 and fnlink.gain_path(points) is None,
+      "%d: %.1f to %.1f, %.1f" % (levels, least, most, mean))
+points, got = bench2("bc557b", True)
+gains = {a: g for a, g, _, _ in got.get("at", [])}
+check("bench 2: the BC557B, read with --pnp: 330 at 100 uA, 318 at 200 uA and 320 at 500 uA, from 95 to 708 uA, not saturated",
+      got["kind"] == "gain" and sorted(gains) == [100e-6, 200e-6, 500e-6] and abs(gains[100e-6] - 330.4) < 0.6
+      and abs(gains[200e-6] - 318.3) < 0.6 and abs(gains[500e-6] - 319.6) < 0.6 and not got["saturates"]
+      and abs(got["active"][0] - 94.9e-6) < 2e-6 and abs(got["active"][1] - 708e-6) < 2e-6, "%s %s" % (gains, got.get("active")))
+levels, least, most, mean = spread(points)
+check("bench 2: its collector's current over its base's is between 305 and 350 at each of 49 levels, 322.6 on average",
+      levels == 49 and 304.5 < least and most < 350 and abs(mean - 322.6) < 0.3, "%d: %.1f to %.1f, %.1f" % (levels, least, most, mean))
+check("bench 2: the fit makes 143 ohm of a PNP's voltage from emitter to base, and for a PNP no resistance is given",
+      abs(fnlink.gain_path(points) - 142.7) < 0.6 and fnlink.gain_path(points, True) is None, str(fnlink.gain_path(points)))
+working = {x: before - across for x, before, across, _ in fnlink.curve_levels(B2 / "bc557b_b", second)[0]}
+open_c = {x: before - across for x, before, across, _ in fnlink.curve_levels(B2 / "bc557b_first_b", second)[0]}
+apart = [abs(working[x] - open_c[x]) for x in working if x in open_c]
+check("bench 2: that voltage differs by 36 mV at most and 5 mV on average over the 70 levels the two captures share, with "
+      "0.7 mA through the emitter and with the collector taking nothing: no 0.10 V at the top",
+      len(apart) == 70 and max(apart) < 0.036 and abs(sum(working[x] - open_c[x] for x in working if x in open_c) / 70 + 0.0055) < 0.001
+      and abs(working[max(working)] - open_c[max(working)]) < 0.01, "%d levels, %.1f mV" % (len(apart), 1e3 * max(apart)))
+text = said(B2 / "bc557b_b", B2 / "bc557b_c", "--rb", RB2, "--rc", RC2, "--pnp", "--base", B2 / "same_signal")
+check("bench 2: the command gives the BC557B's three lines of gain and no line `emitter`",
+      "a PNP, its emitter on the generator: 1Mohm to the base, 1.99kohm to the collector" in text
+      and "320 at 500uA through the collector" in text and "emitter      " not in text, text[-300:])
+first_points, first = bench2("bc557b_first", True)
+turned_points, turned_got = bench2("bc557b_turned", True)
+check("bench 2: as first placed and turned, the BC557B takes 2.22 and 2.46 uA into its base and no collector current that is "
+      "read: a gain under 23 and under 20",
+      first["kind"] == turned_got["kind"] == "no collector" and abs(first["under"] - 22.7) < 0.2 and abs(turned_got["under"] - 20.4) < 0.2
+      and abs(first_points[-1]["ib"] - 2.22e-6) < 0.02e-6 and abs(turned_points[-1]["ib"] - 2.46e-6) < 0.02e-6,
+      "%s %s" % (first.get("under"), turned_got.get("under")))
+
+
+def row(folder: str) -> tuple:
+    """Millivolts CH2 reads on the collector's row with the generator under 0.4 V and over 1.5 V."""
+    levels = fnlink.curve_levels(B2 / folder, second)[0]
+    low = [across for _, before, across, _ in levels if before < 0.4]
+    high = [across for _, before, across, _ in levels if before > 1.5]
+    return 1e3 * sum(low) / len(low), 1e3 * sum(high) / len(high)
+
+
+was, now = row("bc557b_first_c"), row("bc557b_turned_c")
+check("bench 2: the collector's row reads 25.6 and 24.3 mV as first placed, with the generator under 0.4 V and over 1.5 V, and "
+      "32.6 and 51.5 mV turned", abs(was[0] - 25.6) < 0.6 and abs(was[1] - 24.3) < 0.6 and abs(now[0] - 32.6) < 0.6 and abs(now[1] - 51.5) < 0.6,
+      "%s %s" % (was, now))
+for name in ("bc557b", "bc557b_first", "bc557b_turned"):
+    as_npn = fnlink.gain_verdict(fnlink.gain_points(B2 / (name + "_b"), B2 / (name + "_c"), RB2, RC2, second, False)[0], RB2, RC2)
+    check("bench 2: %s read without --pnp: CH2 was not on a base that conducts" % name, as_npn["kind"] == "not a base", as_npn["kind"])
+text = said(B2 / "bc557b_b", B2 / "bc557b_c", "--rb", RB2, "--rc", RC2, "--base", B2 / "same_signal")
+check("bench 2: the command without --pnp says so for the BC557B and gives no line `emitter`, though the fit finds ohms in "
+      "what is not a base", "not on a base that conducts" in text and "emitter      " not in text
+      and fnlink.gain_path(fnlink.gain_points(B2 / "bc557b_b", B2 / "bc557b_c", RB2, RC2, second, False)[0]) is not None, text[-200:])
+try:
+    fnlink.gain_points(B2 / "bc547b_c", B2 / "bc547b_b", RB2, RC2, second)
+    exchanged = "read"
+except fnlink.LinkError as error:
+    exchanged = str(error)
+check("bench 2: the BC547B's two folders exchanged are refused behind 1 Mohm too, where CH2's megohm leaves it half of the "
+      "generator", "look exchanged" in exchanged and "0.500 behind the base's resistor" in exchanged, exchanged[:160])
+
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)

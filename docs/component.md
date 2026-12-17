@@ -314,7 +314,9 @@ would read as a gain near the resistors' ratio. A PNP's are not told. And a line
 `emitter` when the voltage from base to emitter grows with the current as through a
 resistance in the emitter's own path, of 10 ohm or more and 0.06 V or more at the sweep's
 top: the gain does not go by it, both currents being read across their own resistors, but
-the voltages printed do.
+the voltages printed do. That line is an NPN's only. A PNP's voltage from emitter to base
+is the generator's reading less CH2's, a difference of the two channels, and it moves with
+the level by what they differ (the bench of 2026-12-16 below).
 
 **Built records.** Transistors of gain 5, 100, 250 (a PNP), 290 and 450, one whose gain
 grows with the current, a Darlington, no transistor, a collector that takes nothing, each
@@ -350,8 +352,52 @@ ratio of 302, against a capture with no transistor
 - Two things were added after these captures: the bound at each round current, and the
   refusal of exchanged folders, which these two read as a gain.
 
-Not done: resistors of a larger ratio, with which this transistor's gain would be read;
-a PNP; any other transistor.
+Resistors of a larger ratio and a PNP came two days later, below.
+
+### A BC547B and a BC557B behind 1 Mohm and 2 kohm, 2026-12-16
+
+The same unit and the same sine, with resistors a Brymen BM869s read as 1.0001 Mohm and
+1993 ohm, a ratio of 502, against a capture with no transistor
+([`sessions/2026-12-16_gain`](../sessions/2026-12-16_gain/README.md)). The BC547B is the
+one of 2026-12-14, wired the same way; the BC557B has its emitter on the generator and
+each resistor from a leg to ground, and is read with `--pnp`.
+
+| The transistor | It says |
+|---|---|
+| the BC547B | 307 at 500 uA through the collector (1.63 uA into the base, 1.25 V on the collector); read from 272 to 749 uA, the top of the sweep, not saturated |
+| the BC557B as first placed | 2.22 uA into the base and no collector current that is read: a gain under 23 |
+| the BC557B turned half a turn | 2.46 uA into the base and no collector current that is read: a gain under 20 |
+| the BC557B put back as first placed and pressed in | 330 at 100 uA, 318 at 200 uA and 320 at 500 uA; read from 95 to 708 uA, not saturated |
+
+- **The BC547B's gain is read.** The collector's current over the base's is between 300
+  and 327 at each of 36 levels from 273 to 766 uA, 314.5 on average. Two days before,
+  saturated behind a ratio of 302, the same transistor gave 313.5 on average from 1.4 to
+  5.4 mA as what its gain was at least.
+- **The BC557B's is read too**: between 305 and 350 at each of 49 levels from 86 to
+  711 uA, 322.6 on average.
+- **Why it read nothing at first.** As first placed, CH2 on the collector's row read
+  25.6 mV with the generator under 0.4 V and 24.3 mV with it over 1.5 V: no current at
+  all. Taken out, put back the same way round and pressed in, it conducts. What had no
+  contact was not looked for. Turned, the collector's row rose from 32.6 to 51.5 mV,
+  about 9.5 uA for some 2 uA into the base, and the voltage from the generator to the
+  base was 0.40 to 0.54 V where it is 0.55 to 0.73 V the right way round (with the
+  generator over 1 V).
+- **A line the tool should not have printed.** For the BC557B it said that the voltage
+  from base to emitter grows with the current as with 143 ohm in the emitter's path.
+  With 0.7 mA that would be 0.10 V at the sweep's top. But the voltage is the same in
+  the capture with 0.7 mA through the emitter and in the first one, with 2 uA: over the
+  70 levels they share the two differ by 5 mV on average and 36 mV at most, and not
+  at all at the top. It follows the level, not the current. A PNP's is a difference
+  of the two channels' readings, and the line is now
+  given for an NPN only, whose base CH2 reads from ground. The 43 ohm of 2026-12-14
+  were on an NPN: that transistor's base was at 0.886 V with 5.7 mA through the emitter
+  and at 0.605 V turned round, with under 0.2 mA.
+- With CH2's megohm on a base behind 1 Mohm, half of that resistor's current goes
+  through the megohm in the capture of the base. The base current is taken from that
+  resistor's drop all the same, as what goes into the base with CH2 on the collector.
+
+Not done: a Darlington with resistors that read it; power transistors; a second
+transistor of either kind; currents over 1 mA with the gain read and not bounded.
 
 ## The curve on the instrument's own screen
 
